@@ -103,30 +103,6 @@ class Example {
 - compile `html` and `svg` template of [lupos.html](https://github.com/pucelle/lupos.html), and `paint` template of [lupos.paint](https://github.com/pucelle/lupos.paint) to vanilla codes, and hoist codes to optimize.
 - compile `css` template of [lupos.html](https://github.com/pucelle/lupos.html) to compress it.
 
-Use `lu:for` to render an inline subtemplate for each item of an iterable:
-
-```ts
-html`<lu:for ${item, index} of ${this.items}>
-	<div .title=${item.name}>${index}: ${item.name}</div>
-</lu:for>`
-```
-
-The index is optional: `<lu:for ${item} of ${this.items}>...</lu:for>`.
-
-Use `key="id"` or `key=${item => item.id}` to preserve each row's DOM and component state when replacing or reordering objects. Keys must be unique within the loop. The selector receives the full item even when the loop header destructures it. The same option works with the callback-renderer form below. Without `key`, matching continues to use item identity.
-
-Alternatively, supply a render callback that receives the item and its index:
-
-```ts
-html`<lu:for ${this.items}>
-    ${renderWithItemAndIndex}
-</lu:for>`
-```
-
-Inline callbacks infer both parameter types from the iterable. The body must contain only the callback interpolation and optional whitespace.
-Loop variables are scoped to the body. Loops can nest and contain other control tags such as `lu:if`.
-
-
 
 ## APIs
 
