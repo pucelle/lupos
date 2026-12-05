@@ -90,6 +90,9 @@ class UpdateQueueClass {
 	/** The promises that will wait for before fully update completed. */
 	private comPromises: Promise<void>[] = []
 
+	/** Promises that can still change the DOM during a server render. */
+	private pendingAsyncUpdates: Set<Promise<unknown>> | null = null
+
 	/** 
 	 * Enqueue a callback with a scope, will call it before the next animate frame.
 	 * 
@@ -127,6 +130,44 @@ class UpdateQueueClass {
 	 */
 	untilComplete(): Promise<void> {
 		return promisify(this.whenComplete, this)
+	}
+
+	/** Run a render and wait for its queued updates, including async work they start. */
+	async runUntilSettled<T>(start: () => Promise<T>, waitForData?: () => Promise<unknown>): Promise<T> {
+		let previous = this.pendingAsyncUpdates
+		let pending = new Set<Promise<unknown>>()
+		this.pendingAsyncUpdates = pending
+
+		try {
+			let result = await start()
+			await this.untilComplete()
+
+			while (true) {
+				await waitForData?.()
+				await this.untilComplete()
+
+				if (pending.size === 0) {
+					return result
+				}
+
+				await Promise.all(pending)
+			}
+		}
+		finally {
+			this.pendingAsyncUpdates = previous
+		}
+	}
+
+	/** Include a promise in the active render without blocking the update queue. */
+	trackAsyncUpdate(promise: Promise<unknown>) {
+		let pending = this.pendingAsyncUpdates
+		if (!pending || pending.has(promise)) {
+			return
+		}
+
+		pending.add(promise)
+		let remove = () => pending.delete(promise)
+		promise.then(remove, remove)
 	}
 
 	/** Enqueue a update task if not have. */
@@ -242,6 +283,7 @@ class UpdateQueueClass {
 				let returned = upd.update()
 				if (returned) {
 					this.decoPromises.push(returned)
+					this.trackAsyncUpdate(returned)
 				}
 			}
 		}
