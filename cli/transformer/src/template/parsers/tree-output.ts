@@ -2,7 +2,7 @@ import ts from 'typescript'
 import {Part, TreeParser} from './tree'
 import {HTMLNode, HTMLNodeType, HTMLRoot, TemplateSlotPlaceholder} from '../../lupos-ts-module'
 import {Modifier, Packer, DeclarationScope, transformContext} from '../../core'
-import {SlotParserBase} from './slots'
+import {ComponentSlotParser, SlotParserBase} from './slots'
 import {VariableNames} from './variable-names'
 import {SlotPositionType} from '../../enums'
 import {HTMLOutputHandler} from './html-output'
@@ -56,7 +56,7 @@ export class TreeOutputHandler {
 		this.outputTransferredLatestValues(update)
 
 		// let $node = $html_0.make()
-		let {node: rootNode, output: outputHTML} = this.outputRootHTML()
+		let {node: rootNode, output: outputHTML} = this.outputRootHTML(slots)
 
 		// let $node_1 = $node.firstChild
 		// Must after others.
@@ -279,13 +279,25 @@ export class TreeOutputHandler {
 		)
 	}
 
-	private outputRootHTML(): {node: OutputNodes, output: () => void} {
+	private outputRootHTML(slots: SlotParserBase[]): {node: OutputNodes, output: () => void} {
+		let constructors: ts.Expression[] = []
+		for (let slot of slots) {
+			if (slot instanceof ComponentSlotParser) {
+				slot.node.hydrationComponentIndex = constructors.length
+				constructors.push(transformContext.factory.createIdentifier(slot.node.tagName!))
+			}
+		}
+
 
 		// $html_0
 		let {name: htmlName, output} = HTMLOutputHandler.prepareOutput(this.tree, this.wrappedBySVG, this.htmlName)
 
 		// $locator
 		let locatorName = VariableNames.LOCATOR
+		let locatorArgs: ts.Expression[] = [transformContext.factory.createIdentifier(VariableNames.HYDRATES)]
+		if (constructors.length > 0) {
+			locatorArgs.push(transformContext.factory.createArrayLiteralExpression(constructors))
+		}
 
 		// $locator = $html_0.make()
 		let node = transformContext.factory.createVariableStatement(
@@ -301,9 +313,7 @@ export class TreeOutputHandler {
 							transformContext.factory.createIdentifier('make')
 						),
 						undefined,
-						[
-							transformContext.factory.createIdentifier(VariableNames.HYDRATES)
-						]
+						locatorArgs
 					)
 				)],
 				ts.NodeFlags.Let

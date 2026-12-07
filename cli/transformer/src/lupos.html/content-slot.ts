@@ -1,6 +1,14 @@
 import ts from 'typescript'
+import {createHash} from 'node:crypto'
 import {defineVisitor, Modifier, transformContext} from '../core'
 import {SlotContentType} from '../enums'
+
+
+/** Produce a compact, deterministic marker before either build minifies the class. */
+function hashComponentKey(key: string): string {
+	let digest = createHash('sha256').update(key).digest()
+	return digest.subarray(0, 3).toString('base64url')
+}
 
 
 defineVisitor(ts.SyntaxKind.ClassDeclaration, function(node: ts.ClassDeclaration) {
@@ -9,6 +17,23 @@ defineVisitor(ts.SyntaxKind.ClassDeclaration, function(node: ts.ClassDeclaration
 	if (!transformContext.helper.objectLike.isDerivedOf(node, 'Component', 'lupos.html')) {
 		return
 	}
+
+	let source = node.getSourceFile()
+	let path = source.fileName.replace(/\\/g, '/')
+	let name = node.name?.text ?? ''
+	let key = path + ':' + name
+	if (node.parent !== source) {
+		key += ':' + node.getStart(source)
+	}
+
+	let hydrationHash = transformContext.factory.createPropertyDeclaration(
+		[transformContext.factory.createToken(ts.SyntaxKind.StaticKeyword)],
+		'HydrationHash',
+		undefined,
+		undefined,
+		transformContext.factory.createStringLiteral(hashComponentKey(key))
+	)
+	Modifier.addClassMember(node, hydrationHash, true)
 
 	// Must not specify `ContentSlotType: ...` itself.
 	let contentSlotProperty = transformContext.helper.class.getProperty(node, 'ContentSlotType', false)
