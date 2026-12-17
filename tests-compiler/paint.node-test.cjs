@@ -12,6 +12,8 @@ const {repositoryRoot, compile} = require('./compiler-test-helpers.cjs')
 /** Small local contract so the compiler suite runs without a sibling paint checkout. */
 const PAINT_TYPES = `
 export class PaintTemplateResult {private resultBrand}
+export type PaintResolvedContent = string | number | boolean | PaintElement | PaintTemplateResult | null | undefined | readonly PaintContent[]
+export type PaintContent = PaintResolvedContent | Promise<PaintResolvedContent>
 export function paint(strings: TemplateStringsArray, ...values: unknown[]): PaintTemplateResult
 export class PaintElement {
 	private brand
@@ -149,7 +151,7 @@ test('paint checks narrowed branches, loop scopes and caller-owned projection', 
 })
 
 
-test('paint reports malformed controls, out-of-scope items, invalid keys and named slots', () => {
+test('paint reports malformed controls, out-of-scope items, invalid keys and malformed slots', () => {
 	compilePaint([
 		"import {paint, Rect} from 'lupos.paint'",
 		'declare const rows: {id: number}[]',
@@ -161,7 +163,7 @@ test('paint reports malformed controls, out-of-scope items, invalid keys and nam
 		' <lu:for ${item} of ${rows} key=${row => row.invalid}><Rect .width=${item.bad} /></lu:for>',
 		' <lu:for ${item} of ${rows} key="id" key="id" />',
 		' <Rect .width=${item.id} />',
-		' <slot name="extra" />',
+		' <slot name="${rows}" />',
 		'`',
 	], result => {
 		assert.notEqual(result.status, 0)
@@ -216,25 +218,93 @@ test('paint rejects invalid constructors, unexpected children, unsupported HTML 
 		' <Row /><${amount} /><${NotPaint} /><${Required} />',
 		' <${Rect} .width=${"bad"} .locked=${true} .missing=${0} @select=${id => id.toUpperCase()} />',
 		' <${Rect}><Rect /></>',
-		' <div /><Rect :style="bad" .width=${1} .width=${2} />',
+		' <div /><Rect style="bad" .width=${1} .width=${2} />',
 		' <lu:keyed /><lu:keyed ${1} cache="wrong" />',
 		' <lu:case ${0} /><lu:default />',
 		' <lu:switch><lu:case /></lu:switch>',
 		' <lu:switch ${amount}><lu:default /><lu:case ${2} /></lu:switch>',
 		' <lu:switch ${amount}><Rect /></lu:switch>',
 		' <lu:cache>${42}</lu:cache>',
-		' <lu:cache><Rect /></lu:cache><lu:await ${amount} />',
+		' <lu:cache><Rect /></lu:cache><lu:await ${amount} /><lu:portal />',
 		'`',
 	], result => {
 		assert.notEqual(result.status, 0)
 		for (let pattern of [
 			/import type/, /not constructable/, /does not satisfy/, /Expected 1 arguments/,
 			/TS2322/, /read-only property/, /missing/, /toUpperCase/, /cannot contain children/,
-			/Expected a named paint element/, /\.property or @event/, /Duplicate paint attribute/,
+			/Expected a named paint element/, /\.property, @event/, /Duplicate paint attribute/,
 			/parameter as key/, /Unsupported attribute on <lu:keyed>/, /must be contained in/,
 			/parameter as switch expression/, /parameter as case condition/, /must be the last child/,
 			/can only contain/, /requires a single template expression/, /PaintTemplateResult/, /Unsupported paint control/,
 		]) {
+			assert.match(result.output, pattern, result.output)
+		}
+	})
+})
+
+
+test('paint specializes nullable and homogeneous slots and leaves mixed values dynamic', () => {
+	compilePaint([
+		"import {paint, Rect, PaintTemplateResult} from 'lupos.paint'",
+		'const SIZE = 9',
+		'declare const value: string | null',
+		'declare const rect: Rect | undefined',
+		'declare const row: PaintTemplateResult | null',
+		'declare const rows: readonly PaintTemplateResult[]',
+		'declare const nodes: Rect[]',
+		'declare const mixed: (Rect | string)[]',
+		'export const view = paint`<Rect .width=${SIZE} />${value}${rect}${row}${rows}${nodes}${mixed}`',
+	], (result, read) => {
+		assert.equal(result.status, 0, result.output)
+		let js = read()
+		for (let kind of ['Text', 'Node', 'TemplateResult', 'TemplateResultList', 'NodeList']) {
+			assert.ok(js.includes('PaintSlotContentType.' + kind + ')'), js)
+		}
+		assert.equal((js.match(/PaintSlotContentType\./g) ?? []).length, 5)
+		assert.match(js, /\.width = SIZE/)
+		assert.match(js, /\$previous\[0\] !== \$values\[0\]/)
+	})
+})
+
+
+test('paint emits named outlets, lazy bindings and pending content with mapped types', () => {
+	compilePaint([
+		"import {paint, PaintComponent, Rect} from 'lupos.paint'",
+		'class Panel extends PaintComponent {',
+		' render() {return paint`<slot name="title">empty</slot><slot />`}',
+		'}',
+		'class custom { constructor(_rect: Rect) {} update(_n: number) {} }',
+		'declare const maybe: {n: number} | undefined',
+		'declare const load: Promise<Rect>',
+		'export const view = paint`<Panel>',
+		'<Rect slot="title" ?:custom=${maybe, maybe.n} />',
+		'<lu:await ${load}><Rect :custom=${2} /></lu:await>',
+		'</Panel>`',
+	], (result, read) => {
+		assert.equal(result.status, 0, result.output)
+		let js = read()
+		assert.match(js, /new PaintBindingPart\(custom,/)
+		assert.match(js, /maybe \? \[maybe.n\] : null/)
+		assert.match(js, /\.updateAwait\(/)
+		assert.match(js, /\.has\("title"\)/)
+		assert.doesNotMatch(js, /lupos\.html|HTMLElement/)
+	})
+})
+
+
+test('paint rejects invalid binding arguments, slot placement and promise results', () => {
+	compilePaint([
+		"import {paint, Rect, Row} from 'lupos.paint'",
+		'class custom {constructor(_node: Rect) {} update(_v: number) {} }',
+		'export const result = paint`<Row :custom=${4}>',
+		' <Rect slot="title" :custom=${"bad"} ?:unknown="enabled" />',
+		' <lu:await ${Promise.resolve({bad: true})} />',
+		' <lu:await />',
+		' ${Promise.resolve({unsupported: true})}',
+		'</Row>`',
+	], result => {
+		assert.notEqual(result.status, 0)
+		for (let pattern of [/a guard expression/, /direct child/, /string/, /Promise/, /unsupported/, /parameter as promise/, /Rect/]) {
 			assert.match(result.output, pattern, result.output)
 		}
 	})
@@ -285,7 +355,7 @@ function checkPaintEditor(dir) {
 				[start, source.text.lastIndexOf('.width') + 1])
 		}
 
-		for (let word of ['Ctor', 'Rect', 'select']) {
+		for (let word of ['Ctor', 'Rect', 'select', 'highlight']) {
 			let original = source.text.lastIndexOf(word)
 			let mapped = mapOriginalPositionToMirror(document, original, 'definition')
 			let location = mapMirrorSpanToOriginal(document, {start: mapped, length: word.length}, 'definition')
@@ -302,7 +372,8 @@ test('paint editor resolves a dynamic constructor and shares property navigation
 	compilePaint([
 		"import {paint as draw, Rect} from 'lupos.paint'",
 		'declare const Ctor: typeof Rect',
-		'export const view = draw`<${Ctor} .width=${4} @select=${id => id.toFixed()} /><Rect .width=${5}></Rect>`',
+		'class highlight { update(_n: number) {} }',
+		'export const view = draw`<${Ctor} :highlight=${4} .width=${4} @select=${id => id.toFixed()} /><Rect .width=${5}></Rect>`',
 	], (result, _read, dir) => {
 		assert.equal(result.status, 0, result.output)
 		checkPaintEditor(dir)
@@ -313,7 +384,7 @@ test('paint editor resolves a dynamic constructor and shares property navigation
 test('paint reports structural diagnostics to editor consumers without emitting JavaScript', () => {
 	compilePaint([
 		"import {paint as draw, Rect} from 'lupos.paint'",
-		'export const view = draw`<Rect><Rect /></Rect><lu:case ${2} /><slot name="side" />`',
+		'export const view = draw`<Rect><Rect /></Rect><lu:case ${2} /><slot extra="side" />`',
 	], (result, _read, dir) => {
 		assert.notEqual(result.status, 0)
 		let file = path.join(dir, 'src.ts')
@@ -324,7 +395,7 @@ test('paint reports structural diagnostics to editor consumers without emitting 
 		let source = program.getSourceFile(file)
 		let errors = provider.getSemanticDiagnostics(source)
 		let spans = errors.map(error => source.text.slice(error.start, error.start + error.length))
-		assert.deepEqual(spans.sort(), ['Rect', 'lu:case', 'name="side"'].sort())
+		assert.deepEqual(spans.sort(), ['Rect', 'lu:case', 'extra="side"'].sort())
 		assert.equal(provider.getSemanticDiagnostics(source), errors)
 	})
 })

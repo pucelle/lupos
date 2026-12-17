@@ -195,13 +195,7 @@ export class TrackingCapturerOperator {
 					break
 				}
 
-				let childHashMap = child.capturer.operator.eliminateRepetitiveRecursively(ownHashMap)
-
-				// Template expressions run sequentially from left to right.
-				// Let following expressions eliminate captures already made by preceding ones.
-				if (child.type & TrackingAreaTypeMask.TemplateExpression) {
-					ownHashMap = childHashMap
-				}
+				ownHashMap = this.eliminateChild(child, ownHashMap)
 			}
 			
 			// Break by yield or await, clear hash map.
@@ -219,17 +213,22 @@ export class TrackingCapturerOperator {
 			if ((child.type & TrackingAreaTypeMask.FunctionLike) === 0
 				|| (child.type & TrackingAreaTypeMask.InstantlyRunFunction)
 			) {
-				let childHashMap = child.capturer.operator.eliminateRepetitiveRecursively(ownHashMap)
-
-				// Template expressions run sequentially from left to right.
-				// Let following expressions eliminate captures already made by preceding ones.
-				if (child.type & TrackingAreaTypeMask.TemplateExpression) {
-					ownHashMap = childHashMap
-				}
+				ownHashMap = this.eliminateChild(child, ownHashMap)
 			}
 		}
 
 		return ownHashMap
+	}
+
+	/** Only a template expression that always runs can cover later reads. */
+	private eliminateChild(child: TrackingArea, previous: CapturedHashMap): CapturedHashMap {
+		let next = child.capturer.operator.eliminateRepetitiveRecursively(previous)
+
+		if (child.type & TrackingAreaTypeMask.TemplateExpression && !TrackingAreaTree.mayRunOrNot(child.type)) {
+			return next
+		}
+
+		return previous
 	}
 
 	/** Get private captured of captured item. */
