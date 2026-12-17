@@ -1,4 +1,4 @@
-import {Connectable, Observed, UnObserved, watch, watchMulti} from '../../../../web/out'
+import {Connectable, getIncrementalId, Observed, UnObserved, watch, watchMulti} from '../../../../web/out'
 
 
 /** Plain nested data inherits observation from its owning class. */
@@ -11,6 +11,9 @@ interface SelectionData<T> {
 
 /** Cover inferred callback receivers on generic observed classes. */
 export class TestWatchContextualThis<T> implements Connectable, Observed {
+
+	/** Order observers by instance creation. */
+	readonly iid = getIncrementalId()
 
 	/** Nested data without an explicit observation marker. */
 	protected data: SelectionData<T> = {currentSelection: null}

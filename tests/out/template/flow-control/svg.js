@@ -1,6 +1,6 @@
 import { Component, TemplateSlot, SlotPosition, CompiledTemplateResult, TemplateMaker, HTMLMaker, ForBlock, CacheableIfBlock, CacheableSwitchBlock, KeyedBlock, CacheBlock, AwaitBlock } from 'lupos.html';
 import { trackGet } from "lupos";
-const $html_0 = /*#__PURE__*/ new HTMLMaker("<svg><!--a7648d66--></svg>");
+const $html_0 = /*#__PURE__*/ new HTMLMaker("<svg><!--p2SN--></svg>");
 /*
 <root>
     <svg>
@@ -10,8 +10,8 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<svg><!--a7648d66--></svg>");
 */ const $template_0 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("a7648d66");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 1, $locator.getNodes("a7648d66"));
+    let $node_1 = $locator.getMarker("p2SN");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 1, $locator.getNodes("p2SN"));
     let $block_0 = new ForBlock($slot_0);
     $block_0.updateKey("id");
     $block_0.updateRenderFn(function ({ value }) {
@@ -53,7 +53,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<svg><line data-case=\"for\"></line
         }
     };
 });
-const $html_2 = /*#__PURE__*/ new HTMLMaker("<svg><!--bcaf16e9--></svg>");
+const $html_2 = /*#__PURE__*/ new HTMLMaker("<svg><!--vK8W--></svg>");
 /*
 <root>
     <svg>
@@ -63,8 +63,8 @@ const $html_2 = /*#__PURE__*/ new HTMLMaker("<svg><!--bcaf16e9--></svg>");
 */ const $template_2 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
     let $locator = $html_2.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("bcaf16e9");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 0, $locator.getNodes("bcaf16e9"));
+    let $node_1 = $locator.getMarker("vK8W");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 0, $locator.getNodes("vK8W"));
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
@@ -121,7 +121,7 @@ const $html_5 = /*#__PURE__*/ new HTMLMaker("<svg><path data-case=\"else\"></pat
         position: new SlotPosition(1, $node_0)
     };
 });
-const $html_6 = /*#__PURE__*/ new HTMLMaker("<svg><!--011ca6b2--></svg>");
+const $html_6 = /*#__PURE__*/ new HTMLMaker("<svg><!--ARym--></svg>");
 /*
 <root>
     <svg>
@@ -131,8 +131,8 @@ const $html_6 = /*#__PURE__*/ new HTMLMaker("<svg><!--011ca6b2--></svg>");
 */ const $template_6 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
     let $locator = $html_6.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("011ca6b2");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 0, $locator.getNodes("011ca6b2"));
+    let $node_1 = $locator.getMarker("ARym");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 0, $locator.getNodes("ARym"));
     let $block_0 = new CacheableIfBlock($slot_0);
     return {
         el: $locator.el,
@@ -175,7 +175,7 @@ const $html_8 = /*#__PURE__*/ new HTMLMaker("<svg><path data-case=\"cached-else\
         position: new SlotPosition(1, $node_0)
     };
 });
-const $html_9 = /*#__PURE__*/ new HTMLMaker("<svg><!--b8f8bfcb--></svg>");
+const $html_9 = /*#__PURE__*/ new HTMLMaker("<svg><!--uPi_--></svg>");
 /*
 <root>
     <svg>
@@ -185,8 +185,8 @@ const $html_9 = /*#__PURE__*/ new HTMLMaker("<svg><!--b8f8bfcb--></svg>");
 */ const $template_9 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
     let $locator = $html_9.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("b8f8bfcb");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 0, $locator.getNodes("b8f8bfcb"));
+    let $node_1 = $locator.getMarker("uPi_");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 0, $locator.getNodes("uPi_"));
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
@@ -228,7 +228,7 @@ const $html_11 = /*#__PURE__*/ new HTMLMaker("<svg><path data-case=\"default\"><
         position: new SlotPosition(1, $node_0)
     };
 });
-const $html_12 = /*#__PURE__*/ new HTMLMaker("<svg><!--4bf0e107--></svg>");
+const $html_12 = /*#__PURE__*/ new HTMLMaker("<svg><!--S_Dh--></svg>");
 /*
 <root>
     <svg>
@@ -238,8 +238,8 @@ const $html_12 = /*#__PURE__*/ new HTMLMaker("<svg><!--4bf0e107--></svg>");
 */ const $template_12 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
     let $locator = $html_12.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("4bf0e107");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 0, $locator.getNodes("4bf0e107"));
+    let $node_1 = $locator.getMarker("S_Dh");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 0, $locator.getNodes("S_Dh"));
     let $block_0 = new CacheableSwitchBlock($slot_0);
     return {
         el: $locator.el,
@@ -282,7 +282,7 @@ const $html_14 = /*#__PURE__*/ new HTMLMaker("<svg><path data-case=\"cached-defa
         position: new SlotPosition(1, $node_0)
     };
 });
-const $html_15 = /*#__PURE__*/ new HTMLMaker("<svg><!--e6aeb39e--><!--46cd6db4--></svg>");
+const $html_15 = /*#__PURE__*/ new HTMLMaker("<svg><!--5q6z--><!--Rs1t--></svg>");
 /*
 <root>
     <svg>
@@ -293,11 +293,11 @@ const $html_15 = /*#__PURE__*/ new HTMLMaker("<svg><!--e6aeb39e--><!--46cd6db4--
 */ const $template_15 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
     let $locator = $html_15.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("e6aeb39e");
-    let $node_2 = $locator.getMarker("46cd6db4");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 0, $locator.getNodes("e6aeb39e"));
+    let $node_1 = $locator.getMarker("5q6z");
+    let $node_2 = $locator.getMarker("Rs1t");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 0, $locator.getNodes("5q6z"));
     let $block_0 = new KeyedBlock($slot_0);
-    let $slot_1 = new TemplateSlot(new SlotPosition(1, $node_2), 0, $locator.getNodes("46cd6db4"));
+    let $slot_1 = new TemplateSlot(new SlotPosition(1, $node_2), 0, $locator.getNodes("Rs1t"));
     let $block_1 = new CacheBlock($slot_1);
     return {
         el: $locator.el,
@@ -342,7 +342,7 @@ const $html_17 = /*#__PURE__*/ new HTMLMaker("<svg><circle data-case=\"cache\"><
         position: new SlotPosition(1, $node_0)
     };
 });
-const $html_18 = /*#__PURE__*/ new HTMLMaker("<svg><!--df1e2f48--></svg>");
+const $html_18 = /*#__PURE__*/ new HTMLMaker("<svg><!--3x4v--></svg>");
 /*
 <root>
     <svg>
@@ -352,8 +352,8 @@ const $html_18 = /*#__PURE__*/ new HTMLMaker("<svg><!--df1e2f48--></svg>");
 */ const $template_18 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
     let $locator = $html_18.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("df1e2f48");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("df1e2f48"));
+    let $node_1 = $locator.getMarker("3x4v");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("3x4v"));
     let $block_0 = new AwaitBlock($template_19, $slot_0, $context);
     return {
         el: $locator.el,
@@ -381,7 +381,7 @@ const $html_19 = /*#__PURE__*/ new HTMLMaker("<svg><line data-case=\"await\"></l
         position: new SlotPosition(1, $node_0)
     };
 });
-const $html_20 = /*#__PURE__*/ new HTMLMaker("<svg><!--b1aa14f8--></svg>");
+const $html_20 = /*#__PURE__*/ new HTMLMaker("<svg><!--saoU--></svg>");
 /*
 <root>
     <svg>
@@ -391,8 +391,8 @@ const $html_20 = /*#__PURE__*/ new HTMLMaker("<svg><!--b1aa14f8--></svg>");
 */ const $template_20 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
     let $locator = $html_20.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("b1aa14f8");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 1, $locator.getNodes("b1aa14f8"));
+    let $node_1 = $locator.getMarker("saoU");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 1, $locator.getNodes("saoU"));
     let $block_0 = new ForBlock($slot_0);
     $block_0.updateRenderFn(function ({ value }) {
         return new CompiledTemplateResult($template_21, [
@@ -412,7 +412,7 @@ const $html_20 = /*#__PURE__*/ new HTMLMaker("<svg><!--b1aa14f8--></svg>");
         ]
     };
 });
-const $html_21 = /*#__PURE__*/ new HTMLMaker("<svg><g><!--6d04ae43--><!--16ab936d--></g></svg>", true);
+const $html_21 = /*#__PURE__*/ new HTMLMaker("<svg><g><!--bQSu--><!--FquT--></g></svg>", true);
 /*
 <root>
     <svg>
@@ -425,10 +425,10 @@ const $html_21 = /*#__PURE__*/ new HTMLMaker("<svg><g><!--6d04ae43--><!--16ab936
 */ const $template_21 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
     let $locator = $html_21.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("6d04ae43");
-    let $node_2 = $locator.getMarker("16ab936d");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 0, $locator.getNodes("6d04ae43"));
-    let $slot_1 = new TemplateSlot(new SlotPosition(1, $node_2), null, $locator.getNodes("16ab936d"));
+    let $node_1 = $locator.getMarker("bQSu");
+    let $node_2 = $locator.getMarker("FquT");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 0, $locator.getNodes("bQSu"));
+    let $slot_1 = new TemplateSlot(new SlotPosition(1, $node_2), null, $locator.getNodes("FquT"));
     let $block_0 = new AwaitBlock($template_24, $slot_1, $context);
     return {
         el: $locator.el,
@@ -488,7 +488,7 @@ const $html_24 = /*#__PURE__*/ new HTMLMaker("<svg><circle data-case=\"nested-aw
         position: new SlotPosition(1, $node_0)
     };
 });
-const $html_25 = /*#__PURE__*/ new HTMLMaker("<svg><!----><!--7597ee62--></svg>", true);
+const $html_25 = /*#__PURE__*/ new HTMLMaker("<svg><!----><!--dZfu--></svg>", true);
 /*
 <root>
     <svg>
@@ -498,8 +498,8 @@ const $html_25 = /*#__PURE__*/ new HTMLMaker("<svg><!----><!--7597ee62--></svg>"
 */ const $template_25 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
     let $locator = $html_25.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("7597ee62");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("7597ee62"));
+    let $node_1 = $locator.getMarker("dZfu");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("dZfu"));
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
@@ -526,7 +526,7 @@ const $html_26 = /*#__PURE__*/ new HTMLMaker("<svg><line data-case=\"svg-literal
         position: new SlotPosition(1, $node_0)
     };
 });
-const $html_27 = /*#__PURE__*/ new HTMLMaker("<svg><!----><!--ed918bc1--></svg>", true);
+const $html_27 = /*#__PURE__*/ new HTMLMaker("<svg><!----><!--7ZGL--></svg>", true);
 /*
 <root>
     <svg>
@@ -536,8 +536,8 @@ const $html_27 = /*#__PURE__*/ new HTMLMaker("<svg><!----><!--ed918bc1--></svg>"
 */ const $template_27 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
     let $locator = $html_27.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("ed918bc1");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 0, $locator.getNodes("ed918bc1"));
+    let $node_1 = $locator.getMarker("7ZGL");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 0, $locator.getNodes("7ZGL"));
     let $block_0 = new CacheBlock($slot_0);
     return {
         el: $locator.el,
@@ -566,7 +566,7 @@ const $html_28 = /*#__PURE__*/ new HTMLMaker("<svg><svg data-case=\"first-svg\">
         position: new SlotPosition(1, $node_0)
     };
 });
-const $html_29 = /*#__PURE__*/ new HTMLMaker("<svg><foreignObject><!--3e20b07e--><!--8264225b--><!--8c4d5a08--><svg><!--5646f0b0--></svg></foreignObject></svg>", true);
+const $html_29 = /*#__PURE__*/ new HTMLMaker("<svg><foreignObject><!--PiCw--><!--gmQi--><!--jE1a--><svg><!--Vkbw--></svg></foreignObject></svg>", true);
 /*
 <root>
     <svg>
@@ -583,21 +583,21 @@ const $html_29 = /*#__PURE__*/ new HTMLMaker("<svg><foreignObject><!--3e20b07e--
 */ const $template_29 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
     let $locator = $html_29.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("3e20b07e");
-    let $node_2 = $locator.getMarker("8264225b");
-    let $node_3 = $locator.getMarker("8c4d5a08");
-    let $node_4 = $locator.getMarker("5646f0b0");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 1, $locator.getNodes("3e20b07e"));
+    let $node_1 = $locator.getMarker("PiCw");
+    let $node_2 = $locator.getMarker("gmQi");
+    let $node_3 = $locator.getMarker("jE1a");
+    let $node_4 = $locator.getMarker("Vkbw");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 1, $locator.getNodes("PiCw"));
     let $block_0 = new ForBlock($slot_0);
     $block_0.updateRenderFn(function ({ value }) {
         return new CompiledTemplateResult($template_30, [
             value
         ], $context);
     });
-    let $slot_1 = new TemplateSlot(new SlotPosition(1, $node_2), 0, $locator.getNodes("8264225b"));
-    let $slot_2 = new TemplateSlot(new SlotPosition(1, $node_3), null, $locator.getNodes("8c4d5a08"));
+    let $slot_1 = new TemplateSlot(new SlotPosition(1, $node_2), 0, $locator.getNodes("gmQi"));
+    let $slot_2 = new TemplateSlot(new SlotPosition(1, $node_3), null, $locator.getNodes("jE1a"));
     let $block_1 = new AwaitBlock($template_33, $slot_2, $context);
-    let $slot_3 = new TemplateSlot(new SlotPosition(1, $node_4), 0, $locator.getNodes("5646f0b0"));
+    let $slot_3 = new TemplateSlot(new SlotPosition(1, $node_4), 0, $locator.getNodes("Vkbw"));
     let $block_2 = new KeyedBlock($slot_3);
     return {
         el: $locator.el,
@@ -694,6 +694,7 @@ const $html_34 = /*#__PURE__*/ new HTMLMaker("<svg><line data-case=\"svg-reentry
 });
 /** Extracted control bodies must retain the namespace of their insertion point. */
 export class TestSVGFlowControl extends Component {
+    static HydrationHash = "G8gm";
     /** Select conditional and switch branches. */
     value = 1;
     /** Destructured keyed items reproduce SVG leader-line rendering. */

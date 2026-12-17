@@ -1,6 +1,7 @@
 import { Component } from 'lupos.html';
 import { trackGet } from "lupos";
 export class TestReadonlyModifier extends Component {
+    static HydrationHash = "9882";
     static SlotContentType = 2;
     prop1 = { value: 'Text' };
     prop2 = { value: 'Text' };
@@ -12,6 +13,7 @@ export class TestReadonlyModifier extends Component {
     }
 }
 export class TestReadonlyProp extends Component {
+    static HydrationHash = "w8AK";
     static SlotContentType = 2;
     prop = { value: 'Text' };
     render() {
@@ -20,6 +22,7 @@ export class TestReadonlyProp extends Component {
     }
 }
 export class TestReadonlyArrayProp extends Component {
+    static HydrationHash = "2qQY";
     static SlotContentType = 2;
     prop = [{ value: 'Text1' }];
     render() {

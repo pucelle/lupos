@@ -5,7 +5,7 @@ const test = require('node:test')
 const ts = require('typescript')
 const {checkMirror} = require('./mirror-test-helpers.cjs')
 const {getMirrorSemanticService, createLuposMirrorDiagnosticProvider} = require('lupos/mirror-provider')
-const {getProgramAnalysis} = require('../cli/transformer/out/lupos-ts-module/analyzer/program-analysis')
+const {Analyzer, helperOfContext} = require('../cli/transformer/out/lupos-ts-module')
 
 
 test('checks loop and conditional bodies with TypeScript branch narrowing', () => {
@@ -136,11 +136,11 @@ test('shares diagnostic programs with mapped type queries and invalidates per or
 		let host = ts.createCompilerHost(options)
 		let program = ts.createProgram([fileName], options, host)
 		let source = program.getSourceFile(fileName)
-		let analysis = getProgramAnalysis(ts, program)
-		let analyzer = analysis.getAnalyzer(source)
+		let helper = helperOfContext(ts, program)
+		let analyzer = Analyzer.ofContext(ts, program)
 		let queries = 0
 
-		analysis.helper.types.setTemplateTypeQuery(() => {
+		helper.types.setTemplateTypeQuery(() => {
 			queries++
 			return undefined
 		})
@@ -148,11 +148,11 @@ test('shares diagnostic programs with mapped type queries and invalidates per or
 		let service = getMirrorSemanticService(program, host)
 		let context = service.getContext(source)
 		assert.equal(queries, 0)
-		assert.equal(getProgramAnalysis(ts, program).helper, analysis.helper)
-		assert.equal(getProgramAnalysis(ts, program).getAnalyzer(source), analyzer)
-		assert.equal(analyzer.helper, analysis.helper)
+		assert.equal(helperOfContext(ts, program), helper)
+		assert.equal(Analyzer.ofContext(ts, program), analyzer)
+		assert.equal(analyzer.helper, helper)
 
-		analysis.helper.types.getMirroredType(source.statements[1].declarationList.declarations[0].name)
+		helper.types.getMirroredType(source.statements[1].declarationList.declarations[0].name)
 		assert.equal(queries, 1)
 		let provider = createLuposMirrorDiagnosticProvider(program, host)
 		let diagnosticCalls = 0
@@ -187,7 +187,7 @@ test('shares diagnostic programs with mapped type queries and invalidates per or
 		assert.equal(service.resolveNode(ordinary).checker, program.getTypeChecker())
 		let nextProgram = ts.createProgram([fileName], options, host)
 		assert.notEqual(getMirrorSemanticService(nextProgram), service)
-		assert.notEqual(getProgramAnalysis(ts, nextProgram).helper, analysis.helper)
+		assert.notEqual(helperOfContext(ts, nextProgram), helper)
 	}
 	finally {
 		fs.rmSync(directory, {recursive: true, force: true})

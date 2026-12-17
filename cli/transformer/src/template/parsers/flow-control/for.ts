@@ -1,8 +1,8 @@
 import ts from 'typescript'
-import {DeclarationScopeTree, Hashing, Modifier, transformContext} from '../../../core'
+import {Hashing, Modifier, transformContext} from '../../../core'
 import {FlowControlBase} from './base'
 import {SlotContentType} from '../../../enums'
-import {ObservedStateMask, ObservedChecker, TrackingPatch, TrackingRanges, TrackingAreaTypeMask} from '../../../lupos'
+import {trackLoop} from '../../control-tracking'
 import {ForHeader, ForKey, parseForHeader, parseForKey, parseForRenderer, TemplatePartType, TemplateSlotPlaceholder} from '../../../lupos-ts-module'
 import {PartType} from '../tree'
 import {TemplateParser} from '../template'
@@ -59,15 +59,10 @@ export class ForFlowControl extends FlowControlBase {
 		let renderer = parseForRenderer(this.node)
 		this.hasRenderer = renderer !== null
 
-		// Register generated parameters only in the transformer's declaration scopes.
-		if (this.header) {
-			let declaration = this.template.valueNodes[this.header.declarationIndex]
-			let scope = DeclarationScopeTree.findClosest(declaration)
-
-			for (let name of this.header.names) {
-				scope.setLocalVariable(name.text, name)
-			}
-		}
+		trackLoop(
+			this.template.node, this.template.valueNodes, this.header, renderer,
+			keyValueIndex, this.node.getContentString(), true
+		)
 
 		let ofValueIndex = this.header?.iterableIndex ?? renderer?.iterableIndex ?? null
 		let content = this.node.getContentString().trim()
@@ -78,38 +73,6 @@ export class ForFlowControl extends FlowControlBase {
 			&& this.template.values.identifyValueContentType(fnValueIndex) !== SlotContentType.TemplateResult
 		) {
 			fnValueIndex = null
-		}
-
-		let contentIndices = TemplateSlotPlaceholder.getSlotIndices(this.node.getContentString()) ?? []
-
-		if (ofValueIndex !== null) {
-
-			// Force tracking members of array.
-			// When parsing template, all descendant nodes have not been visited by tracking module.
-			let iterable = this.template.values.valueNodeAt(ofValueIndex)
-			if (keyValueIndex !== null && ObservedChecker.getIteratedElementsObserved(iterable)) {
-				let selector = this.template.values.valueNodeAt(keyValueIndex)
-				if ((ts.isArrowFunction(selector) || ts.isFunctionExpression(selector)) && selector.parameters[0]) {
-					TrackingPatch.forceTrackType(selector.parameters[0], ObservedStateMask.Elements)
-				}
-			}
-
-			if (ObservedChecker.getElementsObserved(iterable)) {
-				TrackingPatch.forceTrackType(iterable, ObservedStateMask.Elements)
-				TrackingPatch.addCustomTracking(iterable, 'get', iterable, '')
-
-				let itemNames = this.header?.valueNames.map(name => name.text) ?? []
-
-				let visit = (node: ts.Node) => {
-					if (transformContext.helper.isVariableIdentifier(node) && itemNames.includes(node.text)) {
-						TrackingPatch.forceTrackType(node, ObservedStateMask.Elements)
-					}
-					ts.forEachChild(node, visit)
-				}
-
-				for (let index of contentIndices) visit(this.template.valueNodes[index])
-			}
-
 		}
 
 		this.ofValueIndex = ofValueIndex
@@ -143,16 +106,6 @@ export class ForFlowControl extends FlowControlBase {
 			if (this.fnValueIndexMutable) {
 				this.fnLatestVariableName = this.tree.makeUniqueLatestName()
 			}
-		}
-
-		// Like conditional sub-templates, a loop body owns its tracking captures.
-		// Its expressions run inside the generated per-item callback.
-		if (contentIndices.length) {
-			TrackingRanges.markRange(this.template.node,
-				this.template.valueNodes[contentIndices[0]].parent,
-				this.template.valueNodes[contentIndices[contentIndices.length - 1]].parent,
-				TrackingAreaTypeMask.ConditionalContent | TrackingAreaTypeMask.TemplateFor
-			)
 		}
 
 		// `<lu:for ${item} of ${list}><...></>`

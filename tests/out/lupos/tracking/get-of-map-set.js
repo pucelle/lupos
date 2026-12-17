@@ -1,6 +1,7 @@
 import { Component } from 'lupos.html';
 import { trackGet, trackSet } from "lupos";
 export class TestMap extends Component {
+    static HydrationHash = "eJ-G";
     map = new Map();
     has() {
         trackGet(this, "map");
@@ -23,6 +24,7 @@ export class TestMap extends Component {
     }
 }
 export class TestObservingOfMapMember extends Component {
+    static HydrationHash = "uK8G";
     map = new Map();
     list = [];
     getValue() {
@@ -191,6 +193,7 @@ export class TestObservingOfMapMember extends Component {
     }
 }
 export class TestSet extends Component {
+    static HydrationHash = "kykw";
     set = new Set();
     has() {
         trackGet(this, "set");

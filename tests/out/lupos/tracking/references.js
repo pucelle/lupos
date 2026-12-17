@@ -2,6 +2,7 @@ import { Component } from 'lupos.html';
 import { trackGet } from "lupos";
 let $ref_0;
 export class TestRef extends Component {
+    static HydrationHash = "zV67";
     prop = { value: 1 };
     getProp() {
         trackGet(this, "prop");

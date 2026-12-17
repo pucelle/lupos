@@ -19,8 +19,9 @@
 			"import": "./web/out/index.js"
 		},
 		"./transformer": {
-			"types": "./transformer/out/index.d.ts",
-			"import": "./transformer/out/index.js"
+			"types": "./cli/transformer/out/index.d.ts",
+			"import": "./cli/transformer/index.mjs",
+			"require": "./cli/transformer/out/index.js"
 		},
 		"./mirror-provider": {
 			"types": "./cli/transformer/out/mirror-provider/index.d.ts",

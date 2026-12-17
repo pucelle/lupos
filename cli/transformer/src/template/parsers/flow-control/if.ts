@@ -3,8 +3,8 @@ import {Interpolator, Modifier, Packer, transformContext} from '../../../core'
 import {FlowControlBase} from './base'
 import {TemplateParser} from '../template'
 import {SlotContentType} from '../../../enums'
-import {TrackingRanges, TrackingAreaTree, TrackingAreaTypeMask} from '../../../lupos'
-import {HTMLNode, TemplateSlotPlaceholder} from '../../../lupos-ts-module'
+import {trackBranches} from '../../control-tracking'
+import {HTMLNode} from '../../../lupos-ts-module'
 
 
 export class IfFlowControl extends FlowControlBase {
@@ -56,7 +56,7 @@ export class IfFlowControl extends FlowControlBase {
 			}
 		}
 
-		this.initTrackingRanges(conditionIndices, contentStrings)
+		trackBranches(this.template.node, this.template.valueNodes, conditionIndices, contentStrings)
 		this.conditionIndices = conditionIndices
 
 		for (let child of allNodes) {
@@ -77,65 +77,6 @@ export class IfFlowControl extends FlowControlBase {
 		let allBeResult = this.contentTemplates.every(t => t)
 		let slotContentType = allBeResult ? SlotContentType.TemplateResult : null
 		this.templateSlotGetter = this.slot.prepareAsTemplateSlot(slotContentType)
-	}
-
-	protected initTrackingRanges(conditionIndices: (number | null)[], contentStrings: (string | null)[]) {
-		let contentIndicesList = contentStrings.map(s => s ? TemplateSlotPlaceholder.getSlotIndices(s) ?? [] : [])
-		let flatContentIndices = contentIndicesList.flat()
-		let rawValueNodes = this.template.values.valueNodes
-		
-		let conditionalEndIndex: number | null = flatContentIndices.length > 0
-			? flatContentIndices[flatContentIndices.length - 1]
-			: null
-
-		// Ensure the end index contains all the conditions.
-		for (let conditionIndex of conditionIndices) {
-			if (conditionIndex !== null
-				&& (conditionalEndIndex === null || conditionIndex > conditionalEndIndex)
-			) {
-				conditionalEndIndex = conditionIndex
-			}
-		}
-
-		for (let i = 0; i < conditionIndices.length; i++) {
-			let conditionIndex = conditionIndices[i]
-			let contentIndices = contentIndicesList[i]
-
-
-			if (conditionIndex !== null) {
-				let valueNode = rawValueNodes[conditionIndex]
-				TrackingAreaTree.specifyType(valueNode, TrackingAreaTypeMask.ConditionalCondition)
-			}
-
-
-			if (contentIndices.length > 0) {
-				TrackingRanges.markRange(
-					this.template.node,
-					rawValueNodes[contentIndices[0]].parent,
-					rawValueNodes[contentIndices[contentIndices.length - 1]].parent,
-					TrackingAreaTypeMask.ConditionalContent,
-				)
-			}
-
-
-			if (conditionIndex !== null) {
-				let type = TrackingAreaTypeMask.Conditional
-
-				// `elseif ...` is also a content branch.
-				if (i > 0) {
-					type |= TrackingAreaTypeMask.ConditionalContent
-				}
-
-				let endIndex = conditionalEndIndex ?? conditionIndex
-	
-				TrackingRanges.markRange(
-					this.template.node,
-					rawValueNodes[conditionIndex].parent,
-					rawValueNodes[endIndex].parent,
-					type,
-				)
-			}
-		}
 	}
 
 	override outputInit() {

@@ -95,14 +95,26 @@ export namespace Modifier {
 	 * An import may be removed by typescript compiling because of no use.
 	 * Use this can persist it.
 	 */
-	export function persistImport(node: ts.ImportSpecifier) {
+	export function persistImport(node: ts.ImportSpecifier | ts.ImportClause) {
 		let persistedImportNodes = getState().persistedImportNodes
 		if (persistedImportNodes.has(node)) {
 			return
 		}
 
 		persistedImportNodes.add(node)
-		
+
+		if (ts.isImportClause(node)) {
+			// A default name lives on the clause. Preserve transformations of any named siblings.
+			Interpolator.replace(node, InterpolationContentType.Import, () => {
+				let bindings = node.namedBindings
+					? Interpolator.outputSelfUnique(node.namedBindings) as ts.NamedImportBindings
+					: undefined
+
+				return transformContext.factory.createImportClause(false, node.name, bindings)
+			})
+			return
+		}
+
 		// Here has a bug if we simply replace:
 		// If a module output a class and an interface with same name.
 		// only replace it can't prevent it from been removed in compiling step.
@@ -266,7 +278,7 @@ export namespace Modifier {
 		}
 
 		for (let specifier of getState().persistedImportNodes) {
-			let importDecl = specifier.parent.parent.parent
+			let importDecl = ts.isImportClause(specifier) ? specifier.parent : specifier.parent.parent.parent
 
 			if (ts.isImportDeclaration(importDecl)) {
 				modifiedImportDecls.add(importDecl)

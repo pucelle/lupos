@@ -1,6 +1,7 @@
 import { Component } from 'lupos.html';
 import { trackSet, trackGet } from "lupos";
 export class TestFunction extends Component {
+    static HydrationHash = "c8tZ";
     prop = 0;
     list = [{ value: 1 }];
     testInstantlyRun() {

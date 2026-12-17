@@ -1,13 +1,13 @@
 import { Component, ClassBinding, TemplateSlot, SlotPosition, CompiledTemplateResult, TemplateMaker, HTMLMaker } from 'lupos.html';
 import { trackGet, trackSet } from "lupos";
-const $html_0 = /*#__PURE__*/ new HTMLMaker("<div com></div>");
+const $html_0 = /*#__PURE__*/ new HTMLMaker("<div com=\"0\"></div>");
 /*
 <root>
     <ChildComponent :class=${'className'} .prop=${this.prop} />
 </root>
 */ const $template_0 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
     let $latest_0;
-    let $locator = $html_0.make($hydrates);
+    let $locator = $html_0.make($hydrates, [ChildComponent]);
     let $node_0 = $locator.childAt(0);
     let $com_0 = new ChildComponent($node_0);
     let $binding_0 = new ClassBinding($node_0);
@@ -27,7 +27,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div com></div>");
         ]
     };
 });
-const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com><!--ec061954-->Rest Content</div>");
+const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"0\"><!--7AYZ-->Rest Content</div>");
 /*
 <root>
     <ChildComponent>
@@ -35,9 +35,9 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com><!--ec061954-->Rest Conten
     </ChildComponent>
 </root>
 */ const $template_1 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $locator = $html_1.make($hydrates);
+    let $locator = $html_1.make($hydrates, [ChildComponent]);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("ec061954");
+    let $node_1 = $locator.getMarker("7AYZ");
     let $node_2 = $node_1.nextSibling;
     let $com_0 = new ChildComponent($node_0);
     $com_0.$setRestSlotRangeNodes($node_1, $node_2);
@@ -49,7 +49,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com><!--ec061954-->Rest Conten
         ]
     };
 });
-const $html_2 = /*#__PURE__*/ new HTMLMaker("<div com><!--483698b5--><!--89d63a01-->Rest Content</div>");
+const $html_2 = /*#__PURE__*/ new HTMLMaker("<div com=\"0\"><!--SDaY--><!--idY6-->Rest Content</div>");
 /*
 <root>
     <ChildComponent>
@@ -58,13 +58,13 @@ const $html_2 = /*#__PURE__*/ new HTMLMaker("<div com><!--483698b5--><!--89d63a0
     </ChildComponent>
 </root>
 */ const $template_2 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $locator = $html_2.make($hydrates);
+    let $locator = $html_2.make($hydrates, [ChildComponent]);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("483698b5");
-    let $node_2 = $locator.getMarker("89d63a01");
+    let $node_1 = $locator.getMarker("SDaY");
+    let $node_2 = $locator.getMarker("idY6");
     let $node_3 = $node_2.nextSibling;
     let $com_0 = new ChildComponent($node_0);
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_2), 0, $locator.getNodes("89d63a01"));
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_2), 0, $locator.getNodes("idY6"));
     $com_0.$setRestSlotRangeNodes($node_1, $node_3);
     $slot_0.update(new CompiledTemplateResult($template_3, [], $context));
     return {
@@ -89,13 +89,13 @@ const $html_3 = /*#__PURE__*/ new HTMLMaker("<div></div>");
         position: new SlotPosition(1, $node_0)
     };
 });
-const $html_4 = /*#__PURE__*/ new HTMLMaker("<slot com></slot>");
+const $html_4 = /*#__PURE__*/ new HTMLMaker("<slot com=\"0\"></slot>");
 /*
 <root>
     <ChildComponentWithTagName />
 </root>
 */ const $template_4 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $locator = $html_4.make($hydrates);
+    let $locator = $html_4.make($hydrates, [ChildComponentWithTagName]);
     let $node_0 = $locator.childAt(0);
     let $com_0 = new ChildComponentWithTagName($node_0);
     return {
@@ -106,13 +106,13 @@ const $html_4 = /*#__PURE__*/ new HTMLMaker("<slot com></slot>");
         ]
     };
 });
-const $html_5 = /*#__PURE__*/ new HTMLMaker("<pre com></pre>");
+const $html_5 = /*#__PURE__*/ new HTMLMaker("<pre com=\"0\"></pre>");
 /*
 <root>
     <ChildComponentWithTagName tagName="pre" />
 </root>
 */ const $template_5 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $locator = $html_5.make($hydrates);
+    let $locator = $html_5.make($hydrates, [ChildComponentWithTagName]);
     let $node_0 = $locator.childAt(0);
     let $com_0 = new ChildComponentWithTagName($node_0);
     return {
@@ -124,6 +124,7 @@ const $html_5 = /*#__PURE__*/ new HTMLMaker("<pre com></pre>");
     };
 });
 export class TestComponent extends Component {
+    static HydrationHash = "cvqM";
     prop = 1;
     testComponent() {
         trackGet(this, "prop");
@@ -145,8 +146,10 @@ export class TestComponent extends Component {
     }
 }
 class ChildComponent extends Component {
+    static HydrationHash = "If9t";
     prop;
 }
 class ChildComponentWithTagName extends Component {
+    static HydrationHash = "zS9C";
     prop;
 }

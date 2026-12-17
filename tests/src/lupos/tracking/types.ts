@@ -1,4 +1,4 @@
-import {effect, MethodsObserved, Observed, UnObserved, GetObserved, SetObserved, Connectable} from '../../../../web/out'
+import {effect, MethodsObserved, Observed, UnObserved, GetObserved, SetObserved, Connectable, getIncrementalId} from '../../../../web/out'
 import {Component} from 'lupos.html'
 
 
@@ -307,6 +307,9 @@ class ListMap implements MethodsObserved<'get', 'set'> {
 
 
 export class TestPropertyOfMethodsObserved implements Connectable {
+
+	/** Order observers by instance creation. */
+	readonly iid = getIncrementalId()
 
 	data: Observed<AnyMethodsObserved> = new AnyMethodsObserved()
 

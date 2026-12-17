@@ -1,6 +1,6 @@
 import { Component, TemplateSlot, SlotPosition, CompiledTemplateResult, TemplateMaker, HTMLMaker, CacheableIfBlock } from 'lupos.html';
 import { trackGet } from "lupos";
-const $html_0 = /*#__PURE__*/ new HTMLMaker("<!----><!--8f8d2de4-->");
+const $html_0 = /*#__PURE__*/ new HTMLMaker("<!----><!--j40t-->");
 /*
 <root>
     <lu:if ${this.prop} />
@@ -8,8 +8,8 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<!----><!--8f8d2de4-->");
 */ const $template_0 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("8f8d2de4");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("8f8d2de4"));
+    let $node_1 = $locator.getMarker("j40t");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("j40t"));
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
@@ -32,7 +32,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("If Content");
         position: new SlotPosition(1, $node_0)
     };
 });
-const $html_2 = /*#__PURE__*/ new HTMLMaker("<!----><!--85af38f6-->");
+const $html_2 = /*#__PURE__*/ new HTMLMaker("<!----><!--ha84-->");
 /*
 <root>
     <lu:if ${this.prop} cache />
@@ -40,8 +40,8 @@ const $html_2 = /*#__PURE__*/ new HTMLMaker("<!----><!--85af38f6-->");
 */ const $template_2 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
     let $locator = $html_2.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("85af38f6");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("85af38f6"));
+    let $node_1 = $locator.getMarker("ha84");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("ha84"));
     let $block_0 = new CacheableIfBlock($slot_0);
     return {
         el: $locator.el,
@@ -64,7 +64,7 @@ const $html_2 = /*#__PURE__*/ new HTMLMaker("<!----><!--85af38f6-->");
         position: new SlotPosition(1, $node_0)
     };
 });
-const $html_4 = /*#__PURE__*/ new HTMLMaker("<!----><!--95ba6223-->");
+const $html_4 = /*#__PURE__*/ new HTMLMaker("<!----><!--lbpi-->");
 /*
 <root>
     <lu:if ${this.prop} />
@@ -72,8 +72,8 @@ const $html_4 = /*#__PURE__*/ new HTMLMaker("<!----><!--95ba6223-->");
 */ const $template_4 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
     let $locator = $html_4.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("95ba6223");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("95ba6223"));
+    let $node_1 = $locator.getMarker("lbpi");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("lbpi"));
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
@@ -103,7 +103,7 @@ const $html_5 = /*#__PURE__*/ new HTMLMaker(" ");
         }
     };
 });
-const $html_6 = /*#__PURE__*/ new HTMLMaker("<!----><!--fcdc7298-->");
+const $html_6 = /*#__PURE__*/ new HTMLMaker("<!----><!--_Nxy-->");
 /*
 <root>
     <lu:if ${this.prop} />
@@ -111,8 +111,8 @@ const $html_6 = /*#__PURE__*/ new HTMLMaker("<!----><!--fcdc7298-->");
 */ const $template_6 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
     let $locator = $html_6.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("fcdc7298");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 0, $locator.getNodes("fcdc7298"));
+    let $node_1 = $locator.getMarker("_Nxy");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 0, $locator.getNodes("_Nxy"));
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
@@ -145,7 +145,7 @@ const $html_8 = /*#__PURE__*/ new HTMLMaker("Else Content");
         position: new SlotPosition(1, $node_0)
     };
 });
-const $html_9 = /*#__PURE__*/ new HTMLMaker("<!----><!--ca02f9ca-->");
+const $html_9 = /*#__PURE__*/ new HTMLMaker("<!----><!--ygL5-->");
 /*
 <root>
     <lu:if ${this.prop} />
@@ -153,8 +153,8 @@ const $html_9 = /*#__PURE__*/ new HTMLMaker("<!----><!--ca02f9ca-->");
 */ const $template_9 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
     let $locator = $html_9.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("ca02f9ca");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 0, $locator.getNodes("ca02f9ca"));
+    let $node_1 = $locator.getMarker("ygL5");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 0, $locator.getNodes("ygL5"));
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
@@ -209,7 +209,7 @@ const $html_13 = /*#__PURE__*/ new HTMLMaker("Then Content");
         position: new SlotPosition(1, $node_0)
     };
 });
-const $html_14 = /*#__PURE__*/ new HTMLMaker("<!----><!--e58d5939-->");
+const $html_14 = /*#__PURE__*/ new HTMLMaker("<!----><!--5Y1Z-->");
 /*
 <root>
     <lu:if ${this.item} />
@@ -217,8 +217,8 @@ const $html_14 = /*#__PURE__*/ new HTMLMaker("<!----><!--e58d5939-->");
 */ const $template_14 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
     let $locator = $html_14.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("e58d5939");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("e58d5939"));
+    let $node_1 = $locator.getMarker("5Y1Z");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("5Y1Z"));
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
@@ -230,7 +230,7 @@ const $html_14 = /*#__PURE__*/ new HTMLMaker("<!----><!--e58d5939-->");
         ]
     };
 });
-const $html_15 = /*#__PURE__*/ new HTMLMaker("<!----><!--6df6a279-->");
+const $html_15 = /*#__PURE__*/ new HTMLMaker("<!----><!--bfai-->");
 /*
 <root>
     ${this.item.value.map(v => html`<div>${v}</div>`)}
@@ -238,8 +238,8 @@ const $html_15 = /*#__PURE__*/ new HTMLMaker("<!----><!--6df6a279-->");
 */ const $template_15 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
     let $locator = $html_15.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("6df6a279");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 1, $locator.getNodes("6df6a279"));
+    let $node_1 = $locator.getMarker("bfai");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 1, $locator.getNodes("bfai"));
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
@@ -289,7 +289,7 @@ const $html_17 = /*#__PURE__*/ new HTMLMaker("<div> </div>");
         }
     };
 });
-const $html_18 = /*#__PURE__*/ new HTMLMaker("<!----><!--6f7d6ec9-->");
+const $html_18 = /*#__PURE__*/ new HTMLMaker("<!----><!--b31u-->");
 /*
 <root>
     <lu:if ${this.item && this.item.value} />
@@ -297,8 +297,8 @@ const $html_18 = /*#__PURE__*/ new HTMLMaker("<!----><!--6f7d6ec9-->");
 */ const $template_18 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
     let $locator = $html_18.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("6f7d6ec9");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("6f7d6ec9"));
+    let $node_1 = $locator.getMarker("b31u");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("b31u"));
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
@@ -324,7 +324,7 @@ const $html_19 = /*#__PURE__*/ new HTMLMaker("<div>Content 1</div><div>Content 2
         position: new SlotPosition(1, $node_0)
     };
 });
-const $html_20 = /*#__PURE__*/ new HTMLMaker("<!----><!--74ba3c34-->");
+const $html_20 = /*#__PURE__*/ new HTMLMaker("<!----><!--dLo8-->");
 /*
 <root>
     <lu:if ${this.data} />
@@ -332,8 +332,8 @@ const $html_20 = /*#__PURE__*/ new HTMLMaker("<!----><!--74ba3c34-->");
 */ const $template_20 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
     let $locator = $html_20.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("74ba3c34");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("74ba3c34"));
+    let $node_1 = $locator.getMarker("dLo8");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("dLo8"));
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
@@ -364,7 +364,7 @@ const $html_20 = /*#__PURE__*/ new HTMLMaker("<!----><!--74ba3c34-->");
         }
     };
 });
-const $html_22 = /*#__PURE__*/ new HTMLMaker("<!----><!--985cf4d1-->");
+const $html_22 = /*#__PURE__*/ new HTMLMaker("<!----><!--mFz0-->");
 /*
 <root>
     <lu:if ${this.prop} />
@@ -372,8 +372,8 @@ const $html_22 = /*#__PURE__*/ new HTMLMaker("<!----><!--985cf4d1-->");
 */ const $template_22 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
     let $locator = $html_22.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("985cf4d1");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("985cf4d1"));
+    let $node_1 = $locator.getMarker("mFz0");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("mFz0"));
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
@@ -385,7 +385,7 @@ const $html_22 = /*#__PURE__*/ new HTMLMaker("<!----><!--985cf4d1-->");
         ]
     };
 });
-const $html_23 = /*#__PURE__*/ new HTMLMaker("<span> </span><!--0ae1b5d6-->");
+const $html_23 = /*#__PURE__*/ new HTMLMaker("<span> </span><!--CuG1-->");
 /*
 <root>
     <span>${getLabel()}</span>
@@ -395,8 +395,8 @@ const $html_23 = /*#__PURE__*/ new HTMLMaker("<span> </span><!--0ae1b5d6-->");
     let $locator = $html_23.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $node_1 = $node_0.firstChild;
-    let $node_2 = $locator.getMarker("0ae1b5d6");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_2), null, $locator.getNodes("0ae1b5d6"));
+    let $node_2 = $locator.getMarker("CuG1");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_2), null, $locator.getNodes("CuG1"));
     $node_1.data = getLabel();
     return {
         el: $locator.el,
@@ -420,7 +420,7 @@ const $html_24 = /*#__PURE__*/ new HTMLMaker("Content");
         position: new SlotPosition(1, $node_0)
     };
 });
-const $html_25 = /*#__PURE__*/ new HTMLMaker("<!----><!--b0a951af-->");
+const $html_25 = /*#__PURE__*/ new HTMLMaker("<!----><!--sKlR-->");
 /*
 <root>
     <lu:if ${this.prop} />
@@ -428,8 +428,8 @@ const $html_25 = /*#__PURE__*/ new HTMLMaker("<!----><!--b0a951af-->");
 */ const $template_25 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
     let $locator = $html_25.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("b0a951af");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("b0a951af"));
+    let $node_1 = $locator.getMarker("sKlR");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("sKlR"));
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
@@ -441,7 +441,7 @@ const $html_25 = /*#__PURE__*/ new HTMLMaker("<!----><!--b0a951af-->");
         ]
     };
 });
-const $html_26 = /*#__PURE__*/ new HTMLMaker("<span> </span><!--91440d91-->");
+const $html_26 = /*#__PURE__*/ new HTMLMaker("<span> </span><!--kUQN-->");
 /*
 <root>
     <span>${getLabel()}</span>
@@ -451,8 +451,8 @@ const $html_26 = /*#__PURE__*/ new HTMLMaker("<span> </span><!--91440d91-->");
     let $locator = $html_26.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $node_1 = $node_0.firstChild;
-    let $node_2 = $locator.getMarker("91440d91");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_2), null, $locator.getNodes("91440d91"));
+    let $node_2 = $locator.getMarker("kUQN");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_2), null, $locator.getNodes("kUQN"));
     $node_1.data = getLabel();
     return {
         el: $locator.el,
@@ -476,7 +476,7 @@ const $html_26 = /*#__PURE__*/ new HTMLMaker("<span> </span><!--91440d91-->");
         position: new SlotPosition(1, $node_0)
     };
 });
-const $html_28 = /*#__PURE__*/ new HTMLMaker("<!----><!--d10e6b66-->");
+const $html_28 = /*#__PURE__*/ new HTMLMaker("<!----><!--0Q5r-->");
 /*
 <root>
     <lu:if ${item} />
@@ -484,8 +484,8 @@ const $html_28 = /*#__PURE__*/ new HTMLMaker("<!----><!--d10e6b66-->");
 */ const $template_28 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
     let $locator = $html_28.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("d10e6b66");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("d10e6b66"));
+    let $node_1 = $locator.getMarker("0Q5r");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("0Q5r"));
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
@@ -521,7 +521,7 @@ const $html_29 = /*#__PURE__*/ new HTMLMaker("<span> </span> ");
         }
     };
 });
-const $html_30 = /*#__PURE__*/ new HTMLMaker("<!----><!--a39b2e1b-->");
+const $html_30 = /*#__PURE__*/ new HTMLMaker("<!----><!--o5su-->");
 /*
 <root>
     <lu:if ${this.prop === 1} />
@@ -529,8 +529,8 @@ const $html_30 = /*#__PURE__*/ new HTMLMaker("<!----><!--a39b2e1b-->");
 */ const $template_30 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
     let $locator = $html_30.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("a39b2e1b");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 0, $locator.getNodes("a39b2e1b"));
+    let $node_1 = $locator.getMarker("o5su");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 0, $locator.getNodes("o5su"));
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
@@ -585,6 +585,7 @@ const $html_33 = /*#__PURE__*/ new HTMLMaker("<progress></progress>");
     };
 });
 export class TestIf extends Component {
+    static HydrationHash = "ABX-";
     prop = 1;
     content = '';
     item = { value: [1] };

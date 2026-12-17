@@ -566,6 +566,7 @@ export namespace TrackingAreaTree {
 		}
 
 		// If the template slot contains static content and later transferred.
-		return !DeclarationScopeTree.testTransferable(startNode.expression)
+		return !TrackingPatch.hasIgnored(startNode.expression)
+			&& !DeclarationScopeTree.testTransferable(startNode.expression)
 	}
 }

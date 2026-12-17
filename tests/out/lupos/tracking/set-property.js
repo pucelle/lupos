@@ -1,6 +1,7 @@
 import { Component } from 'lupos.html';
 import { trackSet } from "lupos";
 export class TestNormalProp extends Component {
+    static HydrationHash = "Db5a";
     prop = 1;
     setProp() {
         this.prop = 1;
@@ -8,6 +9,7 @@ export class TestNormalProp extends Component {
     }
 }
 export class TestElementProp extends Component {
+    static HydrationHash = "JUQn";
     prop = 1;
     setProp() {
         let prop = 'prop';
@@ -17,6 +19,7 @@ export class TestElementProp extends Component {
     }
 }
 export class TestObjectProp extends Component {
+    static HydrationHash = "3nXu";
     prop = { value: 1 };
     setProp() {
         this.prop.value = 1;
@@ -24,6 +27,7 @@ export class TestObjectProp extends Component {
     }
 }
 export class TestDeconstructAssignment extends Component {
+    static HydrationHash = "n39r";
     list = [];
     prop = {};
     array() {
@@ -44,6 +48,7 @@ export class TestDeconstructAssignment extends Component {
     }
 }
 export class TestRepetitiveProp extends Component {
+    static HydrationHash = "wBxz";
     prop = { value: 1 };
     setProp() {
         this.prop.value = 1;
@@ -54,6 +59,7 @@ export class TestRepetitiveProp extends Component {
     }
 }
 export class TestGroupedProp extends Component {
+    static HydrationHash = "t_NL";
     prop1 = { value1: 1, value2: 2 };
     prop2 = { value: 1 };
     setProp() {
@@ -65,6 +71,7 @@ export class TestGroupedProp extends Component {
     }
 }
 export class TesOperators extends Component {
+    static HydrationHash = "KrL2";
     prop = 1;
     plusEquals() {
         this.prop += 1;
@@ -140,6 +147,7 @@ export class TesOperators extends Component {
     }
 }
 export class TestDelete extends Component {
+    static HydrationHash = "Q6Uz";
     prop = {};
     deleteProperty() {
         delete this.prop.sub;
@@ -147,6 +155,7 @@ export class TestDelete extends Component {
     }
 }
 export class TestObjectAPIs extends Component {
+    static HydrationHash = "reye";
     prop = { value: 1 };
     assign() {
         trackSet(this.prop, "");
@@ -154,6 +163,7 @@ export class TestObjectAPIs extends Component {
     }
 }
 export class TestNew extends Component {
+    static HydrationHash = "j_7O";
     prop = 1;
     getInstance() {
         return this;

@@ -2,6 +2,7 @@ import { Component } from 'lupos.html';
 import { trackGet, Watcher } from 'lupos';
 /** Ensure string watchers import tracking without other observed reads in the file. */
 export class TestWatchImport extends Component {
+    static HydrationHash = "UimB";
     /** Value read only by the generated watcher getter. */
     value = 0;
     onCreated() {

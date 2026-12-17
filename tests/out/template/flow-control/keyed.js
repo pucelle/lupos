@@ -1,6 +1,6 @@
 import { Component, TemplateSlot, SlotPosition, CompiledTemplateResult, TemplateMaker, HTMLMaker, KeyedBlock } from 'lupos.html';
 import { trackGet } from "lupos";
-const $html_0 = /*#__PURE__*/ new HTMLMaker("<!----><!--5592a111-->");
+const $html_0 = /*#__PURE__*/ new HTMLMaker("<!----><!--VZKh-->");
 /*
 <root>
     <lu:keyed ${this.key} />
@@ -8,8 +8,8 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<!----><!--5592a111-->");
 */ const $template_0 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("5592a111");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 0, $locator.getNodes("5592a111"));
+    let $node_1 = $locator.getMarker("VZKh");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 0, $locator.getNodes("VZKh"));
     let $block_0 = new KeyedBlock($slot_0);
     return {
         el: $locator.el,
@@ -34,6 +34,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("Keyed Content");
     };
 });
 export class TestKeyed extends Component {
+    static HydrationHash = "uGxT";
     key = 1;
     testKeyed() {
         trackGet(this, "key");

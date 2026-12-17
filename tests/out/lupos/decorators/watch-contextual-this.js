@@ -1,7 +1,9 @@
-import { Connectable, Observed, UnObserved } from '../../../../web/out';
+import { Connectable, getIncrementalId, Observed, UnObserved } from '../../../../web/out';
 import { Watcher, MultiWatcher, trackGet } from "lupos";
 /** Cover inferred callback receivers on generic observed classes. */
 export class TestWatchContextualThis {
+    /** Order observers by instance creation. */
+    iid = getIncrementalId();
     /** Nested data without an explicit observation marker. */
     data = { currentSelection: null };
     /** Explicitly unobserved contents must not inherit class observation. */

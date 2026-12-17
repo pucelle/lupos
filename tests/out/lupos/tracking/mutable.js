@@ -1,6 +1,7 @@
 import { Component } from 'lupos.html';
 import { trackGet, trackSet } from "lupos";
 export class TestMutable extends Component {
+    static HydrationHash = "m_I-";
     prop = [{ value: 1 }, { value: 2 }];
     dynamicVariableAsIndex() {
         let $ref_0;

@@ -1,6 +1,7 @@
 import { Component } from 'lupos.html';
 import { trackGet } from "lupos";
 export class TestCommonSyntax extends Component {
+    static HydrationHash = "xX48";
     item = { value: 1, nested: { value: 2 } };
     items = [this.item];
     record = { item: this.item };

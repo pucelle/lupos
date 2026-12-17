@@ -1,6 +1,7 @@
 import ts from 'typescript'
 import type {CompilerDiagnosticProvider, CompilerDiagnosticProviderFactory} from '../../../compiler/out/patch'
 import {
+	getPaintTemplateDiagnostics,
 	mapMirrorSpanToOriginal,
 	MirrorDocument,
 } from '../lupos-ts-module/ts-mirror'
@@ -49,7 +50,20 @@ class LuposMirrorDiagnosticProvider implements CompilerDiagnosticProvider {
 
 		cancellationToken?.throwIfCancellationRequested()
 
+		// Normal emission runs these checks in the transformer. Editors and noEmit builds skip it.
+		let options = this.program.getCompilerOptions()
+		
+		let structural = options.noEmit || options.emitDeclarationOnly
+			? getPaintTemplateDiagnostics(ts, this.program, sourceFile)
+			: []
+
 		let context = this.service.getContext(sourceFile)
+		if (!context && structural.length) {
+			let diagnostics = [...this.program.getSemanticDiagnostics(sourceFile, cancellationToken), ...structural]
+			this.diagnosticsCache.set(sourceFile, diagnostics)
+			return diagnostics
+		}
+
 		if (!context) {
 
 			// The compiler patch interprets `null` as "use native diagnostics". An
@@ -63,6 +77,7 @@ class LuposMirrorDiagnosticProvider implements CompilerDiagnosticProvider {
 		let diagnostics = this.service.getSemanticDiagnostics(context, cancellationToken)
 			.map(diagnostic => mapDiagnostic(diagnostic, document, sourceFile, mirrorSourceFile))
 			.filter((diagnostic): diagnostic is ts.Diagnostic => diagnostic !== null)
+			.concat(structural)
 
 		this.diagnosticsCache.set(sourceFile, diagnostics)
 		return diagnostics

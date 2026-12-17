@@ -1,4 +1,4 @@
-import { MethodsObserved, Observed, UnObserved, GetObserved, SetObserved, Connectable } from '../../../../web/out';
+import { MethodsObserved, Observed, UnObserved, GetObserved, SetObserved, Connectable, getIncrementalId } from '../../../../web/out';
 import { Component } from 'lupos.html';
 import { Effector, trackGet, trackSet } from "lupos";
 export class TestObservedVariableType {
@@ -89,6 +89,7 @@ export class TestObservedPropertyAtUnobserved {
     }
 }
 export class TestObservedProperty extends Component {
+    static HydrationHash = "s5mP";
     prop = { value: 1 };
     getPropValueUseMethod() {
         trackGet(this, "prop");
@@ -125,6 +126,7 @@ export class TestArrayMapObservedParameter {
     }
 }
 export class TestMethodReturnedType extends Component {
+    static HydrationHash = "j4AN";
     prop = { value: 'Text' };
     getNormalItem() {
         trackGet(this, "prop");
@@ -262,6 +264,8 @@ class ListMap {
     }
 }
 export class TestPropertyOfMethodsObserved {
+    /** Order observers by instance creation. */
+    iid = getIncrementalId();
     data = new AnyMethodsObserved();
     onCreated() {
         this.$setOverlapSetKeys_effector = new Effector(this.setOverlapSetKeys, this);
@@ -324,6 +328,7 @@ class AnyMethodsObserved {
     }
 }
 export class TestEffectDecorator extends Component {
+    static HydrationHash = "laJu";
     value = 1;
     onCreated() {
         super.onCreated();
@@ -343,6 +348,7 @@ export class TestEffectDecorator extends Component {
     }
 }
 export class TestParameterGetSetObserved extends Component {
+    static HydrationHash = "I9T1";
     toGet = { value: 0 };
     toSet = { value: 0 };
     testGetOfFunction() {
@@ -432,6 +438,7 @@ class ParameterSetObservedTestClass {
     }
 }
 export class TestUnObserved extends Component {
+    static HydrationHash = "LOE6";
     prop = { value: 1 };
     unObservedProp = { value: 1 };
     readAsUnObserved() {
@@ -466,6 +473,7 @@ export class TestUnObserved extends Component {
     }
 }
 export class TestUnObservedImplements extends Component {
+    static HydrationHash = "e-h3";
     prop = { value: 1 };
     read() {
         return this.prop;

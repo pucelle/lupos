@@ -23,7 +23,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<!----><div com></div><!---->");
         ]
     };
 });
-const $html_1 = /*#__PURE__*/ new HTMLMaker("<!----><div com><!--8ae403fc-->Content</div><!---->");
+const $html_1 = /*#__PURE__*/ new HTMLMaker("<!----><div com><!--iuQD-->Content</div><!---->");
 /*
 <root>
     <${ChildComponent}>
@@ -34,7 +34,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<!----><div com><!--8ae403fc-->Cont
     let $locator = $html_1.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $node_1 = $locator.childAt(1);
-    let $node_2 = $locator.getMarker("8ae403fc");
+    let $node_2 = $locator.getMarker("iuQD");
     let $node_3 = $node_2.nextSibling;
     let $node_4 = $locator.childAt(2);
     let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_4));
@@ -50,7 +50,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<!----><div com><!--8ae403fc-->Cont
         ]
     };
 });
-const $html_2 = /*#__PURE__*/ new HTMLMaker("<!----><div com><!--b52e8326--><div></div></div><!---->");
+const $html_2 = /*#__PURE__*/ new HTMLMaker("<!----><div com><!--tS6D--><div></div></div><!---->");
 /*
 <root>
     <${ChildComponent} :class=${'className'}>
@@ -62,7 +62,7 @@ const $html_2 = /*#__PURE__*/ new HTMLMaker("<!----><div com><!--b52e8326--><div
     let $locator = $html_2.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $node_1 = $locator.childAt(1);
-    let $node_2 = $locator.getMarker("b52e8326");
+    let $node_2 = $locator.getMarker("tS6D");
     let $node_3 = $node_2.nextSibling;
     let $node_4 = $locator.childAt(2);
     let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_4));
@@ -139,6 +139,7 @@ const $html_2 = /*#__PURE__*/ new HTMLMaker("<!----><div com><!--b52e8326--><div
     };
 });
 export class TestDynamicComponent extends Component {
+    static HydrationHash = "6wI4";
     prop = 1;
     testNormal() {
         return new CompiledTemplateResult($template_0, [], this);
@@ -160,5 +161,6 @@ export class TestDynamicComponent extends Component {
     }
 }
 class ChildComponent extends Component {
+    static HydrationHash = "QDv6";
     comProp;
 }

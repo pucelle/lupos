@@ -16,7 +16,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div><slot></slot></div>");
         position: new SlotPosition(1, $node_0)
     };
 });
-const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com><!--103fb176--><div>Content</div></div>");
+const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"0\"><!--ED-x--><div>Content</div></div>");
 /*
 <root>
     <ChildCom>
@@ -24,9 +24,9 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com><!--103fb176--><div>Conten
     </ChildCom>
 </root>
 */ const $template_1 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $locator = $html_1.make($hydrates);
+    let $locator = $html_1.make($hydrates, [ChildCom]);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("103fb176");
+    let $node_1 = $locator.getMarker("ED-x");
     let $node_2 = $node_1.nextSibling;
     let $com_0 = new ChildCom($node_0);
     $com_0.$setRestSlotRangeNodes($node_1, $node_2);
@@ -53,6 +53,7 @@ const $html_2 = /*#__PURE__*/ new HTMLMaker("<slot></slot>");
     };
 });
 export class TestComponent extends Component {
+    static HydrationHash = "7fEH";
     prop = 1;
     testRestSlot() {
         return new CompiledTemplateResult($template_0, [], this);
@@ -62,6 +63,7 @@ export class TestComponent extends Component {
     }
 }
 class ChildCom extends Component {
+    static HydrationHash = "83hu";
     static SlotContentType = 0;
     render() {
         return new CompiledTemplateResult($template_2, [], this);

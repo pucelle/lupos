@@ -194,7 +194,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
         }
     };
 });
-const $html_11 = /*#__PURE__*/ new HTMLMaker("<!----><!--8124be9a-->");
+const $html_11 = /*#__PURE__*/ new HTMLMaker("<!----><!--gSS--->");
 /*
 <root>
     <lu:if ${this.prop} />
@@ -202,8 +202,8 @@ const $html_11 = /*#__PURE__*/ new HTMLMaker("<!----><!--8124be9a-->");
 */ const $template_11 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
     let $locator = $html_11.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("8124be9a");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("8124be9a"));
+    let $node_1 = $locator.getMarker("gSS-");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("gSS-"));
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
@@ -279,6 +279,7 @@ const $html_11 = /*#__PURE__*/ new HTMLMaker("<!----><!--8124be9a-->");
 });
 let globalVariable = 1;
 export class TestTemplateValues extends Component {
+    static HydrationHash = "XfxO";
     prop = 1;
     readonlyProp = 1;
     getValue() {

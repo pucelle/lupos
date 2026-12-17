@@ -1,4 +1,4 @@
-import {Observed, computed, effect, watch, watchMulti, Connectable, asyncComputed} from '../../../web/out'
+import {Observed, computed, effect, watch, watchMulti, Connectable, getIncrementalId, asyncComputed} from '../../../web/out'
 import {Component} from 'lupos.html'
 
 
@@ -32,7 +32,7 @@ export class TestAsyncComputed extends Component {
 	@asyncComputed(async function(){
 		await Promise.resolve()
 		return 1
-	}, true)
+	}, {continuous: true})
 	propContinuous: number = 0
 }
 
@@ -112,6 +112,9 @@ export class TestWatchMulti extends Component {
 
 export class TestObservedImplemented implements Connectable, Observed {
 
+	/** Order observers by instance creation. */
+	readonly iid = getIncrementalId()
+
 	prop: number = 1
 
 	onCreated() {}
@@ -125,6 +128,9 @@ export class TestObservedImplemented implements Connectable, Observed {
 }
 
 export class TestConnectable implements Connectable, Observed {
+
+	/** Order observers by instance creation. */
+	readonly iid = getIncrementalId()
 
 	prop: number = 1
 
@@ -140,6 +146,9 @@ export class TestConnectable implements Connectable, Observed {
 
 
 export class TestConnectableAsProperty implements Connectable {
+
+	/** Order observers by instance creation. */
+	readonly iid = getIncrementalId()
 
 	prop: TestConnectable = new TestConnectable()
 	propNoInitializer!: TestConnectable

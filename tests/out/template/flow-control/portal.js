@@ -15,6 +15,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<!----><template><div>Portal Conten
     };
 });
 export class TestPortal extends Component {
+    static HydrationHash = "J61U";
     testPortal() {
         return new CompiledTemplateResult($template_0, [], this);
     }

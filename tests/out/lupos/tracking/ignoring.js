@@ -23,6 +23,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     };
 });
 export class TestIgnoringStringIndex extends Component {
+    static HydrationHash = "OHNi";
     prop = '1';
     ignoreStringIndex() {
         trackGet(this, "prop");
@@ -36,6 +37,7 @@ export class TestIgnoringPrimitiveEvenObserved {
     }
 }
 export class TestIgnoringLifeFunction extends Component {
+    static HydrationHash = "Q-6q";
     prop;
     constructor() {
         super();
@@ -49,6 +51,7 @@ export class TestIgnoringLifeFunction extends Component {
     }
 }
 export class TestIgnoringMethod extends Component {
+    static HydrationHash = "uWFT";
     ignoreMethod() {
         return this.anyMethod();
     }
@@ -57,6 +60,7 @@ export class TestIgnoringMethod extends Component {
     }
 }
 export class TestNotIgnoringFnPropertySignature extends Component {
+    static HydrationHash = "mV5e";
     member = {
         property: () => 0,
         method() { return 0; }
@@ -68,6 +72,7 @@ export class TestNotIgnoringFnPropertySignature extends Component {
     }
 }
 export class TestIgnoringInternalMethods extends Component {
+    static HydrationHash = "66kw";
     prop1 = [1, 2];
     prop2 = new Map([[1, 2]]);
     ignoreArrayMethods() {
@@ -80,6 +85,7 @@ export class TestIgnoringInternalMethods extends Component {
     }
 }
 export class TestIgnoringNothingReturnedMethod extends Component {
+    static HydrationHash = "_TVz";
     prop = 1;
     nothingReturnedMethod() {
         this.prop;
@@ -89,6 +95,7 @@ export class TestIgnoringNothingReturnedMethod extends Component {
     }
 }
 export class TestIgnoringReadonlyPrivate extends Component {
+    static HydrationHash = "lClj";
     prop = 1;
     propList = [];
     propMap = new Map();
@@ -122,6 +129,7 @@ export class TestIgnoringReadonlyPrivate extends Component {
     }
 }
 export class TestIgnoringWriteonlyPrivate extends Component {
+    static HydrationHash = "cqJW";
     prop = 1;
     propList = [];
     propMap = new Map();
@@ -141,6 +149,7 @@ export class TestIgnoringWriteonlyPrivate extends Component {
     }
 }
 export class TestIgnoringOfPrivateComputedProperty extends Component {
+    static HydrationHash = "9GmI";
     prop = 1;
     onCreated() {
         super.onCreated();
@@ -170,6 +179,7 @@ export class TestIgnoringOfPrivateComputedProperty extends Component {
     }
 }
 export class TestIgnoringNonPrimitiveObject extends Component {
+    static HydrationHash = "dSft";
     el = document.body;
     read() {
         trackGet(this, "el");
@@ -180,6 +190,7 @@ export class TestIgnoringNonPrimitiveObject extends Component {
     }
 }
 export class TestIgnoringCustomTracked extends Component {
+    static HydrationHash = "uEoB";
     prop = 1;
     read() {
         trackGet(this, '');
@@ -247,6 +258,7 @@ export class TestIgnoringCustomTracked extends Component {
     }
 }
 export class TestPreventIgnoringWatcherGetter extends Component {
+    static HydrationHash = "unme";
     static SlotContentType = 0;
     ref;
     onCreated() {

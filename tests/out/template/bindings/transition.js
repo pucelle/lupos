@@ -89,6 +89,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     };
 });
 export class TestTransitionBinding extends Component {
+    static HydrationHash = "JjaK";
     duration = 300;
     testTransition() {
         trackGet(this, "duration");

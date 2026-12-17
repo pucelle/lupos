@@ -2,6 +2,10 @@ node_modules
 .vscode
 tests
 tests-web
+tests-compiler
+.compiler-*
+.mirror-*
+.tmp-*
 tsconfig.json
 README.md
 *.tgz

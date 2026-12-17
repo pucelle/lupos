@@ -1,12 +1,12 @@
 import { Component, TemplateSlot, SlotPosition, CompiledTemplateResult, TemplateMaker, HTMLMaker, DynamicComponentBlock, on } from 'lupos.html';
 import { trackGet, trackSet } from "lupos";
-const $html_0 = /*#__PURE__*/ new HTMLMaker("<div com></div>");
+const $html_0 = /*#__PURE__*/ new HTMLMaker("<div com=\"0\"></div>");
 /*
 <root>
     <Com1 @connected=${this.handleEvent} />
 </root>
 */ const $template_0 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $locator = $html_0.make($hydrates);
+    let $locator = $html_0.make($hydrates, [Com1]);
     let $node_0 = $locator.childAt(0);
     let $com_0 = new Com1($node_0);
     $com_0.on("connected", $context.handleEvent, $context);
@@ -23,7 +23,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div com></div>");
     <Com1 @eventName=${this.handleEvent} />
 </root>
 */ const $template_1 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $locator = $html_0.make($hydrates);
+    let $locator = $html_0.make($hydrates, [Com1]);
     let $node_0 = $locator.childAt(0);
     let $com_0 = new Com1($node_0);
     $com_0.on("eventName", $context.handleEvent, $context);
@@ -40,7 +40,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div com></div>");
     <Com2 @eventName=${this.handleEvent} />
 </root>
 */ const $template_2 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $locator = $html_0.make($hydrates);
+    let $locator = $html_0.make($hydrates, [Com2]);
     let $node_0 = $locator.childAt(0);
     let $com_0 = new Com2($node_0);
     $com_0.on("eventName", $context.handleEvent, $context);
@@ -112,7 +112,7 @@ const $html_3 = /*#__PURE__*/ new HTMLMaker("<!----><div com></div><!---->");
     <Com1 @@eventName=${this.handleEvent} />
 </root>
 */ const $template_5 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $locator = $html_0.make($hydrates);
+    let $locator = $html_0.make($hydrates, [Com1]);
     let $node_0 = $locator.childAt(0);
     let $com_0 = new Com1($node_0);
     $com_0.on("eventName", $context.handleEvent, $context);
@@ -237,7 +237,7 @@ const $html_6 = /*#__PURE__*/ new HTMLMaker("<div></div>");
         ]
     };
 });
-const $html_12 = /*#__PURE__*/ new HTMLMaker("<div><!--bcba8462--></div>");
+const $html_12 = /*#__PURE__*/ new HTMLMaker("<div><!--vLqE--></div>");
 /*
 <root>
     <div @click=${(e: any) => value = e}>
@@ -248,8 +248,8 @@ const $html_12 = /*#__PURE__*/ new HTMLMaker("<div><!--bcba8462--></div>");
     let $latest_0, $latest_1;
     let $locator = $html_12.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $locator.getMarker("bcba8462");
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("bcba8462"));
+    let $node_1 = $locator.getMarker("vLqE");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("vLqE"));
     let $binding_0 = new on($node_0, $context);
     $binding_0.update("click", (...args) => {
         $latest_0.call($context, ...args);
@@ -311,6 +311,7 @@ const $html_12 = /*#__PURE__*/ new HTMLMaker("<div><!--bcba8462--></div>");
     };
 });
 export class TestEvent extends Component {
+    static HydrationHash = "GIu8";
     UnionedCom = Com1;
     ConstructedCom = Com1;
     booleanValue = true;
@@ -383,6 +384,8 @@ export class TestEvent extends Component {
     }
 }
 class Com1 extends Component {
+    static HydrationHash = "jZPN";
 }
 class Com2 extends Com1 {
+    static HydrationHash = "xic_";
 }
