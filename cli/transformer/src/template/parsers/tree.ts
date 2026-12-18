@@ -67,6 +67,10 @@ export class TreeParser {
 	private inSVG: boolean = false
 	private outputHandler: TreeOutputHandler
 	private slotParsers: SlotParserBase[] = []
+
+	/** One lifecycle binding per element, independent of the runtime event strategy. */
+	readonly eventGroups = new Map<HTMLNode, {name: string, slots: EventSlotParser[]}>()
+
 	private preDeclaredVariableNames: string[] = []
 	private valuesReferenced: boolean = false
 	private contextReferenced: boolean = false

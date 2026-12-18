@@ -39,6 +39,19 @@ export class TestEvent extends Component {
 		return html`<div @click=${this.handleEvent} />`
 	}
 
+	testGroupedEvents() {
+		return html`<button @click=${this.handleEvent} @mousedown.prevent=${this.handleAnotherEvent}
+			@mouseup=${this.booleanValue ? this.handleEvent : this.handleAnotherEvent} />`
+	}
+
+	testMixedEvents() {
+		return html`<Com1 @click=${this.handleEvent} @@eventName=${this.handleEvent} @mouseup=${this.handleAnotherEvent} />`
+	}
+
+	testDynamicComponentDOMEvents() {
+		return html`<${this.UnionedCom} @click=${this.handleEvent} @mousedown=${this.handleAnotherEvent} />`
+	}
+
 	testEventModifier() {
 		return html`<div @click.prevent=${this.handleEvent} />`
 	}
@@ -72,6 +85,15 @@ export class TestEvent extends Component {
 	testLocalHandler() {
 		let onClick = this.handleEvent.bind(this)
 		return html`<div @click=${onClick} />`
+	}
+
+	/** Built-in event bindings share a target with grouped static listeners. */
+	testOnBinding() {
+		return html`<button
+			@click=${this.handleEvent}
+			:on=${'mousedown', this.handleAnotherEvent, {delegate: false}, ['stop']}
+			?:on=${this.booleanValue, 'keydown', e => e.key}
+		/>`
 	}
 }
 

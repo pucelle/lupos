@@ -270,11 +270,7 @@ export class TrackingCapturer {
 
 		this.latestCaptured.toNode = atNode
 		
-		this.latestCaptured.breakByAsync = (flowInterruptedBy & (
-				FlowInterruptionTypeMask.Yield
-					| FlowInterruptionTypeMask.Await
-					| FlowInterruptionTypeMask.ConditionalAwait
-			)) > 0
+		this.latestCaptured.breakByAsync = (flowInterruptedBy & FlowInterruptionTypeMask.Suspension) > 0
 
 		this.resetLatestCaptured()
 		this.captured.push(this.latestCaptured)

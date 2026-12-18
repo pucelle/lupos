@@ -1,0 +1,312 @@
+/** Store the common single scoped method directly, promoting only when necessary. */
+type Entry = EventListener | Listener[]
+
+
+/** A wrapped, one-shot or additional handler. */
+interface Listener {
+
+	/** Identity used by off(). */
+	handler: EventListener
+
+	/** Component or other receiver. */
+	scope: any
+
+	/** Cleared on removal so an in-progress dispatch skips this listener. */
+	callback: EventListener | null
+
+	/** Remove before calling. */
+	once: boolean
+}
+
+
+/** A single receiver is shared by all ordinary component methods on an element. */
+interface ElementEvents {
+
+	/** Original document, also used when removing a detached target. */
+	root: Document
+
+	/** Default receiver for direct function entries. */
+	scope: any
+
+	/** Entries by event name. */
+	handlers: Record<string, Entry>
+
+	/** Number of registered types. */
+	size: number
+}
+
+
+/** Private to this copy of the runtime. */
+const EVENTS = Symbol('lupos.events')
+
+
+/** Element with optional delegated event state. */
+type Target = Element & {[EVENTS]?: ElementEvents}
+
+
+/** Each document owns one native listener per active type, without retaining elements. */
+const ROOTS = /*#__PURE__*/new WeakMap<Document, Map<string, number>>()
+
+
+/** Register without binding the common method or allocating a listener object for it. */
+export function addDelegated(
+	el: Target,
+	type: string,
+	handler: EventListener,
+	scope: any,
+	callback: EventListener,
+	once: boolean
+) {
+	let root = el.ownerDocument
+	let events: ElementEvents = el[EVENTS] ??= {root, scope, handlers: {}, size: 0}
+
+	if (events.root !== root) {
+		for (let name in events.handlers) {
+			release(events.root, name)
+			retain(root, name)
+		}
+		events.root = root
+	}
+
+	let entry = events.handlers[type]
+	if (!entry) {
+		retain(root, type)
+		events.size++
+		if (scope === events.scope && handler === callback && !once) {
+			events.handlers[type] = handler
+			return
+		}
+	}
+
+	// Native addEventListener coalesces identical unbound callbacks.
+	if (!scope && handler === callback && !once && entry) {
+		if (typeof entry === 'function' ? !events.scope && entry === handler
+			: entry.some(item => !item.scope && !item.once && item.callback === handler)) {
+			return
+		}
+	}
+
+	let item = {handler, scope, callback, once}
+	if (typeof entry === 'function') {
+		events.handlers[type] = [{handler: entry, scope: events.scope, callback: entry, once: false}, item]
+	}
+	else if (entry) {
+		entry.push(item)
+	}
+	else {
+		events.handlers[type] = [item]
+	}
+}
+
+
+/** Count active elements for this type, independent of their listener counts. */
+function retain(root: Document, type: string) {
+	let counts = ROOTS.get(root)
+	if (!counts) {
+		ROOTS.set(root, counts = new Map())
+	}
+
+	let count = counts.get(type) ?? 0
+	if (!count) {
+		root.addEventListener(type, dispatch)
+	}
+
+	counts.set(type, count + 1)
+}
+
+
+/** Release the document listener after the last explicit removal. */
+function release(root: Document, type: string) {
+	let counts = ROOTS.get(root)!
+	let count = counts.get(type)!
+
+	if (count === 1) {
+		root.removeEventListener(type, dispatch)
+		counts.delete(type)
+
+		if (!counts.size) {
+			ROOTS.delete(root)
+		}
+	}
+	else {
+		counts.set(type, count - 1)
+	}
+}
+
+
+/** Match the original registration, including modifier wrappers. */
+export function removeDelegated(target: EventTarget, type: string, handler: unknown, scope: any) {
+	let el = target as Target
+	let events = el[EVENTS]
+	let entry = events?.handlers[type]
+
+	if (!events || !entry) {
+		return
+	}
+
+	if (typeof entry === 'function') {
+		if (entry === handler && (!scope || events.scope === scope)) {
+			clearType(el, events, type)
+		}
+	}
+	else {
+		for (let i = entry.length - 1; i >= 0; i--) {
+			let item = entry[i]
+			if ((item.handler === handler || item.callback === handler) && (!scope || item.scope === scope)) {
+				item.callback = null
+				entry.splice(i, 1)
+			}
+		}
+
+		if (!entry.length) {
+			clearType(el, events, type)
+		}
+	}
+}
+
+
+/** Drop the shared scope when the last type is released. */
+function clearType(el: Target, events: ElementEvents, type: string) {
+	release(events.root, type)
+	delete events.handlers[type]
+
+	if (--events.size === 0) {
+		delete el[EVENTS]
+	}
+}
+
+
+/** Collect only listening ancestors before handlers can move the target or its parents. */
+function dispatch(this: Document, event: Event) {
+	let type = event.type
+	let first: Target | undefined
+	let ancestors: Target[] | undefined
+
+	for (let node = event.target as Node | null; node && node !== this; node = node.parentNode) {
+		let events = (node as Target)[EVENTS]
+		if (events?.root === this && events.handlers[type]) {
+			if (!first) {
+				first = node as Target
+			}
+			else {
+				ancestors ??= []
+				ancestors.push(node as Target)
+			}
+		}
+	}
+
+	if (!first) {
+		return
+	}
+
+	// A single direct method needs only a temporary currentTarget. Native immediate
+	// propagation already controls any subsequent listeners on the document.
+	let events = first[EVENTS]!
+	let entry = events.handlers[type]
+
+	if (!ancestors && typeof entry === 'function' && !Object.hasOwn(event, 'currentTarget')) {
+		try {
+			Object.defineProperty(event, 'currentTarget', {configurable: true, value: first})
+			invoke(entry, events.scope ?? first, event)
+		}
+		finally {
+			Reflect.deleteProperty(event, 'currentTarget')
+		}
+		return
+	}
+
+	dispatchGroup(event, type, first, ancestors)
+}
+
+
+/** Emulate currentTarget and immediate stop only for managed listeners in this dispatch. */
+function dispatchGroup(event: Event, type: string, first: Target, ancestors?: Target[]) {
+	let current = first
+	let immediate = false
+	let originalTarget = Object.getOwnPropertyDescriptor(event, 'currentTarget')
+	let originalStop = Object.getOwnPropertyDescriptor(event, 'stopImmediatePropagation')
+	let stop = event.stopImmediatePropagation
+
+	try {
+		Object.defineProperty(event, 'currentTarget', {configurable: true, get: () => current})
+
+		Object.defineProperty(event, 'stopImmediatePropagation', {
+			configurable: true,
+			value() {
+				immediate = true
+				stop.call(event)
+			},
+		})
+
+		for (let i = 0; ; i++) {
+			let events = current[EVENTS]
+			let entry = events?.handlers[type]
+
+			if (events && entry) {
+				if (typeof entry === 'function') {
+					invoke(entry, events.scope ?? current, event)
+				}
+				else {
+					// Additions wait for the next dispatch. Removed entries are marked inactive.
+					for (let item of entry.slice()) {
+						let callback = item.callback
+						if (!callback) {
+							continue
+						}
+
+						if (item.once) {
+							item.callback = null
+							entry.splice(entry.indexOf(item), 1)
+							if (!entry.length) {
+								clearType(current, events, type)
+							}
+						}
+
+						invoke(callback, item.scope ?? current, event)
+
+						if (immediate) {
+							break
+						}
+					}
+				}
+			}
+
+			if (immediate || event.cancelBubble || !ancestors || i === ancestors.length) {
+				break
+			}
+			
+			current = ancestors[i]
+		}
+	}
+	finally {
+		restore(event, 'currentTarget', originalTarget)
+		restore(event, 'stopImmediatePropagation', originalStop)
+	}
+}
+
+
+/** Report listener exceptions independently, just as native dispatch does. */
+function invoke(callback: EventListener, scope: any, event: Event) {
+	try {
+		callback.call(scope, event)
+	}
+	catch (error) {
+		if (typeof globalThis.reportError === 'function') {
+			globalThis.reportError(error)
+		}
+		else {
+			console.error(error)
+		}
+	}
+}
+
+
+/** Leave the original event intact for subsequent native listeners. */
+function restore(event: Event, key: string, descriptor?: PropertyDescriptor) {
+	if (descriptor) {
+		Object.defineProperty(event, key, descriptor)
+	}
+	else {
+		Reflect.deleteProperty(event, key)
+	}
+}

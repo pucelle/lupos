@@ -1,4 +1,4 @@
-import { Component, TemplateSlot, SlotPosition, CompiledTemplateResult, TemplateMaker, HTMLMaker, on } from 'lupos.html';
+import { Component, TemplateSlot, SlotPosition, CompiledTemplateResult, TemplateMaker, HTMLMaker, Events } from 'lupos.html';
 import { trackGet } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
 /*
@@ -91,8 +91,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
 */ const $template_5 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $binding_0 = new on($node_0, $context);
-    $binding_0.update("click", () => $context.handleEvent($context.prop));
+    let $binding_0 = new Events($node_0, $context, ["click", () => $context.handleEvent($context.prop)]);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
@@ -108,8 +107,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
 */ const $template_6 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $binding_0 = new on($node_0, $context);
-    $binding_0.update("click", () => $context.handleEvent(globalVariable));
+    let $binding_0 = new Events($node_0, $context, ["click", () => $context.handleEvent(globalVariable)]);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
@@ -125,8 +123,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
 */ const $template_7 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $binding_0 = new on($node_0, $context);
-    $binding_0.update("click", $context.handleEvent.bind($context));
+    let $binding_0 = new Events($node_0, $context, ["click", $context.handleEvent.bind($context)]);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
@@ -142,8 +139,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
 */ const $template_8 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $binding_0 = new on($node_0, $context);
-    $binding_0.update("click", () => $context.handleEvent(Math.PI));
+    let $binding_0 = new Events($node_0, $context, ["click", () => $context.handleEvent(Math.PI)]);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),

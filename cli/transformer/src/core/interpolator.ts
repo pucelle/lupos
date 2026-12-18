@@ -482,7 +482,11 @@ export namespace Interpolator {
 
 		// Parenthesize it, and move returned node to the end part.
 		else if (Packer.shouldBeUnique(atNode)) {
-			let list = arrangeNeighborNodes(node, beforeNodes, afterNodes, true)
+
+			// The increment's value is discarded. Keep notifications after its mutation.
+			let preserveValue = !ts.isForStatement(rawParent) || rawParent.incrementor !== atNode
+			let list = arrangeNeighborNodes(node, beforeNodes, afterNodes, preserveValue)
+
 			return Packer.parenthesizeExpressions(...list)
 		}
 

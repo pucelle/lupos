@@ -32,6 +32,17 @@ export class Text extends TextBlock {text: string}
 export class Path extends PaintGraphic {path: object}
 export function fade(): (el: PaintElement) => void
 export function pathGrow(): (el: Path) => void
+export class PaintRefBinding {
+	constructor(el: PaintElement, context: unknown)
+}
+export class PaintOnBinding {
+	constructor(el: PaintElement, context: unknown, modifiers?: string[])
+	update(name: 'select', handler: (id: number) => void): void
+}
+export class PaintPropsBinding<T extends PaintElement> {
+	constructor(el: T, context: unknown)
+	update(bag: Partial<Omit<T, 'locked' | 'on'>>): void
+}
 export class PaintTransitionBinding<E extends PaintElement> {
 	constructor(el: E, context: unknown, modifiers?: string[])
 	update(result: (el: E) => void): void
@@ -471,5 +482,71 @@ test('paint diagnoses incompatible transition targets and conflicting modifiers'
 		assert.match(result.output, /Path/, result.output)
 		assert.match(result.output, /conflicting transition modifier 'leave'/, result.output)
 		assert.match(result.output, /conflicting transition modifier 'hidden'/, result.output)
+	})
+})
+
+
+
+test('paint infers node, lexical binding, handler and property bag types', () => {
+	compilePaint([
+		"import {paint, Rect} from 'lupos.paint'",
+		'class brush { size = 0; update(_value: number) {} }',
+		'export function view(enabled: boolean) {',
+		' let rect: Rect | null = null',
+		' let result = paint`<Rect :ref=${rect} ?:brush=${enabled, 2}',
+		'  :ref.binding=${b => b?.size.toFixed()} :props=${{width: 4}} .width=${8}',
+		'  @select.once=${id => id.toFixed()} ?:on=${enabled, "select", id => id.toFixed()} />`',
+		' return [result, () => rect]',
+		'}',
+	], (result, read) => {
+		assert.equal(result.status, 0, result.output)
+		let js = read()
+		assert.match(js, /rect = \$ref/)
+		assert.equal((js.match(/new PaintRefBinding\(/g) ?? []).length, 2)
+		assert.match(js, /new PaintPartDelegator\(PaintPropsBinding, [^\n]+\["width"\]/)
+		assert.match(js, /new PaintPartDelegator\(PaintOnBinding,/)
+		assert.match(js, /new PaintEventBinding\([^\n]+\["once"\]/)
+		assert.doesNotMatch(js, /lupos\.html/)
+	})
+})
+
+
+test('paint reports invalid references, inputs and event modifiers at their attributes', () => {
+	compilePaint([
+		"import {paint, Rect, Row} from 'lupos.paint'",
+		'export let row: Row | null = null',
+		'export const view = paint`<Rect :ref=${row} :props=${{width: "bad"}} />',
+		'<Rect :ref.binding=${() => 0} @select.stop=${() => 0} :on=${"select", id => id.toUpperCase()} />',
+		'<Rect :ref.el=${row} :props=${{locked: true}} @select.once.once=${() => 0} />',
+		'<Rect :on=${"select"} ?:props=${true} />`',
+	], result => {
+		assert.notEqual(result.status, 0)
+		for (let pattern of [/gap/, /not assignable to type 'number/, /preceding binding/, /toUpperCase/,
+			/paint event modifier 'stop'/, /paint event modifier 'once'/, /assignment or callback/,
+			/locked/, /requires an event name/, /single property bag/]) {
+			assert.match(result.output, pattern, result.output)
+		}
+	})
+})
+
+
+test('HTML and Paint resolve :on independently without importing either binding', () => {
+	compilePaint([
+		"import {html} from 'lupos.html'",
+		"import {paint, Rect} from 'lupos.paint'",
+		'export function view(enabled: boolean) {',
+		' return [html`<input @click=${e => e.clientX} :on=${"keydown", e => e.key} />',
+		'  <button ?:on=${enabled, "click", e => e.clientY, {delegate: false}} />`,',
+		'  paint`<Rect :on=${"select", id => id.toFixed()} />`]',
+		'}',
+	], (result, read) => {
+		assert.equal(result.status, 0, result.output)
+		let js = read()
+		assert.match(js, /import [^\n]*\bOnBinding\b[^\n]*from ['"]lupos\.html['"]/)
+		assert.match(js, /import [^\n]*\bPaintOnBinding\b[^\n]*from ['"]lupos\.paint['"]/)
+		assert.equal((js.match(/new OnBinding\(/g) ?? []).length, 2)
+		assert.match(js, /new Events\(/)
+		assert.match(js, /new PaintPartDelegator\(PaintOnBinding,/)
+		assert.doesNotMatch(js, /new on\(|import [^\n]*\bon\b[^\n]*from ['"]lupos\.html['"]/)
 	})
 })

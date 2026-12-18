@@ -96,6 +96,14 @@ export class DynamicComponentSlotParser extends SlotParserBase {
 		//   new SlotRange() / null
 		// )
 
+		// The event part belongs to this instance, including when the constructor changes.
+		let events = this.tree.eventGroups.get(this.node)
+		if (events) {
+			nodeAttrInits.push(transformContext.factory.createReturnStatement(
+				transformContext.factory.createIdentifier(events.name)
+			))
+		}
+
 		let binderFn = transformContext.factory.createFunctionExpression(
 			undefined,
 			undefined,

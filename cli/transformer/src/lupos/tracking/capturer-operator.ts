@@ -78,6 +78,12 @@ export class TrackingCapturerOperator {
 				continue
 			}
 
+			// Preserve the placement of the single iterable read across the implicit await.
+			if (this.capturer.captureType === 'get' && ts.isForOfStatement(trackingScope.node) && trackingScope.node.awaitModifier) {
+				haveAwaitExpressionInLeaves = true
+				break
+			}
+
 			let nonContentChildren = trackingScope.children.filter(s => (s.type & TrackingAreaTypeMask.IterationContent) === 0)
 			haveAwaitExpressionInLeaves = nonContentChildren.some(s => s.state.flowInterruptionType & FlowInterruptionTypeMask.Await)
 
@@ -155,8 +161,12 @@ export class TrackingCapturerOperator {
 
 	/** Eliminate repetitive captured with an outer hash, and return the resulting hash map. */
 	eliminateRepetitiveRecursively(hashMap: CapturedHashMap) {
-		if (this.area.type & TrackingAreaTypeMask.TemplateFor) hashMap = new CapturedHashMap()
-		let ownHashMap = hashMap.clone()
+
+		// A write before the loop cannot cover the same property on a later iteration.
+		let ownHashMap = this.area.type & TrackingAreaTypeMask.TemplateFor || this.area.state.isSuspendingIteration
+			? new CapturedHashMap()
+			: hashMap.clone()
+
 		let startChildIndex = 0
 
 		for (let group of this.capturer.captured) {

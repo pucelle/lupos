@@ -19,8 +19,6 @@ export class EventSlotParser extends SlotParserBase {
 	/** $latest_0 */
 	private latestVariableNames: (string | null)[] | null = null
 
-	/** $binding_0 */
-	private bindingVariableName: string | null = null
 
 	/** Indicates whether attach to target component or element. */
 	private targetType: 'component' | 'element' = 'element'
@@ -41,8 +39,16 @@ export class EventSlotParser extends SlotParserBase {
 			this.refAsComponent()
 		}
 		else {
-			this.bindingVariableName = this.tree.makeUniqueBindingName()
-			this.tree.addPart(this.bindingVariableName, this.node, PartType.Binding)
+			let group = this.tree.eventGroups.get(this.node)
+			if (!group) {
+				group = {name: this.tree.makeUniqueBindingName(), slots: []}
+				this.tree.eventGroups.set(this.node, group)
+				if (!this.onDynamicComponent) {
+					this.tree.addPart(group.name, this.node, PartType.Binding)
+				}
+			}
+
+			group.slots.push(this)
 		}
 	}
 
@@ -80,7 +86,7 @@ export class EventSlotParser extends SlotParserBase {
 			return this.outputComponentInit()
 		}
 		else {
-			return this.outputOnBindingInit()
+			return this.outputEventsInit()
 		}
 	}
 
@@ -152,52 +158,39 @@ export class EventSlotParser extends SlotParserBase {
 		)
 	}
 
-	private outputOnBindingInit() {
-		Modifier.addImport('on', 'lupos.html')
+	/** Emit the complete group at the first DOM event, leaving component events separate. */
+	private outputEventsInit() {
+		let group = this.tree.eventGroups.get(this.node)!
+		if (group.slots[0] !== this) {
+			return []
+		}
 
-		let node = transformContext.factory.createIdentifier(this.getRefedNodeName())
-		let type = transformContext.factory.createStringLiteral(this.name)
-		let handler = this.latestVariableNames ? this.outputLatestHandler() : this.outputValue().joint
+		Modifier.addImport('Events', 'lupos.html')
 
-		let modifiers = this.modifiers && this.modifiers.length > 0
-			? transformContext.factory.createArrayLiteralExpression(
-				this.modifiers.map(m => transformContext.factory.createStringLiteral(m)),
-				false
-			)
-			: null
+		let factory = transformContext.factory
+		let entries = group.slots.flatMap(slot => slot.outputEntry())
+		let binding = factory.createNewExpression(factory.createIdentifier('Events'), undefined, [
+			factory.createIdentifier(this.getRefedNodeName()),
+			this.tree.createContextIdentifier(),
+			factory.createArrayLiteralExpression(entries),
+		])
 
-		// new on($node_0, $context)
-		let newBinding = transformContext.factory.createNewExpression(
-			transformContext.factory.createIdentifier('on'),
-			undefined,
-			[
-				node,
-				this.tree.createContextIdentifier(),
-			]
-		)
+		return this.createVariableAssignment(group.name, binding, false)
+	}
 
-		let bindingInit = this.createVariableAssignment(
-			this.bindingVariableName!,
-			newBinding
-		)
-
-		let bindingUpdate = transformContext.factory.createCallExpression(
-			transformContext.factory.createPropertyAccessExpression(
-				transformContext.factory.createIdentifier(this.bindingVariableName!),
-				transformContext.factory.createIdentifier('update')
-			),
-			undefined,
-			[
-				type,
-				handler,
-				...(modifiers ? [transformContext.factory.createIdentifier('undefined'), modifiers] : [])
-			]
-		)
-
-		return [
-			bindingInit,
-			bindingUpdate,
+	/** Keep transferred methods direct and dynamic values behind the existing latest callback. */
+	private outputEntry(): ts.Expression[] {
+		let factory = transformContext.factory
+		let entries: ts.Expression[] = [
+			factory.createStringLiteral(this.name),
+			this.latestVariableNames ? this.outputLatestHandler() : this.outputValue().joint,
 		]
+
+		if (this.modifiers?.length) {
+			entries.push(factory.createArrayLiteralExpression(this.modifiers.map(name => factory.createStringLiteral(name))))
+		}
+		
+		return entries
 	}
 
 	override outputUpdate() {

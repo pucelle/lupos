@@ -25,7 +25,7 @@ test('checks component handlers and contextually types inline callbacks', () => 
 	})
 })
 
-test('checks DOM handlers through the on binding, including component element fallback', () => {
+test('checks DOM handlers through OnBinding, including component element fallback', () => {
 	checkMirror([
 		"import {Component, html} from 'lupos.html'",
 		'class Card extends Component<{}> {}',
@@ -80,4 +80,24 @@ test('reports mirror event errors once through the compiler and retains modifier
 	finally {
 		fs.rmSync(directory, {recursive: true, force: true})
 	}
+})
+
+test('HTML :on checks event names, handlers, options and modifiers with the built-in signature', () => {
+	checkMirror([
+		"import {html} from 'lupos.html'",
+		'declare const source: {name: "keydown"} | null',
+		'export const view = html`<input ?:on=${source, source.name, e => e.key.toUpperCase()} />',
+		'<div :on=${"slide:translate", (e, moves) => e.touches.length + moves.x} />',
+		'<div @slide=${(e, direction) => e.touches.length + direction.length} />',
+		'<div :on=${"keydown", e => e.clientX} />',
+		'<div :on=${"click", (e: KeyboardEvent) => e.key} />',
+		'<div :on=${"invalid-event", () => {}} />',
+		'<div :on=${"click", () => {}, {becomeHoldAfterDuration: 10}} />',
+		'<div :on=${"click", () => {}, undefined, ["invalid-modifier"]} />`',
+	], errors => {
+		assert.equal(errors.length, 5, JSON.stringify(errors))
+		for (let text of ['clientX', 'KeyboardEvent', 'invalid-event', 'becomeHoldAfterDuration', 'invalid-modifier']) {
+			assert.ok(errors.some(error => error.text.includes(text)), JSON.stringify(errors))
+		}
+	})
 })

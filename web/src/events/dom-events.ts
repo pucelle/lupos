@@ -1,113 +1,88 @@
-import {InternalWeakFirstPairKeysListMap} from '../structs/map-weak'
-import {EventType, InferEventHandler} from './types'
+import {addDelegated, removeDelegated} from './delegated-events'
+import {addNative, removeNative} from './native-events'
+import type {EventType, InferEventHandler} from './types'
 
 
-type EventHandler = (e: Event) => void
+/** Use delegate: false when native ordering or non-bubbling dispatch is required. */
+export interface DOMEventOptions extends AddEventListenerOptions {
 
-/** Cache a event listener. */
-interface EventListener {
-	type: string
-	handler: EventHandler
-	boundHandler: EventHandler
-	scope: any
-	capture: boolean
+	/** Eligible bubbling events share a document listener by default. */
+	delegate?: boolean
 }
 
 
+/** Keep continuous input, non-bubbling events and custom event names on their targets. */
+const DELEGATED_TYPES = /*#__PURE__*/new Set<string>([
+	'click', 'dblclick', 'auxclick', 'contextmenu',
+	'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'pointercancel',
+	'keydown', 'keyup', 'keypress', 'input', 'beforeinput', 'change',
+	'focusin', 'focusout', 'submit', 'reset', 'copy', 'cut', 'paste',
+])
 
-/** Cache event listeners. */
-const EventListenerMap: InternalWeakFirstPairKeysListMap<EventTarget, string, EventListener> = /*#__PURE__*/new InternalWeakFirstPairKeysListMap()
 
-
-/** 
- * Bind an event listener on an event target.
- * Can specify `scope` to identify listener when un-binding, and will pass it to listener handler.
- */
+/** Register a listener and preserve its original identity for off(). */
 export function on<T extends EventType>(
 	el: EventTarget,
 	type: T,
 	handler: InferEventHandler<T>,
 	scope: any = null,
-	options: AddEventListenerOptions = {}
+	options?: DOMEventOptions
 ) {
-	let boundHandler = scope ? handler.bind(scope) : handler
-	bindEvent(el, type, handler, scope, boundHandler, options)
+	bindEvent(el, type, handler, scope, handler, options)
 }
 
-/** 
- * Bind an event listener on an event target, triggers for only once.
- * Can specify `scope` to identify listener when un-binding, and will pass it to listener handler.
- * 
- * Equals bind with `once: true` in options.
- */
+
+/** Remove before invoking the handler, including during recursive dispatch. */
 export function once<T extends EventType>(
 	el: EventTarget,
 	type: T,
 	handler: InferEventHandler<T>,
 	scope: any = null,
-	options: AddEventListenerOptions = {}
+	options?: DOMEventOptions
 ) {
 	on(el, type, handler, scope, {...options, once: true})
 }
 
 
-/** Bind event internally. */
+/** Modifier wrappers keep the original handler and scope for removal. */
 export function bindEvent(
 	el: EventTarget,
 	type: EventType,
 	handler: InferEventHandler<any>,
 	scope: any,
 	boundHandler: InferEventHandler<any>,
-	options: AddEventListenerOptions
+	options?: DOMEventOptions
 ) {
-	let eventListener: EventListener
-
-	if (options.once) {
-		let originalBoundHandler = boundHandler
-		
-		boundHandler = function(e: Event) {
-			unbindEvent(el, eventListener)
-			originalBoundHandler(e)
-		}
+	if (canDelegate(el, type, options)) {
+		addDelegated(el, type, handler, scope, boundHandler, !!options?.once)
 	}
-
-	eventListener = {
-		type,
-		handler,
-		boundHandler,
-		scope,
-		capture: options.capture ?? false,
+	else {
+		addNative(el, type, handler, scope, boundHandler, options)
 	}
-
-	EventListenerMap.add(el, type, eventListener)
-	el.addEventListener(type, boundHandler, options)
-}
-
-/** Unbind one exact cached listener. */
-function unbindEvent(el: EventTarget, listener: EventListener) {
-	el.removeEventListener(listener.type, listener.boundHandler, listener.capture)
-	EventListenerMap.delete(el, listener.type, listener)
 }
 
 
-/** 
- * Unbind all event listeners that match specified parameters.
- * If provides `scope` here, only bound listeners with this scope will be released.
- */
-export function off<T extends EventType>(el: EventTarget, type: T, handler: InferEventHandler<T>, scope: any = null, capture: boolean = false) {
-	let listeners = EventListenerMap.get(el, type)
-	if (!listeners) {
-		return
-	}
+/** Only connected light-DOM elements have a reliable route to their owner document. */
+function canDelegate(el: EventTarget, type: string, options?: DOMEventOptions): el is Element {
+	return options?.delegate !== false && !options?.capture && !options?.passive && !options?.signal
+		&& DELEGATED_TYPES.has(type)
+		&& (el as Node).nodeType === 1 && (el as Element).isConnected
+		&& (el as Element).getRootNode() === (el as Element).ownerDocument
+		&& Object.isExtensible(el)
+}
 
-	for (let i = listeners.length - 1; i >= 0; i--) {
-		let listener = listeners[i]
-		
-		if (listener.handler === handler
-			&& (!scope || listener.scope === scope)
-			&& listener.capture === capture
-		) {
-			unbindEvent(el, listener)
-		}
+
+/** Match actual registrations even after detachment, adoption or a change of options. */
+export function off<T extends EventType>(
+	el: EventTarget,
+	type: T,
+	handler: InferEventHandler<T>,
+	scope: any = null,
+	capture = false
+) {
+	if (!capture) {
+		removeDelegated(el, type, handler, scope)
 	}
+	
+	removeNative(el, type, handler, scope, capture)
 }

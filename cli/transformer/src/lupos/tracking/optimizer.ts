@@ -21,6 +21,11 @@ export namespace Optimizer {
 	 */
 	export function optimize(area: TrackingArea) {
 
+		// Repeated expressions and the body must notify again on each resumption.
+		if (area.parent?.state.isSuspendingIteration && area.state.isRepeatedIterationPart) {
+			return
+		}
+
 		// `return a.b` -> `track(a.b); return ...`
 		if (area.type & TrackingAreaTypeMask.FlowInterruption) {
 			moveFlowInterruptionCapturedOutward(area)

@@ -21,6 +21,9 @@ export enum FlowInterruptionTypeMask {
 	 * Like `if (xxx) {await ...}`.
 	 */
 	ConditionalAwait = 16,
+
+	/** Execution may resume in a different update cycle. */
+	Suspension = Await | ConditionalAwait | Yield,
 }
 
 

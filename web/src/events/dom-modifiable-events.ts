@@ -1,5 +1,6 @@
+import {applyEventModifiers, BUTTON_NAME_MODIFIERS, mouseEventFilter, wheelEventFilter} from './event-modifiers'
 import * as DOMEvents from './dom-events'
-import {ControlKeyCode, getControlKeyCode, getShortcutKey, getShortcutCode, ShortcutKey} from './event-keys'
+import {ControlKeyCode, getShortcutKey, getShortcutCode, ShortcutKey} from './event-keys'
 import {EventType, InferEventHandler} from './types'
 
 
@@ -54,42 +55,12 @@ const CHANGE_EVENT_MODIFIERS = ['check', 'uncheck'] as const
 /** Modifiers to filter wheel events. */
 const WHEEL_EVENT_MODIFIERS = ['up', 'down'] as const
 
-/** Modifiers to filter click events. */
-const BUTTON_NAME_MODIFIERS = {
-	left: 0,
-	middle: 1,
-	right: 2,
-	main: 0,
-	auxiliary: 1,
-	secondary: 2,
-}
-
-
 /** Filter key event by event key. */
 function keyEventFilter(e: KeyboardEvent, modifiers: string[]): boolean {
 	let key = getShortcutKey(e)
 	let code = getShortcutCode(e)
 	
 	return modifiers.includes(key) || modifiers.includes(code)
-}
-
-/** Filter mouse event by mouse button. */
-function mouseEventFilter(e: MouseEvent, modifiers: string[]): boolean {
-	let controlKey = modifiers.find(m => m.endsWith('+'))
-	if (controlKey && getControlKeyCode(e) !== controlKey) {
-		return false
-	}
-
-	let buttonModifiers = modifiers.filter(m => m in BUTTON_NAME_MODIFIERS) as (keyof typeof BUTTON_NAME_MODIFIERS)[]
-	if (buttonModifiers.length === 0) {
-		return true
-	}
-
-	if (buttonModifiers.find(m => BUTTON_NAME_MODIFIERS[m] === e.button)) {
-		return true
-	}
-
-	return false
 }
 
 /** Filter change event by checkbox checked state. */
@@ -100,17 +71,13 @@ function changeEventFilter(e: Event, [modifier]: string[]) {
 		|| !checked && modifier === 'uncheck'
 }
 
-/** Filter wheel event by wheel delta value. */
-function wheelEventFilter(e: WheelEvent, [modifier]: string[]) {
-	return (e.deltaY < 0) && modifier === 'up'
-		|| (e.deltaY > 0) && modifier === 'down'
-}
-
 /** Event filters to limit by event type. */
 const EVENT_FILTERS = {
 	keydown: keyEventFilter,
 	keyup: keyEventFilter,
 	keypress: keyEventFilter,
+	pointerdown: mouseEventFilter,
+	pointerup: mouseEventFilter,
 	mousedown: mouseEventFilter,
 	mousemove: mouseEventFilter,
 	mouseup: mouseEventFilter,
@@ -131,26 +98,22 @@ export function on<T extends EventType>(
 	modifiers: EventModifierByType<T>[] | null,
 	handler: InferEventHandler<T>,
 	scope: any = null,
-	options: AddEventListenerOptions = {}
+	options: DOMEvents.DOMEventOptions = {}
 ) {
-	let wrappedHandler = wrapHandler(el, type, modifiers as string[] | null, handler as EventHandler, scope)
-	let capture = !!modifiers && (modifiers as string[]).includes('capture')
-	let passive = !!modifiers && (modifiers as string[]).includes('passive')
-
-	if (capture) {
-		options.capture = true
-	}
+	let names = modifiers as string[] | null
+	let capture = !!options.capture || !!names?.includes('capture')
 	
-	if (passive) {
-		options.passive = true
+	if (names?.includes('capture') || names?.includes('passive')) {
+		options = {...options, capture, passive: options.passive || names.includes('passive')}
 	}
 
+	let wrappedHandler = wrapHandler(el, type, names, handler as EventHandler, scope, capture)
 	DOMEvents.bindEvent(el, type, handler, scope, wrappedHandler, options)
 }
 
 
 /** Wrap handler to filter by modifiers. */
-function wrapHandler(el: EventTarget, type: string, modifiers: string[] | null, handler: EventHandler, scope: any): EventHandler {
+function wrapHandler(el: EventTarget, type: string, modifiers: string[] | null, handler: EventHandler, scope: any, capture: boolean): EventHandler {
 	let filterModifiers = modifiers?.filter(m => !GLOBAL_EVENT_MODIFIERS.includes(m as any))
 
 	return function wrappedHandler(e: Event) {
@@ -161,21 +124,12 @@ function wrapHandler(el: EventTarget, type: string, modifiers: string[] | null, 
 			}
 		}
 
-		if (modifiers && modifiers.includes('self') && e.target !== el) {
+		if (modifiers && !applyEventModifiers(el, e, modifiers)) {
 			return
 		}
 
-		if (modifiers && modifiers.includes('prevent')) {
-			e.preventDefault()
-		}
-
-		if (modifiers && modifiers.includes('stop')) {
-			e.stopPropagation()
-		}
-
 		if (modifiers && modifiers.includes('once')) {
-			let capture = modifiers.includes('capture')
-			DOMEvents.off(el, type as EventType, handler, scope, capture)
+			DOMEvents.off(el, type as EventType, wrappedHandler, scope, capture)
 		}
 
 		handler.call(scope, e)
@@ -187,6 +141,6 @@ function wrapHandler(el: EventTarget, type: string, modifiers: string[] | null, 
  * Unbind all event listeners that match specified parameters.
  * Note it equals to `DOMEvents.off`.
  */
-export function off<T extends EventType>(el: EventTarget, type: T, handler: InferEventHandler<T>, scope: any = null) {
-	DOMEvents.off(el, type, handler, scope)
+export function off<T extends EventType>(el: EventTarget, type: T, handler: InferEventHandler<T>, scope: any = null, capture = false) {
+	DOMEvents.off(el, type, handler, scope, capture)
 }

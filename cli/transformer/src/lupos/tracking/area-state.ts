@@ -42,6 +42,9 @@ export class TrackingAreaState {
 	/** How flow inside of a area was interrupted. */
 	flowInterruptionType: FlowInterruptionTypeMask | 0 = 0
 
+	/** A repeated part can resume in a new update cycle. */
+	isSuspendingIteration = false
+
 	constructor(area: TrackingArea) {
 		this.area = area
 		this.withinLifeFunction = this.checkWithinLifeFunction()
@@ -52,6 +55,24 @@ export class TrackingAreaState {
 		if (area.type & TrackingAreaTypeMask.FlowInterruption) {
 			this.flowInterruptionType = TrackingHelper.getFlowInterruptionType(area.node)
 		}
+
+		// Each asynchronous iterator advance suspends without an AwaitExpression.
+		if (ts.isForOfStatement(area.node) && area.node.awaitModifier) {
+			this.flowInterruptionType |= FlowInterruptionTypeMask.Await
+			this.isSuspendingIteration = true
+		}
+	}
+
+	/** Initializers and for-in/of sources run once, while loop tests run repeatedly. */
+	get isRepeatedIterationPart(): boolean {
+		let {type, parent} = this.area
+		if (type & TrackingAreaTypeMask.IterationExpression) {
+			return ts.isWhileStatement(parent!.node) || ts.isDoStatement(parent!.node)
+		}
+
+		return !!(type & (TrackingAreaTypeMask.IterationContent
+			| TrackingAreaTypeMask.IterationCondition
+			| TrackingAreaTypeMask.IterationIncreasement))
 	}
 
 	private checkWithinLifeFunction(): boolean {
@@ -210,7 +231,12 @@ export class TrackingAreaState {
 			return 
 		}
 
-		this.unionFlowInterruptionType(child.state.flowInterruptionType)
+		let interruption = child.state.flowInterruptionType
+		if (interruption & FlowInterruptionTypeMask.Suspension && child.state.isRepeatedIterationPart) {
+			this.isSuspendingIteration = true
+		}
+
+		this.unionFlowInterruptionType(interruption)
 	}
 
 	/** Whether should ignore get tracking. */

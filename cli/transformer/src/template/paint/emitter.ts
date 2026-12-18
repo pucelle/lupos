@@ -1,7 +1,7 @@
 import ts from 'typescript'
 import {DeclarationScopeTree, Interpolator, Modifier, Packer, transformContext, VisitTree} from '../../core'
 import {ObservedChecker, TrackingAreaTree, TrackingAreaTypeMask, TrackingPatch} from '../../lupos'
-import {getControlValueIndex, getPaintCacheIndex, getPaintContentType, getPaintBindingArguments, getPaintSlotName, rendersPaintContent, getPaintElementInfo, isPaintBinding, PAINT_INTERNAL_BINDINGS, HTMLAttribute, HTMLNode, HTMLNodeType, parseForHeader, parseForKey, parseForRenderer, TemplateBasis, TemplateSlotPlaceholder, trimText} from '../../lupos-ts-module'
+import {getControlValueIndex, getPaintCacheIndex, getPaintContentType, getPaintBindingArguments, getPaintRefAssignment, getPaintSlotName, rendersPaintContent, getPaintElementInfo, isPaintBinding, PAINT_INTERNAL_BINDINGS, HTMLAttribute, HTMLNode, HTMLNodeType, parseForHeader, parseForKey, parseForRenderer, TemplateBasis, TemplateSlotPlaceholder, trimText} from '../../lupos-ts-module'
 import {trackBranches, trackLoop} from '../control-tracking'
 
 
@@ -391,25 +391,90 @@ export class PaintTemplateEmitter extends TemplateBasis {
 
 	/** Compile the same input assignments for either constructor form. */
 	private attributes(node: HTMLNode, target: ts.Identifier, info: PaintElementInfo) {
+		let previous: ts.Identifier | undefined
+		
 		for (let attr of node.attrs ?? []) {
-			this.attribute(target, attr, info)
+			if (attr.name === ':ref' || attr.name === ':ref.binding') {
+				this.reference(target, attr, attr.name === ':ref.binding' ? previous : undefined)
+			}
+			else if (isPaintBinding(attr.name)) {
+				let excluded: string[] = []
+
+				if (attr.name === ':props' || attr.name === '?:props') {
+					excluded = node.attrs!.filter(item => item.name.startsWith('.')).map(item => item.name.slice(1))
+					if (info.text && info.children.length) {
+						excluded.push('text')
+					}
+				}
+
+				previous = this.binding(target, attr, excluded)
+			}
+			else {
+				this.attribute(target, attr, info)
+			}
+		}
+	}
+
+	/** Publish the attached node or the preceding lexical binding on connection. */
+	private reference(target: ts.Identifier, attr: HTMLAttribute, source?: ts.Identifier) {
+		let index = attr.value && TemplateSlotPlaceholder.getUniqueSlotIndex(attr.value)
+		if (typeof index !== 'number') {
+			return
+		}
+
+		let args = [target, this.f.createIdentifier('$context')]
+		if (source) {
+			args.push(source)
+		}
+
+		let binding = this.construct('PaintRefBinding', args)
+		this.parts.push(binding)
+		let destination = getPaintRefAssignment(this, this.valueNodes[index])
+
+		if (!destination) {
+			this.updates.push(this.call(binding, 'update', [this.input(index)]))
+			return
+		}
+
+		let access = this.helper.access.isAccess(destination)
+		if (access && ObservedChecker.getSelfObserved(destination)) {
+			TrackingPatch.ignore(destination)
+			TrackingPatch.addCustomTracking(destination, 'set')
+		}
+
+		let parameter = this.f.createUniqueName('$ref')
+
+		let setter = this.f.createFunctionExpression(undefined, undefined, undefined, undefined,
+			[this.f.createParameterDeclaration(undefined, undefined, parameter)], undefined,
+			this.f.createBlock([
+				this.f.createExpressionStatement(this.f.createAssignment(destination, parameter)),
+				...Packer.toStatements(TrackingPatch.outputIsolatedTracking(destination, 'set')),
+			], true)
+		)
+
+		// Only a direct receiver property is independent of local render scope.
+		if (ts.isPropertyAccessExpression(destination) && destination.expression.kind === ts.SyntaxKind.ThisKeyword) {
+			this.init.push(this.call(binding, 'update', [setter]))
+		}
+		else {
+			this.updates.push(this.call(binding, 'update', [this.deferred(() => setter)]))
 		}
 	}
 
 	/** Bind a typed property or an EventFirer event to the node itself. */
 	private attribute(target: ts.Identifier, attr: HTMLAttribute, info: PaintElementInfo) {
 		let name = attr.name.slice(1)
-		if (isPaintBinding(attr.name)) {
-			this.binding(target, attr)
-		}
-		else if (attr.name.startsWith('@') && /^[\w-]+$/.test(name)) {
+		if (attr.name.startsWith('@')) {
 			if (!attr.value || attr.quoted || !TemplateSlotPlaceholder.isCompleteSlotIndex(attr.value)) {
 				return
 			}
 
 			let index = TemplateSlotPlaceholder.getUniqueSlotIndex(attr.value)!
+			let [event, ...modifiers] = name.split('.')
+			
 			let binding = this.construct('PaintEventBinding', [
-				target, this.f.createStringLiteral(name), this.f.createIdentifier('$context'),
+				target, this.f.createStringLiteral(event), this.f.createIdentifier('$context'),
+				...this.bindingOptions(modifiers),
 			])
 
 			this.parts.push(binding)
@@ -430,7 +495,7 @@ export class PaintTemplateEmitter extends TemplateBasis {
 
 				// Snapshotting setters need an assignment even when the input object is mutated in place.
 				if (name === 'layout') {
-					this.trackMembers(indices[0])
+					this.trackMembersOf(this.valueNodes[indices[0]])
 				}
 			}
 			else {
@@ -446,8 +511,13 @@ export class PaintTemplateEmitter extends TemplateBasis {
 		}
 	}
 
+	/** Omit the optional constructor argument when no names are supplied. */
+	private bindingOptions(names: string[]) {
+		return names.length ? [this.f.createArrayLiteralExpression(names.map(name => this.f.createStringLiteral(name)))] : []
+	}
+
 	/** Bind a lexical constructor and evaluate guarded arguments only while active. */
-	private binding(target: ts.Identifier, attr: HTMLAttribute) {
+	private binding(target: ts.Identifier, attr: HTMLAttribute, excluded: string[]) {
 		let conditional = attr.name.startsWith('?')
 		let [name, ...modifiers] = attr.name.slice(conditional ? 2 : 1).split('.')
 		let internal = PAINT_INTERNAL_BINDINGS[name]
@@ -461,9 +531,8 @@ export class PaintTemplateEmitter extends TemplateBasis {
 		let parameters: ts.Expression[] = [
 			this.f.createIdentifier(internal?.name ?? name), target, this.f.createIdentifier('$context'),
 		]
-		if (modifiers.length) {
-			parameters.push(this.f.createArrayLiteralExpression(modifiers.map(value => this.f.createStringLiteral(value))))
-		}
+
+		parameters.push(...this.bindingOptions(name === 'props' ? excluded : modifiers))
 
 		let binding = this.construct('PaintPartDelegator', parameters)
 		this.parts.push(binding)
@@ -484,6 +553,11 @@ export class PaintTemplateEmitter extends TemplateBasis {
 		}
 		else {
 			let values = getPaintBindingArguments(this, this.valueNodes[index])
+			
+			if (name === 'props' && values.length) {
+				this.trackMembersOf(values[values.length - 1])
+			}
+
 			if (conditional) {
 				// A guarded argument may dereference data that is absent when the binding is disabled.
 				for (let argument of values.slice(1)) {
@@ -529,6 +603,7 @@ export class PaintTemplateEmitter extends TemplateBasis {
 		else {
 			this.updates.push(update)
 		}
+		return binding
 	}
 
 	/** Coalesce adjacent scalar fragments, separating dynamic node ranges with stable anchors. */
@@ -553,7 +628,7 @@ export class PaintTemplateEmitter extends TemplateBasis {
 			let input: ts.Expression
 			
 			if (members.every(array)) {
-				this.trackMembers(part.index)
+				this.trackMembersOf(this.valueNodes[part.index])
 				input = this.input(part.index)
 			}
 			else if (members.some(array) && ObservedChecker.getElementsObserved(value)) {
@@ -663,8 +738,7 @@ export class PaintTemplateEmitter extends TemplateBasis {
 	}
 
 	/** Track mutable collection contents while the parent render tracker is active. */
-	private trackMembers(index: number) {
-		let node = this.valueNodes[index]
+	private trackMembersOf(node: ts.Expression) {
 		if (ObservedChecker.getElementsObserved(node)) {
 			TrackingPatch.addCustomTracking(node, 'get', node, '')
 		}

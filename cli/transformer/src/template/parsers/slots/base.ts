@@ -49,7 +49,7 @@ export abstract class SlotParserBase {
 	asLazyCallback: boolean = false
 
 	/** Whether slot attach to an dynamic component. */
-	private readonly onDynamicComponent: boolean
+	protected readonly onDynamicComponent: boolean
 
 	/** Has any custom value outputted. */
 	private customValueOutputted: boolean = false

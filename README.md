@@ -269,3 +269,19 @@ In 2022, on the bus heading to my hometown, I suddenly realized I can implement 
 The work had finally began, what's unexpected is that it's much harder than I thought before.
 
 Finally it comes out, [ff-ui](https://github.com/pucelle/ff-ui) and some internal apps prove it works, and efficient.
+
+
+## DOM events
+
+`DOMEvents.on` and `DOMEvents.once` share one listener per document and event type for common bubbling events on connected light-DOM elements. These include click, mouse and pointer button events, keyboard events, input, change, focusin, focusout, submit and reset. Capture, passive, abortable, high-frequency and unsupported events use native listeners. So do window, document, detached and shadow-tree targets.
+
+```ts
+DOMEvents.on(button, 'click', handleClick, component)
+DOMEvents.on(button, 'mousedown', handleDown, component, {delegate: false})
+DOMEvents.off(button, 'click', handleClick, component)
+DOMEvents.off(button, 'mousedown', handleDown, component)
+```
+
+The runtime chooses the strategy at registration. Remove and register again when moving a target to a different document or shadow root. Remove capture listeners with `true` as the fifth argument to `off`.
+
+Delegated callbacks run when the event bubbles to the document. They see the registered element as `currentTarget`. Native ancestor listeners may already have run or stopped propagation. A delegated stop cannot undo earlier native delivery. Non-bubbling synthetic events never reach the document. Use `{bubbles: true}` when dispatching synthetic events or `{delegate: false}` when native ordering or non-bubbling delivery is required.
