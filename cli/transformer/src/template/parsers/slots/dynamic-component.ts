@@ -83,7 +83,7 @@ export class DynamicComponentSlotParser extends SlotParserBase {
 
 		// let $com_0
 		if (comName) {
-			this.tree.addPreDeclaredVariableName(comName)
+			this.tree.declareVariable(comName)
 		}
 
 		// let $block_0 = new DynamicComponentBlock(

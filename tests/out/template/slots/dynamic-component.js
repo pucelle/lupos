@@ -112,7 +112,7 @@ const $html_2 = /*#__PURE__*/ new HTMLMaker("<!----><div com><!--tS6D--><div></d
     <${ChildComponent} .comProp=${this.prop} />
 </root>
 */ const $template_4 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0, $com_0;
+    let $latest_0 = NaN, $com_0;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $node_1 = $locator.childAt(1);

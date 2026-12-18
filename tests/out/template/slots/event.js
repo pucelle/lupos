@@ -148,7 +148,7 @@ const $html_7 = /*#__PURE__*/ new HTMLMaker("<button></button>");
     <button @click=${this.handleEvent} @mousedown.prevent=${this.handleAnotherEvent} @mouseup=${this.booleanValue ? this.handleEvent : this.handleAnotherEvent} />
 </root>
 */ const $template_7 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_7.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $binding_0 = new Events($node_0, $context, ["click", $context.handleEvent, "mousedown", $context.handleAnotherEvent, ["prevent"], "mouseup", (...args) => {
@@ -231,7 +231,7 @@ const $html_7 = /*#__PURE__*/ new HTMLMaker("<button></button>");
     <div @click=${this.booleanValue ? this.handleEvent : this.handleAnotherEvent} />
 </root>
 */ const $template_11 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_6.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $binding_0 = new Events($node_0, $context, ["click", (...args) => {
@@ -285,7 +285,7 @@ const $html_7 = /*#__PURE__*/ new HTMLMaker("<button></button>");
     <div @click=${() => value} />
 </root>
 */ const $template_14 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_6.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $binding_0 = new Events($node_0, $context, ["click", () => $latest_0]);
@@ -308,7 +308,7 @@ const $html_15 = /*#__PURE__*/ new HTMLMaker("<div><!--vLqE--></div>");
     </div>
 </root>
 */ const $template_15 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $latest_0, $latest_1;
+    let $latest_0 = NaN, $latest_1 = NaN;
     let $locator = $html_15.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $node_1 = $locator.getMarker("vLqE");
@@ -353,7 +353,7 @@ const $html_15 = /*#__PURE__*/ new HTMLMaker("<div><!--vLqE--></div>");
     <div @click=${onClick} />
 </root>
 */ const $template_17 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_6.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $binding_0 = new Events($node_0, $context, ["click", (...args) => {
@@ -375,7 +375,7 @@ const $html_15 = /*#__PURE__*/ new HTMLMaker("<div><!--vLqE--></div>");
     <button @click=${this.handleEvent} :on=${'mousedown', this.handleAnotherEvent, {delegate: false}, ['stop']} ?:on=${this.booleanValue, 'keydown', e => e.key} />
 </root>
 */ const $template_18 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_7.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $binding_1 = new OnBinding($node_0, $context);

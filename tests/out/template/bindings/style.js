@@ -6,7 +6,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <div :style="color: ${this.styleValue}" />
 </root>
 */ const $template_0 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $binding_0 = new StyleBinding($node_0);
@@ -26,7 +26,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <div :style=${`color: ${this.styleValue}`} />
 </root>
 */ const $template_1 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $binding_0 = new StyleBinding($node_0);
@@ -46,7 +46,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <div :style="${this.numericValue}" />
 </root>
 */ const $template_2 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $binding_0 = new StyleBinding($node_0);
@@ -66,16 +66,15 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <div :style=${{color: this.styleValue}} />
 </root>
 */ const $template_3 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $binding_0 = new StyleBinding($node_0);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
         update($values) {
             if ($latest_0 !== $values[0]) {
-                $binding_0.updateObject($values[0]);
+                $node_0.style.setProperty("color", $values[0] ?? "");
                 $latest_0 = $values[0];
             }
         }
@@ -86,16 +85,15 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <div :style.background-color=${this.styleValue} />
 </root>
 */ const $template_4 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $binding_0 = new StyleBinding($node_0);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
         update($values) {
             if ($latest_0 !== $values[0]) {
-                $binding_0.updateObject({ "background-color": $values[0] });
+                $node_0.style.setProperty("background-color", $values[0] ?? "");
                 $latest_0 = $values[0];
             }
         }
@@ -106,16 +104,15 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <div :style.width.px=${this.numericValue} />
 </root>
 */ const $template_5 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $binding_0 = new StyleBinding($node_0);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
         update($values) {
             if ($latest_0 !== $values[0]) {
-                $binding_0.updateObject({ width: $values[0] + "px" });
+                $node_0.style.setProperty("width", $values[0] + "px");
                 $latest_0 = $values[0];
             }
         }
@@ -126,16 +123,15 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <div :style.width.percent=${this.numericValue} />
 </root>
 */ const $template_6 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $binding_0 = new StyleBinding($node_0);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
         update($values) {
             if ($latest_0 !== $values[0]) {
-                $binding_0.updateObject({ width: $values[0] + "%" });
+                $node_0.style.setProperty("width", $values[0] + "%");
                 $latest_0 = $values[0];
             }
         }
@@ -146,16 +142,15 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <div :style.background.url=${this.styleValue} />
 </root>
 */ const $template_7 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $binding_0 = new StyleBinding($node_0);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
         update($values) {
             if ($latest_0 !== $values[0]) {
-                $binding_0.updateObject({ background: "url(" + $values[0] + ")" });
+                $node_0.style.setProperty("background", "url(" + $values[0] + ")");
                 $latest_0 = $values[0];
             }
         }
@@ -166,11 +161,10 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <div style="background: ${this.styleValue}" :style.background=${this.styleValue} />
 </root>
 */ const $template_8 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0, $latest_1;
+    let $latest_0 = NaN, $latest_1 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $binding_0 = new StyleBinding($node_0);
-    let $binding_1 = new StyleBinding($node_0);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
@@ -180,7 +174,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
                 $latest_0 = $values[0];
             }
             if ($latest_1 !== $values[0]) {
-                $binding_1.updateObject({ background: $values[0] });
+                $node_0.style.setProperty("background", $values[0] ?? "");
                 $latest_1 = $values[0];
             }
         }
@@ -192,22 +186,21 @@ const $html_9 = /*#__PURE__*/ new HTMLMaker("<div> </div>");
     <div :style.left.px=${left}>${i}</div>
 </root>
 */ const $template_9 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0, $latest_1;
+    let $latest_0 = NaN, $latest_1 = NaN;
     let $locator = $html_9.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $node_1 = $node_0.firstChild;
-    let $binding_0 = new StyleBinding($node_0);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
         update($values) {
-            if ($latest_0 !== $values[0]) {
-                $binding_0.updateObject({ left: $values[0] + "px" });
-                $latest_0 = $values[0];
+            if ($latest_1 !== $values[0]) {
+                $node_0.style.setProperty("left", $values[0] + "px");
+                $latest_1 = $values[0];
             }
-            if ($latest_1 !== $values[1]) {
+            if ($latest_0 !== $values[1]) {
                 $node_1.data = $values[1];
-                $latest_1 = $values[1];
+                $latest_0 = $values[1];
             }
         }
     };
@@ -247,8 +240,7 @@ const $html_9 = /*#__PURE__*/ new HTMLMaker("<div> </div>");
 */ const $template_12 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $binding_0 = new StyleBinding($node_0);
-    $binding_0.updateObject({ styleName: 'styleValue' });
+    $node_0.style.setProperty("styleName", 'styleValue');
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0)
@@ -261,8 +253,7 @@ const $html_9 = /*#__PURE__*/ new HTMLMaker("<div> </div>");
 */ const $template_13 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $binding_0 = new StyleBinding($node_0);
-    $binding_0.updateObject({ color: 'red' });
+    $node_0.style.setProperty("color", 'red');
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0)
@@ -293,7 +284,7 @@ export class TestStyleBinding extends Component {
     testObject() {
         trackGet(this, "styleValue");
         return new CompiledTemplateResult($template_3, [
-            { color: this.styleValue }
+            this.styleValue
         ], this);
     }
     testModifier() {

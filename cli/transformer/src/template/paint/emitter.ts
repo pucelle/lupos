@@ -1,13 +1,22 @@
 import ts from 'typescript'
-import {DeclarationScopeTree, Interpolator, Modifier, Packer, transformContext, VisitTree} from '../../core'
+import {DeclarationScopeTree, Hashing, HashKey, Interpolator, Modifier, Packer, transformContext, VisitTree} from '../../core'
 import {ObservedChecker, TrackingAreaTree, TrackingAreaTypeMask, TrackingPatch} from '../../lupos'
 import {getControlValueIndex, getPaintCacheIndex, getPaintContentType, getPaintBindingArguments, getPaintRefAssignment, getPaintSlotName, rendersPaintContent, getPaintElementInfo, isPaintBinding, PAINT_INTERNAL_BINDINGS, HTMLAttribute, HTMLNode, HTMLNodeType, parseForHeader, parseForKey, parseForRenderer, TemplateBasis, TemplateSlotPlaceholder, trimText} from '../../lupos-ts-module'
-import {getExplicitProperties, trackMembersOf} from '../props'
+import {canReuseValue, foldLiteral, isStaticLiteral, fixedEntries} from '../expression'
+import {getExplicitProperties, hasBindingReference, trackMembersOf} from '../props'
 import {trackBranches, trackLoop} from '../control-tracking'
 
 
 /** Shared classification used for constructor and property emission. */
 type PaintElementInfo = ReturnType<typeof getPaintElementInfo>
+
+
+/** A shared comparison accumulates writes in source order before creating its block. */
+interface GuardedWrites {
+	guard: number | null
+	condition: ts.Expression
+	writes: ts.Statement[]
+}
 
 
 /** Code for one literal, with separate creation and per-render instructions. */
@@ -22,8 +31,11 @@ export class PaintTemplateEmitter extends TemplateBasis {
 	/** Allocate detached nodes once, then apply reactive values before connection. */
 	private init: ts.Statement[] = []
 
+	/** Nested makers must wait until tracking has visited the original expressions. */
+	private lateInit: (() => ts.Statement)[] = []
+
 	/** Statements referencing the latest values of this particular render. */
-	private updates: ts.Statement[] = []
+	private updates: (ts.Statement | GuardedWrites)[] = []
 
 	/** Real root nodes and variable-length root fragments. */
 	private roots: ts.Identifier[] = []
@@ -33,6 +45,13 @@ export class PaintTemplateEmitter extends TemplateBasis {
 
 	/** Only expressions that must run at the call site, in source order. */
 	private inputs: (() => ts.Expression)[] = []
+
+	/** A comparison range counts reads, including repeated uses of a shared input. */
+	private reads: number[] = []
+
+	/** Only share fields within a sequence of side-effect-free reads. */
+	private sharedInputs = new Map<HashKey, number>()
+
 
 	/** Unique identifiers local to the generated initializer. */
 	private nextId = 0
@@ -193,34 +212,69 @@ export class PaintTemplateEmitter extends TemplateBasis {
 
 		let block = this.construct('PaintForBlock', [this.f.createIdentifier('$context')])
 		let data = this.input(source)
-		let selector = key?.valueIndex != null ? this.input(key.valueIndex) : this.f.createStringLiteral(key?.property ?? '')
-		let render: ts.Expression
+		if (key) {
+			let selector = key.valueIndex === null ? this.f.createStringLiteral(key.property ?? '')
+				: this.stableArgument(this.valueNodes[key.valueIndex])
+			let output = selector ? this.init : this.updates
+			output.push(this.call(block, 'updateKey', [selector ?? this.input(key.valueIndex!)]))
+		}
 
 		if (header) {
 			let body = this.fragment(node)
 			let names = [header.bindingName]
-
 			if (header.indexName) {
 				names.push(header.indexName)
 			}
 
-			// The arrow captures outer components and any enclosing loop parameters.
-			render = this.deferred(() => {
-				let params = names.map(name => this.f.createParameterDeclaration(undefined, undefined, name))
-				return this.f.createArrowFunction(undefined, undefined, params, undefined, undefined, body.output())
-			})
+			let params = names.map(name => this.f.createParameterDeclaration(undefined, undefined, name))
+			let locals = new Set(header.names.map(name => name.text))
+			let indices = TemplateSlotPlaceholder.getSlotIndices(node.getContentString()) ?? []
+			if (body.scope.isTopmost() && ts.isIdentifier(header.bindingName)
+				&& indices.every(index => this.usesOnlyRow(this.valueNodes[index], locals))) {
+
+				// The shared loop calls the renderer with the original template receiver.
+				this.lateInit.push(() => {
+					let render = this.f.createFunctionExpression(undefined, undefined, undefined, undefined,
+						params, undefined, this.f.createBlock([this.f.createReturnStatement(body.output())], true))
+					return this.call(block, 'updateRenderFn', [render])
+				})
+			}
+			else {
+				let render = this.deferred(() =>
+					this.f.createArrowFunction(undefined, undefined, params, undefined, undefined, body.output()))
+				this.updates.push(this.call(block, 'updateRenderFn', [render]))
+			}
 		}
 		else {
-			render = this.input(renderer!.rendererIndex)
+			let index = renderer!.rendererIndex
+			let method = this.receiverMethod(this.valueNodes[index])
+			let output = method ? this.init : this.updates
+			output.push(this.call(block, 'updateRenderFn', [method ?? this.input(index)]))
 		}
 
 		this.parts.push(block)
 		this.append(parent, block)
-		this.updates.push(this.call(block, 'updateRenderFn', [render]))
-		if (key) {
-			this.updates.push(this.call(block, 'updateKey', [selector]))
-		}
 		this.updates.push(this.call(block, 'updateData', [data]))
+	}
+
+	/** Enclosing loop names and render locals must remain in the original closure. */
+	private usesOnlyRow(node: ts.Node, locals: Set<string>): boolean {
+		if (ts.isIdentifier(node)) {
+			return locals.has(node.text)
+				|| ts.isPropertyAccessExpression(node.parent) && node.parent.name === node
+		}
+
+		if (ts.isPrivateIdentifier(node) || node.kind === ts.SyntaxKind.SuperKeyword || ts.isFunctionLike(node)
+			|| ts.isTaggedTemplateExpression(node) || ts.isAwaitExpression(node)) {
+			return false
+		}
+
+		return !ts.forEachChild(node, child => !this.usesOnlyRow(child, locals))
+	}
+
+	/** Closed primitives and declared methods require neither a render input nor a guarded array. */
+	private stableArgument(node: ts.Expression) {
+		return isStaticLiteral(node) ? foldLiteral(node) : this.receiverMethod(node)
 	}
 
 	/** A pending fragment shares the same movable range as the resolved value. */
@@ -390,11 +444,48 @@ export class PaintTemplateEmitter extends TemplateBasis {
 		this.updates.push(this.call(block, 'update', args))
 	}
 
+	/** Only a declared receiver method can move without capturing a changing render local. */
+	private receiverMethod(node: ts.Expression) {
+		if (ts.isPropertyAccessExpression(node) && node.expression.kind === ts.SyntaxKind.ThisKeyword
+			&& ts.isIdentifier(node.name) && this.helper.symbol.resolveDeclaration(node, ts.isMethodDeclaration)) {
+			return this.f.createPropertyAccessExpression(this.f.createIdentifier('$context'), node.name.text)
+		}
+
+		return null
+	}
+
 	/** Compile the same input assignments for either constructor form. */
 	private attributes(node: HTMLNode, target: ts.Identifier, info: PaintElementInfo) {
 		let previous: ts.Identifier | undefined
-		
+		let entries: ts.Expression[] = []
+
+		// Flush before another listener so registration order remains lexical.
+		let flush = () => {
+			if (entries.length) {
+				let group = this.construct('PaintEvents', [
+					target, this.f.createIdentifier('$context'), this.f.createArrayLiteralExpression(entries),
+				])
+				this.parts.push(group)
+				entries = []
+			}
+		}
+
 		for (let attr of node.attrs ?? []) {
+			if (attr.name.startsWith('@') && attr.value && !attr.quoted && TemplateSlotPlaceholder.isCompleteSlotIndex(attr.value)) {
+				let index = TemplateSlotPlaceholder.getUniqueSlotIndex(attr.value)
+				let method = index === null ? null : this.receiverMethod(this.valueNodes[index])
+				if (method) {
+					let [name, ...modifiers] = attr.name.slice(1).split('.')
+					entries.push(this.f.createStringLiteral(name), method, ...this.bindingOptions(modifiers))
+					continue
+				}
+
+				flush()
+			}
+			else if (isPaintBinding(attr.name)) {
+				flush()
+			}
+
 			if (attr.name === ':ref' || attr.name === ':ref.binding') {
 				this.reference(target, attr, attr.name === ':ref.binding' ? previous : undefined)
 			}
@@ -408,13 +499,51 @@ export class PaintTemplateEmitter extends TemplateBasis {
 					}
 				}
 
+				if (attr.name === ':props' && !hasBindingReference(node, attr)
+					&& this.fixedProps(target, attr, excluded)) {
+					continue
+				}
+
 				previous = this.binding(target, attr, excluded)
 			}
 			else {
 				this.attribute(target, attr, info)
 			}
 		}
+
+		flush()
 	}
+
+	/** Fixed keys need disposal but no conditional part, argument array or per-render enumeration. */
+	private fixedProps(target: ts.Identifier, attr: HTMLAttribute, excluded: string[]): boolean {
+		let index = attr.value && TemplateSlotPlaceholder.getUniqueSlotIndex(attr.value)
+		if (typeof index !== 'number') {
+			return false
+		}
+
+		let inputs = fixedEntries(this.valueNodes[index], excluded)
+		if (!inputs) {
+			return false
+		}
+
+		if (!inputs.length) {
+			return true
+		}
+
+		let binding = this.construct('PaintPropsBinding', [target, this.f.createIdentifier('$context')])
+		this.parts.push(binding)
+
+		// Preserve write order and compare against the actual target on each update.
+		let output = inputs.every(item => isStaticLiteral(item.value)) ? this.init : this.updates
+		for (let {name, value} of inputs) {
+			let input = isStaticLiteral(value) ? foldLiteral(value)
+				: this.readInput(value)
+			output.push(this.call(binding, '$set', [this.f.createStringLiteral(name), input]))
+		}
+
+		return true
+	}
+
 
 	/** Publish the attached node or the preceding lexical binding on connection. */
 	private reference(target: ts.Identifier, attr: HTMLAttribute, source?: ts.Identifier) {
@@ -479,20 +608,20 @@ export class PaintTemplateEmitter extends TemplateBasis {
 			])
 
 			this.parts.push(binding)
-			this.assign(binding, 'handler', this.input(index), true, false, this.inputs.length - 1)
+			this.assign(binding, 'handler', this.input(index), true, false, this.reads.length - 1)
 		}
 		else if (attr.name.startsWith('.') && /^[$A-Z_a-z][$\w]*$/.test(name)) {
 			let parsed = TemplateSlotPlaceholder.parseTemplateContent(attr.value ?? '', attr.quoted)
 			let indices = parsed.valueIndices?.map(value => value.index) ?? []
 			let strings = parsed.strings?.map(value => value.text)
-			let start = this.inputs.length
+			let start = this.reads.length
 			let value: ts.Expression
 
 			if (attr.value === null) {
 				value = this.f.createTrue()
 			}
 			else if (!strings) {
-				value = this.value(indices[0])
+				value = this.value(indices[0], name === 'layout')
 
 				// Snapshotting setters need an assignment even when the input object is mutated in place.
 				if (name === 'layout') {
@@ -503,8 +632,8 @@ export class PaintTemplateEmitter extends TemplateBasis {
 				value = this.concatenate(strings, indices, false)
 			}
 
-			let dynamic = this.inputs.length > start
-			let primitive = !!strings || indices.length === 1 && this.scalar(indices[0])
+			let dynamic = this.reads.length > start
+			let primitive = !!strings || indices.length === 1 && this.scalar(indices[0], true)
 
 			// Accessors perform their own invalidation. Plain observed inputs need a write notification.
 			let field = info.component && info.declarations.some(item => this.helper.class.getProperty(item, name, true))
@@ -539,7 +668,7 @@ export class PaintTemplateEmitter extends TemplateBasis {
 		this.parts.push(binding)
 		let parsed = TemplateSlotPlaceholder.parseTemplateContent(attr.value ?? '', attr.quoted)
 		let index = parsed.valueIndices?.[0]?.index
-		let start = this.inputs.length
+		let start = this.reads.length
 		let args: ts.Expression
 		let compare = false
 
@@ -559,6 +688,30 @@ export class PaintTemplateEmitter extends TemplateBasis {
 				trackMembersOf(values[values.length - 1])
 			}
 
+			if (conditional && name === 'props' && values.length === 2 && isStaticLiteral(values[1], true) && fixedEntries(values[1])) {
+				let bag = this.f.createUniqueName('$props')
+				this.init.push(this.declare(bag, values[1], ts.NodeFlags.Const))
+				let guard = this.deferred(() => Interpolator.outputSelfUnique(values[0]) as ts.Expression)
+				this.updates.push(this.call(binding, 'update', [guard, bag]))
+				return binding
+			}
+
+			// Never evaluate guarded render expressions until the condition is true.
+			if (conditional && values.length) {
+				let rest = values.slice(1).map(node => this.stableArgument(node))
+				if (rest.every(item => item !== null)) {
+					let guard = this.readInput(values[0])
+					let update = this.call(binding, 'update', [guard, ...rest])
+					if (name === 'on') {
+						this.whenChanged(start, [update])
+					}
+					else {
+						this.updates.push(update)
+					}
+					return binding
+				}
+			}
+
 			if (conditional) {
 				// A guarded argument may dereference data that is absent when the binding is disabled.
 				for (let argument of values.slice(1)) {
@@ -576,7 +729,7 @@ export class PaintTemplateEmitter extends TemplateBasis {
 			}
 			else if (values.length === 1) {
 				args = this.f.createArrayLiteralExpression([this.value(index)])
-				compare = this.scalar(index)
+				compare = this.scalar(index, true)
 			}
 			else {
 				args = this.f.createArrayLiteralExpression(values.map(node => {
@@ -595,7 +748,7 @@ export class PaintTemplateEmitter extends TemplateBasis {
 			: [this.f.createTrue(), ...(args as ts.ArrayLiteralExpression).elements]
 
 		let update = this.call(binding, 'update', params)
-		if (start === this.inputs.length) {
+		if (start === this.reads.length) {
 			this.init.push(update)
 		}
 		else if (compare) {
@@ -625,7 +778,7 @@ export class PaintTemplateEmitter extends TemplateBasis {
 			let checker = this.helper.types.getMirroredTypeChecker(value)
 			let members = type.isUnion() ? type.types : [type]
 			let array = (item: ts.Type) => checker.isArrayType(item) || checker.isTupleType(item)
-			let inputStart = this.inputs.length
+			let inputStart = this.reads.length
 			let input: ts.Expression
 			
 			if (members.every(array)) {
@@ -672,9 +825,9 @@ export class PaintTemplateEmitter extends TemplateBasis {
 		let parsed = TemplateSlotPlaceholder.parseTemplateContent(trimText(content), true)
 		let strings = parsed.strings!.map(value => value.text)
 		let indices = parsed.valueIndices?.map(value => value.index) ?? []
-		let start = this.inputs.length
+		let start = this.reads.length
 		let value = this.concatenate(strings, indices, true)
-		this.assign(target, 'text', value, this.inputs.length > start, false, start)
+		this.assign(target, 'text', value, this.reads.length > start, false, start)
 	}
 
 	/** Preserve string concatenation even when the first two substitutions are numbers. */
@@ -695,14 +848,18 @@ export class PaintTemplateEmitter extends TemplateBasis {
 	}
 
 	/** Identify values that can always render inside a text run. */
-	private scalar(index: number) {
+	private scalar(index: number, property = false) {
 		let type = this.helper.types.getMirroredType(this.valueNodes[index])
 		let types = type.isUnion() ? type.types : [type]
-		return types.every(item => (item.flags & (ts.TypeFlags.StringLike | ts.TypeFlags.NumberLike)) !== 0)
+		let mask = ts.TypeFlags.StringLike | ts.TypeFlags.NumberLike
+		if (property) {
+			mask |= ts.TypeFlags.BooleanLike | ts.TypeFlags.Null | ts.TypeFlags.Undefined
+		}
+		return types.every(item => (item.flags & mask) !== 0)
 	}
 
 	/** Keep side effects and observed reads in the render method. */
-	private value(index: number): ts.Expression {
+	private value(index: number, objects = false): ts.Expression {
 		let node = this.valueNodes[index]
 		if (ts.isIdentifier(node)) {
 			let reference = this.getReferenceByName(node.text)
@@ -721,26 +878,12 @@ export class PaintTemplateEmitter extends TemplateBasis {
 			}
 		}
 
-		if (ts.isStringLiteralLike(node)) {
-			return this.f.createStringLiteral(node.text)
-		}
-		else if (ts.isNumericLiteral(node)) {
-			return this.f.createNumericLiteral(node.text)
-		}
-		else if (node.kind === ts.SyntaxKind.TrueKeyword || node.kind === ts.SyntaxKind.FalseKeyword) {
-			return node.kind === ts.SyntaxKind.TrueKeyword ? this.f.createTrue() : this.f.createFalse()
-		}
-		else if (node.kind === ts.SyntaxKind.NullKeyword) {
-			return this.f.createNull()
-		}
-		else {
-			return this.input(index)
-		}
+		return isStaticLiteral(node, objects) ? foldLiteral(node) : this.input(index)
 	}
 
 	/** Record the source expression for interpolation after tracking has run. */
 	private input(index: number) {
-		return this.deferred(() => this.expression(index))
+		return this.readInput(this.valueNodes[index])
 	}
 
 	/** Emit the expression after nested template and dependency transformations. */
@@ -748,9 +891,26 @@ export class PaintTemplateEmitter extends TemplateBasis {
 		return Interpolator.outputSelfUnique(this.valueNodes[index]) as ts.Expression
 	}
 
+	/** Match the HTML compiler's purity and structural identity rules. */
+	private readInput(node: ts.Expression) {
+		let hash = canReuseValue(node) ? Hashing.hashNode(node).key : undefined
+		return this.deferred(() => Interpolator.outputSelfUnique(node) as ts.Expression, hash)
+	}
+
 	/** Reserve an input now and produce its final syntax after visiting the literal. */
-	private deferred(output: () => ts.Expression) {
-		let position = this.inputs.push(output) - 1
+	private deferred(output: () => ts.Expression, hash?: HashKey) {
+		let position = hash === undefined ? undefined : this.sharedInputs.get(hash)
+		if (position === undefined) {
+			position = this.inputs.push(output) - 1
+			if (hash === undefined) {
+				this.sharedInputs.clear()
+			}
+			else {
+				this.sharedInputs.set(hash, position)
+			}
+		}
+
+		this.reads.push(position)
 		return this.f.createElementAccessExpression(this.f.createIdentifier('$values'), position)
 	}
 
@@ -779,7 +939,7 @@ export class PaintTemplateEmitter extends TemplateBasis {
 		}
 
 		if (start !== undefined || component) {
-			this.whenChanged(start ?? this.inputs.length - 1, statements)
+			this.whenChanged(start ?? this.reads.length - 1, statements)
 		}
 		else {
 			this.updates.push(...statements)
@@ -788,17 +948,25 @@ export class PaintTemplateEmitter extends TemplateBasis {
 
 	/** Compare the expression range shared by a scalar property, listener or slot. */
 	private whenChanged(start: number, statements: ts.Statement[]) {
+		let indices = new Set(this.reads.slice(start))
+		let index = this.reads[start]
+		let last = this.updates.at(-1)
+		if (indices.size === 1 && last && 'guard' in last && last.guard === index) {
+			last.writes.push(...statements)
+			return
+		}
+
 		let previous = this.f.createIdentifier('$previous')
 		let values = this.f.createIdentifier('$values')
 		let changed: ts.Expression = this.f.createLogicalNot(previous)
-		for (let i = start; i < this.inputs.length; i++) {
+		for (let i of indices) {
 			changed = this.f.createLogicalOr(changed, this.f.createStrictInequality(
 				this.f.createElementAccessExpression(previous, i),
 				this.f.createElementAccessExpression(values, i)
 			))
 		}
 
-		this.updates.push(this.f.createIfStatement(changed, this.f.createBlock(statements, true)))
+		this.updates.push({guard: indices.size === 1 ? index : null, condition: changed, writes: statements})
 	}
 
 	/** Declare a detached node or binding inside the initializer. */
@@ -850,9 +1018,15 @@ export class PaintTemplateEmitter extends TemplateBasis {
 		}
 
 		if (this.updates.length) {
-			fields.push(f.createPropertyAssignment('update', this.callback(['$values', '$previous'], this.updates)))
+			let updates = this.updates.map(item => 'guard' in item
+				? f.createIfStatement(item.condition, f.createBlock(item.writes, true))
+				: item)
+			fields.push(f.createPropertyAssignment('update', this.callback(['$values', '$previous'], updates)))
 		}
 
+		for (let output of this.lateInit) {
+			this.init.push(output())
+		}
 		this.init.push(f.createReturnStatement(f.createObjectLiteralExpression(fields, true)))
 
 		let scope = this.scope.findClosestToAddStatements()

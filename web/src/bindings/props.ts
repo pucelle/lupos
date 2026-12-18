@@ -46,7 +46,7 @@ export abstract class PropsBindingBase<T extends object> {
 	update(props: Props<T> | null | undefined) {
 		for (let [key, original] of this.originals) {
 			if (!props || !Object.prototype.propertyIsEnumerable.call(props, key)) {
-				this.assign(key, original)
+				assignProp(this.target, key, original, this.observed)
 				this.originals.delete(key)
 			}
 		}
@@ -57,39 +57,62 @@ export abstract class PropsBindingBase<T extends object> {
 					continue
 				}
 
-				if (!this.originals.has(key)) {
-					let original = Reflect.get(this.target, key)
-
-					if (key.startsWith('$') || key.startsWith('_') || key === 'constructor'
-						|| typeof original === 'function' || !(key in this.target)) {
-						throw new TypeError(`Invalid property '${key}'.`)
-					}
-					
-					this.originals.set(key, original)
-				}
-
-				this.assign(key, Reflect.get(props, key))
+				this.capture(key)
+				assignProp(this.target, key, Reflect.get(props, key), this.observed)
 			}
 		}
 	}
 
-	/** Mutable objects must still pass through snapshotting setters such as layout. */
-	private assign(key: string, value: unknown) {
-		if ((value === null || typeof value !== 'object') && Object.is(Reflect.get(this.target, key), value)) {
-			return
-		}
+	/** @internal Fixed HTML inputs never release individual keys. */
+	static $set(target: object, key: string, value: unknown, observed: boolean) {
+		assignProp(target, key, value, observed, true)
+	}
 
-		if (!Reflect.set(this.target, key, value)) {
-			throw new TypeError(`Cannot assign property '${key}'.`)
-		}
+	/** @internal Fixed Paint inputs still restore their original values on disposal. */
+	$set(key: string, value: unknown) {
+		this.capture(key)
+		assignProp(this.target, key, value, this.observed)
+	}
 
-		if (this.observed) {
-			trackSet(this.target, key)
+	/** Snapshot a key only when it first becomes owned. */
+	private capture(key: string) {
+		if (!this.originals.has(key)) {
+			this.originals.set(key, readProp(this.target, key))
 		}
 	}
 
 	/** A disabled conditional bag relinquishes ownership immediately. */
 	dispose() {
 		this.update(null)
+	}
+}
+
+
+/** Verify that the target exposes a writable input before taking ownership. */
+function readProp(target: object, key: string) {
+	let original = Reflect.get(target, key)
+	if (key.startsWith('$') || key.startsWith('_') || key === 'constructor'
+		|| typeof original === 'function' || !(key in target)) {
+		throw new TypeError(`Invalid property '${key}'.`)
+	}
+
+	return original
+}
+
+
+/** Mutable objects must still pass through snapshotting setters such as layout. */
+function assignProp(target: object, key: string, value: unknown, observed: boolean, validate = false) {
+	let primitive = value === null || typeof value !== 'object'
+	let current = validate ? readProp(target, key) : primitive ? Reflect.get(target, key) : undefined
+	if (primitive && Object.is(current, value)) {
+		return
+	}
+
+	if (!Reflect.set(target, key, value)) {
+		throw new TypeError(`Cannot assign property '${key}'.`)
+	}
+
+	if (observed) {
+		trackSet(target, key)
 	}
 }

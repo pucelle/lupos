@@ -1,3 +1,5 @@
+import type ts from 'typescript'
+import {foldHTMLPart} from './static-html'
 import {DeclarationScope, transformContext} from '../../core'
 import {PartPositionType} from '../../enums'
 import {HTMLNodeHelper, HTMLNodeReferences} from '../html-syntax'
@@ -71,7 +73,7 @@ export class TreeParser {
 	/** One lifecycle binding per element, independent of the runtime event strategy. */
 	readonly eventGroups = new Map<HTMLNode, {name: string, slots: EventSlotParser[]}>()
 
-	private preDeclaredVariableNames: string[] = []
+	private declarations: ts.VariableDeclaration[] = []
 	private valuesReferenced: boolean = false
 	private contextReferenced: boolean = false
 
@@ -133,12 +135,20 @@ export class TreeParser {
 	private onTemplatePart(part: TemplatePart) {
 		this.template.diagnosePart(part)
 
+		if (!this.inSVG && foldHTMLPart(part, this.template.values.valueNodes)) {
+			return undefined
+		}
+
 		let Parser = SLOT_PARSER_BY_PART_TYPE[part.type]
 		if (!Parser) {
 			return undefined
 		}
 
 		let parser = new Parser(part, this)
+		let previous = this.slotParsers.at(-1)
+		if (parser instanceof PropertySlotParser && previous instanceof PropertySlotParser && previous.appendProperty(parser)) {
+			return undefined
+		}
 
 		parser.preInit()
 
@@ -222,10 +232,10 @@ export class TreeParser {
 		return name
 	}
 
-	/** `$latest_0` */
+	/** Initialize every comparison so even an initial undefined triggers the first write. */
 	makeUniqueLatestName(): string {
 		let name = VariableNames.getDoublyUniqueName(VariableNames.LATEST, this)
-		this.addPreDeclaredVariableName(name)
+		this.declareVariable(name, transformContext.factory.createIdentifier('NaN'))
 		return name
 	}
 
@@ -288,9 +298,9 @@ export class TreeParser {
 		}
 	}
 
-	/** Add a variable name to `let ..., ...` list. */
-	addPreDeclaredVariableName(name: string) {
-		this.preDeclaredVariableNames.push(name)
+	/** Declare a maker-local variable before node and binding initialization. */
+	declareVariable(name: string, initializer?: ts.Expression) {
+		this.declarations.push(transformContext.factory.createVariableDeclaration(name, undefined, undefined, initializer))
 	}
 
 	/** 
@@ -345,7 +355,7 @@ export class TreeParser {
 
 		return this.outputHandler.prepareToOutput(
 			this.slotParsers,
-			this.preDeclaredVariableNames,
+			this.declarations,
 			parts,
 			scope
 		)

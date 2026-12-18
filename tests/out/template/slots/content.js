@@ -75,7 +75,7 @@ const $html_4 = /*#__PURE__*/ new HTMLMaker("<div><!--n8xt--></div>");
     </div>
 </root>
 */ const $template_4 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_4.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $node_1 = $locator.getMarker("n8xt");
@@ -106,7 +106,7 @@ const $html_4 = /*#__PURE__*/ new HTMLMaker("<div><!--n8xt--></div>");
         position: new SlotPosition(1, $node_0)
     };
 });
-const $html_6 = /*#__PURE__*/ new HTMLMaker("<div> <!--hIgz--> </div>");
+const $html_6 = /*#__PURE__*/ new HTMLMaker("<div> 1 <!--hIgz--> 1</div>");
 /*
 <root>
     <div>
@@ -118,13 +118,9 @@ const $html_6 = /*#__PURE__*/ new HTMLMaker("<div> <!--hIgz--> </div>");
 */ const $template_6 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
     let $locator = $html_6.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $node_1 = $node_0.firstChild;
-    let $node_2 = $locator.getMarker("hIgz");
-    let $node_3 = $node_2.nextSibling;
-    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_2), 0, $locator.getNodes("hIgz"));
-    $node_1.data = " " + '1' + " ";
+    let $node_1 = $locator.getMarker("hIgz");
+    let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 0, $locator.getNodes("hIgz"));
     $slot_0.update(new CompiledTemplateResult($template_7, [], $context));
-    $node_3.data = " " + '1';
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),

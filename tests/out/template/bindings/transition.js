@@ -6,7 +6,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <div :transition=${fade({duration: this.duration})} />
 </root>
 */ const $template_0 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $binding_0 = new TransitionBinding($node_0, $context);
@@ -46,7 +46,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <div ?:transition=${this.duration, fade({duration: this.duration})} />
 </root>
 */ const $template_2 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $latest_0, $latest_1;
+    let $latest_0 = NaN, $latest_1 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $delegator_0 = new PartDelegator(() => new TransitionBinding($node_0, $context));
@@ -70,7 +70,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <div ?:transition=${this.duration, fade({duration: 3000})} />
 </root>
 */ const $template_3 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $delegator_0 = new PartDelegator(() => new TransitionBinding($node_0, $context));

@@ -2,6 +2,7 @@ import ts from 'typescript'
 import {Interpolator, transformContext} from '../../../core'
 import {TrackingAreaTree, TrackingAreaTypeMask} from '../../../lupos'
 import {TemplateSlotPlaceholder} from '../../../lupos-ts-module'
+import {isStaticLiteral, fixedEntries} from '../../expression'
 import {getExplicitProperties, trackMembersOf} from '../../props'
 import {BindingBase} from './base'
 
@@ -51,6 +52,21 @@ export class PropsBinding extends BindingBase {
 		return args
 	}
 
+	/** A closed guarded literal belongs to this instance and can be reused across activations. */
+	private constantBag?: ts.Identifier
+
+	override outputInit() {
+		let init = super.outputInit()
+		let bag = this.parameterList?.[1]
+		if (this.prefix === '?:' && bag && isStaticLiteral(bag, true) && fixedEntries(bag)) {
+			let name = this.tree.makeUniqueBindingName()
+			this.constantBag = transformContext.factory.createIdentifier(name)
+			init.push(this.slot.createVariableAssignment(name, bag))
+		}
+
+		return init
+	}
+
 	/** Lower the guard at the original expression site to keep narrowing and lazy evaluation. */
 	override outputUpdate() {
 		if (this.prefix !== '?:' || this.parameterList?.length !== 2) {
@@ -59,8 +75,9 @@ export class PropsBinding extends BindingBase {
 
 		let factory = transformContext.factory
 		let [guard, bag] = this.parameterList.map(node => Interpolator.outputSelfUnique(node) as ts.Expression)
-		let value = factory.createConditionalExpression(guard, undefined, bag, undefined, factory.createNull())
-		let input = this.slot.outputCustomValue(value)
+		let input = this.constantBag
+			? factory.createConditionalExpression(this.slot.outputCustomValue(guard), undefined, this.constantBag, undefined, factory.createNull())
+			: this.slot.outputCustomValue(factory.createConditionalExpression(guard, undefined, bag, undefined, factory.createNull()))
 		let binding = factory.createIdentifier(this.bindingVariableName)
 		let update = factory.createCallExpression(factory.createPropertyAccessExpression(binding, 'update'), undefined, [input])
 

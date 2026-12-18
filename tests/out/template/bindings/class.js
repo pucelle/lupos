@@ -6,7 +6,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <div :class="${this.className} className2" />
 </root>
 */ const $template_0 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $binding_0 = new ClassBinding($node_0);
@@ -26,7 +26,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <div :class=${this.className} />
 </root>
 */ const $template_1 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $binding_0 = new ClassBinding($node_0);
@@ -46,7 +46,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <div :class="${this.booleanValue}" />
 </root>
 */ const $template_2 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $binding_0 = new ClassBinding($node_0);
@@ -66,7 +66,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <div :class=${[this.className]} />
 </root>
 */ const $template_3 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $binding_0 = new ClassBinding($node_0);
@@ -86,16 +86,15 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <div :class=${{'className': this.booleanValue}} />
 </root>
 */ const $template_4 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $binding_0 = new ClassBinding($node_0);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
         update($values) {
             if ($latest_0 !== $values[0]) {
-                $binding_0.updateObject($values[0]);
+                $node_0.classList.toggle("className", !!$values[0]);
                 $latest_0 = $values[0];
             }
         }
@@ -106,16 +105,15 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <div :class.className=${this.booleanValue} />
 </root>
 */ const $template_5 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $binding_0 = new ClassBinding($node_0);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
         update($values) {
             if ($latest_0 !== $values[0]) {
-                $binding_0.updateObject({ className: $values[0] });
+                $node_0.classList.toggle("className", !!$values[0]);
                 $latest_0 = $values[0];
             }
         }
@@ -126,11 +124,10 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <div class=${this.className} :class.className=${this.booleanValue} />
 </root>
 */ const $template_6 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0, $latest_1;
+    let $latest_0 = NaN, $latest_1 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $binding_0 = new ClassBinding($node_0);
-    let $binding_1 = new ClassBinding($node_0);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
@@ -140,7 +137,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
                 $latest_0 = $values[0];
             }
             if ($latest_1 !== $values[1]) {
-                $binding_1.updateObject({ className: $values[1] });
+                $node_0.classList.toggle("className", !!$values[1]);
                 $latest_1 = $values[1];
             }
         }
@@ -151,17 +148,16 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <div class="className" :class.className=${this.booleanValue} />
 </root>
 */ const $template_7 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $binding_0 = new ClassBinding($node_0);
     $node_0.classList.add("className");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
         update($values) {
             if ($latest_0 !== $values[0]) {
-                $binding_0.updateObject({ className: $values[0] });
+                $node_0.classList.toggle("className", !!$values[0]);
                 $latest_0 = $values[0];
             }
         }
@@ -216,8 +212,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
 */ const $template_11 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $binding_0 = new ClassBinding($node_0);
-    $binding_0.updateObject({ 'className': true });
+    $node_0.classList.toggle("className", !!true);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0)
@@ -230,8 +225,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
 */ const $template_12 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $binding_0 = new ClassBinding($node_0);
-    $binding_0.updateObject({ className: true });
+    $node_0.classList.toggle("className", !!true);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0)
@@ -268,7 +262,7 @@ export class TestClassBinding extends Component {
     testObject() {
         trackGet(this, "booleanValue");
         return new CompiledTemplateResult($template_4, [
-            { 'className': this.booleanValue }
+            this.booleanValue
         ], this);
     }
     testModifier() {

@@ -1,6 +1,7 @@
 import ts from 'typescript'
 import {SlotParserBase} from './base'
-import {Modifier, Packer, transformContext} from '../../../core'
+import {canReuseValue} from '../../expression'
+import {Hashing, Modifier, Packer, transformContext} from '../../../core'
 import {TemplateSlotPlaceholder} from '../../../lupos-ts-module'
 
 
@@ -17,6 +18,27 @@ export class PropertySlotParser extends SlotParserBase {
 
 	/** Indicates whether attach to target component or element. */
 	private targetType: 'component' | 'element' = 'element'
+
+	/** Adjacent native writes sharing the same render input and comparison. */
+	private additionalNames: string[] = []
+
+	/** Keep component notifications and dynamic constructor invalidation independent. */
+	appendProperty(next: PropertySlotParser): boolean {
+		if (this.node !== next.node || this.strings || next.strings || !this.latestVariableNames
+			|| this.onDynamicComponent || TemplateSlotPlaceholder.isComponent(this.node.tagName!)) {
+			return false
+		}
+
+		let first = this.getFirstRawValueNode()
+		let other = next.getFirstRawValueNode()
+		if (!first || !other || !canReuseValue(first) || !canReuseValue(other)
+			|| Hashing.hashNode(first).key !== Hashing.hashNode(other).key) {
+			return false
+		}
+
+		this.additionalNames.push(next.name)
+		return true
+	}
 
 	override preInit() {
 		if (this.prefix === '..') {
@@ -123,14 +145,11 @@ export class PropertySlotParser extends SlotParserBase {
 				this.outputLatestComparison(this.latestVariableNames, value.valueNodes),
 				transformContext.factory.createBlock(
 					[
-						transformContext.factory.createExpressionStatement(transformContext.factory.createBinaryExpression(
-							transformContext.factory.createPropertyAccessExpression(
-								target,
-								transformContext.factory.createIdentifier(this.name)
-							),
-							transformContext.factory.createToken(ts.SyntaxKind.EqualsToken),
-							value.joint
-						)),
+						...[this.name, ...this.additionalNames].map(name => {
+							let f = transformContext.factory
+							let property = f.createPropertyAccessExpression(target, name)
+							return f.createExpressionStatement(f.createAssignment(property, value.joint))
+						}),
 						...this.outputLatestAssignments(this.latestVariableNames, value.valueNodes),
 						...Packer.toStatements(setTracking),
 					],

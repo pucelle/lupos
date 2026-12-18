@@ -6,7 +6,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <div class="${this.className} className2" />
 </root>
 */ const $template_0 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -25,7 +25,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <div class=${this.className} />
 </root>
 */ const $template_1 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -44,7 +44,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <div class=${this.nullableClassName} />
 </root>
 */ const $template_2 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -81,7 +81,7 @@ const $html_3 = /*#__PURE__*/ new HTMLMaker("<div com=\"zwtQ\"></div>");
     <div ?hidden=${this.booleanValue} />
 </root>
 */ const $template_4 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {

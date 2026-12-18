@@ -19,7 +19,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <div attr=${this.prop} />
 </root>
 */ const $template_1 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -51,7 +51,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <div .title=${this.getValue()} />
 </root>
 */ const $template_3 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -70,7 +70,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <div attr=${this.getValue()} />
 </root>
 */ const $template_4 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -153,7 +153,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <div attr="name1 ${this.prop} name2 ${this.prop}" />
 </root>
 */ const $template_9 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -172,7 +172,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <div attr="${this.prop}" attr2=${this.prop} />
 </root>
 */ const $template_10 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0, $latest_1;
+    let $latest_0 = NaN, $latest_1 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -216,7 +216,7 @@ const $html_11 = /*#__PURE__*/ new HTMLMaker("<!----><!--gSS--->");
     <div ?hidden=${this.getValues().length === 0} />
 </root>
 */ const $template_12 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -235,7 +235,7 @@ const $html_11 = /*#__PURE__*/ new HTMLMaker("<!----><!--gSS--->");
     <div data-arithmetic=${this.prop + 1} data-conditional=${this.prop > 0 ? this.prop : 0} data-optional=${this.getValues()?.[0] ?? this.prop} data-array=${[this.prop, ...this.getValues()]} data-object=${{value: this.prop}} data-template=${`value-${this.prop}`} data-satisfies=${this.prop satisfies number} />
 </root>
 */ const $template_13 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0, $latest_1, $latest_2, $latest_3, $latest_4, $latest_5, $latest_6;
+    let $latest_0 = NaN, $latest_1 = NaN, $latest_2 = NaN, $latest_3 = NaN, $latest_4 = NaN, $latest_5 = NaN, $latest_6 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {

@@ -1,3 +1,4 @@
+import {canReuseValue} from '../expression'
 import ts from 'typescript'
 import {Interpolator, Packer, DeclarationScopeTree, Hashing, HashKey, transformContext} from '../../core'
 import {TreeParser} from './tree'
@@ -222,10 +223,10 @@ export class TemplateValues {
 		tree: TreeParser,
 		transferWithinFunction: boolean
 	): ts.Expression {
-		let hash = Hashing.hashMayNewNode(node, rawNode).key
+		let hash = canReuseValue(node) ? Hashing.hashMayNewNode(node, rawNode).key : undefined
 		let valueIndex: number
 
-		if (this.valueIndexHash.has(hash)) {
+		if (hash !== undefined && this.valueIndexHash.has(hash)) {
 			valueIndex = this.valueIndexHash.get(hash)!
 		}
 		else {
@@ -233,7 +234,13 @@ export class TemplateValues {
 
 			valueIndex = this.outputNodes.length
 			this.outputNodes.push(interpolated)
-			this.valueIndexHash.set(hash, valueIndex)
+			if (hash !== undefined) {
+				this.valueIndexHash.set(hash, valueIndex)
+			}
+			else {
+				// Intervening calls or writes can invalidate previously read fields.
+				this.valueIndexHash.clear()
+			}
 		}
 
 		if (transferWithinFunction) {
@@ -298,7 +305,7 @@ export class TemplateValues {
 	outputCustomValue(node: ts.Expression, tree: TreeParser): ts.Expression {
 		let valueIndex = this.outputNodes.length
 		this.outputNodes.push(node)
-		this.indicesNonTransferredOutputted.add(valueIndex)
+		this.valueIndexHash.clear()
 
 		return transformContext.factory.createElementAccessExpression(
 			tree.createValuesIdentifier(),

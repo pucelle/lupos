@@ -1,5 +1,5 @@
 import type ts from 'typescript'
-import type {HTMLNode} from '../lupos-ts-module'
+import type {HTMLAttribute, HTMLNode} from '../lupos-ts-module'
 import {ObservedChecker, TrackingPatch} from '../lupos'
 
 
@@ -14,6 +14,12 @@ export function getExplicitProperties(node: HTMLNode): string[] {
 	}
 	
 	return names
+}
+
+
+/** Only a later binding reference can observe this binding's identity. */
+export function hasBindingReference(node: HTMLNode, attr: HTMLAttribute) {
+	return node.attrs?.some(item => item.name === ':ref.binding' && item.start > attr.start)
 }
 
 

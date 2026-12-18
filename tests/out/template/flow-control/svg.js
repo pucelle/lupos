@@ -39,7 +39,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<svg><line data-case=\"for\"></line
     </svg>
 </root>
 */ const $template_1 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_1.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -623,7 +623,7 @@ const $html_30 = /*#__PURE__*/ new HTMLMaker("<div data-case=\"html-for\"> </div
     <div data-case="html-for">${value}</div>
 </root>
 */ const $template_30 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_30.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $node_1 = $node_0.firstChild;

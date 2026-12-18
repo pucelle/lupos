@@ -38,7 +38,8 @@
 		"prepublish": "npm run build",
 		"test:transformer": "cd tests && node ../cli/bin/luc && echo Compare git changes to get test result && node ../scripts/delete-tsbuildinfo.cjs",
 		"test:compiler": "npm run build-cli && node --test tests-compiler/*.node-test.cjs",
-		"test:web": "vitest"
+		"test:web": "vitest",
+		"benchmark:templates": "node --expose-gc scripts/benchmark-templates.mjs"
 	},
 	"bin": {
 		"luc": "./cli/bin/luc"

@@ -22,6 +22,8 @@ export function paint(strings: TemplateStringsArray, ...values: unknown[]): Pain
 interface Contact {localPoint: {x: number}}
 export class PaintElement {
 	private brand
+	height: number
+	visible: boolean
 	layout: {grow?: number}
 	on(name: 'select', handler: (id: number) => void, receiver?: unknown): void
 	on(name: 'slide:translate', handler: (e: Contact, moves: {x: number, y: number}) => void, receiver?: unknown): void
@@ -171,7 +173,7 @@ test('paint checks narrowed branches, loop scopes and caller-owned projection', 
 		assert.match(js, /new PaintProjection\(/)
 		assert.match(js, /\.project\(/)
 		assert.equal((js.match(/new PaintForBlock\(/g) ?? []).length, 3)
-		assert.match(js, /\(row, index\) =>/)
+		assert.match(js, /updateRenderFn\(function \(row, index\)/)
 		assert.match(js, /row\.width \+ index/)
 		assert.match(js, /pair => pair\[0\]/)
 		assert.doesNotMatch(js, /lupos\.html|document\.|paint`|lu:for/)
@@ -506,7 +508,7 @@ test('paint infers node, lexical binding, handler and property bag types', () =>
 		let js = read()
 		assert.match(js, /rect = \$ref/)
 		assert.equal((js.match(/new PaintRefBinding\(/g) ?? []).length, 2)
-		assert.match(js, /new PaintPartDelegator\(PaintPropsBinding, [^\n]+\["width"\]/)
+		assert.doesNotMatch(js, /PaintPropsBinding/)
 		assert.match(js, /new PaintPartDelegator\(PaintOnBinding,/)
 		assert.match(js, /new PaintEventBinding\([^\n]+\["once"\]/)
 		assert.doesNotMatch(js, /lupos\.html/)
@@ -568,9 +570,9 @@ test('HTML and Paint :props infer their own targets and reserve explicit inputs'
 	], (result, read) => {
 		assert.equal(result.status, 0, result.output)
 		let js = read()
-		assert.match(js, /new PropsBinding\(\$node_\d+, \["value"\]\)/)
+		assert.doesNotMatch(js, /new PropsBinding\(\$node_/)
 		assert.match(js, /new PropsBinding\(\$com_\d+, \["label"\]\)/)
-		assert.match(js, /new PaintPartDelegator\(PaintPropsBinding, [^\n]+\["width"\]/)
+		assert.doesNotMatch(js, /PaintPropsBinding/)
 	})
 })
 
@@ -620,5 +622,139 @@ test('gesture diagnostics exclude mouse filters and native registration', () => 
 			/Invalid gesture modifier 'capture'/, /'native' requires a DOM event/]) {
 			assert.match(result.output, pattern, result.output)
 		}
+	})
+})
+
+
+test('fixed props and presentation bindings emit scoped writes without per-render bags', () => {
+	compilePaint([
+		"import {Component, html} from 'lupos.html'",
+		"import {paint, Rect} from 'lupos.paint'",
+		'class Badge extends Component { label = "" }',
+		'export function view(width: number, active: boolean, color: string | null) {',
+		' return [html`<input :props=${{size: width, title: "title"}} />',
+		'  <Badge :props=${{label: "ok"}} />',
+		'  <div :class=${{active, off: !active}} :style=${{color, "--test": "test"}} />',
+		'  <div :class.on=${active} :style.width.px=${width} />`,',
+		'  paint`<Rect :props=${{width}} .layout=${{grow: 1}} .visible=${active} />',
+		'   <Rect :props=${{width: 8}} /><Rect .width=${-2 * 3} />`]',
+		'}',
+	], (result, read) => {
+		assert.equal(result.status, 0, result.output)
+		let js = read()
+		assert.doesNotMatch(js, /new (?:PropsBinding|ClassBinding|StyleBinding|PaintPartDelegator)\(/)
+		assert.match(js, /PropsBinding\.\$set\(\$node_\d+, "size", \$values\[\d+\], false\)/)
+		assert.match(js, /PropsBinding\.\$set\(\$com_\d+, "label", "ok", true\)/)
+		assert.equal((js.match(/classList\.toggle\(/g) ?? []).length, 3)
+		assert.match(js, /style\.setProperty\("color", \$values\[\d+\] \?\? ""\)/)
+		assert.match(js, /style\.setProperty\("--test", "test"/)
+		assert.match(js, /style\.setProperty\("width", \$values\[\d+\] \+ "px"/)
+		assert.match(js, /\.\$set\("width", 8\)/)
+		assert.match(js, /\.width = -6/)
+		assert.match(js, /\.layout = \{ grow: 1 \}/)
+		assert.match(js, /\$previous\[1\] !== \$values\[1\]/)
+		assert.match(js, /new PaintCompiledTemplateResult\(.+?, \[width, active\], this\)/)
+	})
+})
+
+
+test('calls, getters and excluded effects retain their evaluations and spread bindings keep runtime ownership', () => {
+	compilePaint([
+		"import {Component, html} from 'lupos.html'",
+		"import {paint, Rect} from 'lupos.paint'",
+		'export class View extends Component {',
+		' n = 0',
+		' next() {return ++this.n}',
+		' get count() {return ++this.n}',
+		' view(bag: {width: number}, active: boolean) {',
+		'  return [html`<input .size=${this.next()} .maxLength=${this.next()} />',
+		'    <input .size=${this.count} .maxLength=${this.count} />',
+		'    <input :props=${{size: this.next()}} .size=${3} />',
+		'    <input ?:props=${active, {disabled: true}} />`,',
+		'   paint`<Rect :props=${{...bag}} /><Rect ?:props=${active, {width: 2}} />`]',
+		' }',
+		'}',
+	], (result, read) => {
+		assert.equal(result.status, 0, result.output)
+		let js = read()
+		// Ignore the source template printed in the maker comment.
+		let body = js.slice(js.indexOf('export class View'))
+		assert.equal((body.match(/this\.next\(\)/g) ?? []).length, 3)
+		assert.equal((body.match(/this\.count/g) ?? []).length, 2)
+		assert.match(js, /new PropsBinding\(\$node_\d+, \["size"\]\)/)
+		assert.match(js, /new PaintPartDelegator\(PaintPropsBinding,/)
+		assert.match(js, /let \$binding_\d+ = \{ disabled: true \}/)
+		assert.match(js, /const \$props_\d+ = \{ width: 2 \}/)
+	})
+})
+
+
+test('groups receiver methods, merges scalar guards, and keeps effectful reads and handler fields dynamic', () => {
+	compilePaint([
+		"import {paint, Rect} from 'lupos.paint'",
+		"import {html} from 'lupos.html'",
+		'export class View {',
+		' size = 10',
+		' active = true',
+		' hit(_id: number) {}',
+		' handler = (_id: number) => {}',
+		' next() {return ++this.size}',
+		' view() {return [paint`<Rect .width=${this.size} .height=${this.size} @select.once=${this.hit} @slide:translate=${() => {}} />',
+		'  <Rect .width=${this.size} @select=${this.handler} />',
+		'  <Rect .width=${this.next()} /><Rect .width=${this.next()} />',
+		'  <Rect ?:on=${this.active, "select", this.hit} />`,',
+		'  html`<input .size=${this.size} .maxLength=${this.size} />`]}',
+		'}',
+	], (result, read) => {
+		assert.equal(result.status, 0, result.output)
+		let js = read()
+		let body = js.slice(js.indexOf('export class View'))
+		assert.match(js, /\.width = \$values\[0\];\s+\$paint_0.height = \$values\[0\]/)
+		assert.match(js, /new PaintEvents\(.+?"select", \$context.hit, \["once"\]/)
+		assert.match(js, /new PaintEventBinding\(.+?"select"/)
+		assert.match(body, /this.handler/)
+		assert.equal((body.match(/this\.next\(\)/g) ?? []).length, 2)
+		assert.match(js, /\.update\(\$values\[\d+\], "select", \$context.hit\)/)
+		assert.equal((js.match(/if \(\$latest_\d+ !== \$values/g) ?? []).length, 1)
+	})
+})
+
+
+test('folds escaped HTML text and attributes and preserves dynamic markup and outer loop captures', () => {
+	compilePaint([
+		"import {paint, Rect} from 'lupos.paint'",
+		"import {html} from 'lupos.html'",
+		'export function view(rows: number[], offset: number) {',
+		' return [html`<div title=${"A&B"} ?hidden=${false}>item ${"<test>"}</div>',
+		'  <div title=${offset}></div><textarea>${"safe"}</textarea>`,',
+		'  paint`<lu:for ${row} of ${rows}><Rect .width=${row + offset} /></lu:for>`]',
+		'}',
+	], (result, read) => {
+		assert.equal(result.status, 0, result.output)
+		let js = read()
+		assert.match(js, /new HTMLMaker\(".+A&amp;B.+item &lt;test&gt;/)
+		assert.match(js, /setAttribute\("title", \$values/)
+		assert.match(js, /\.data = "safe"/)
+		assert.match(js, /row => new PaintCompiledTemplateResult\(.+row \+ offset/)
+	})
+})
+
+
+test('initializes every latest value at declaration without initializing component references', () => {
+	compilePaint([
+		"import {Component, html} from 'lupos.html'",
+		'class Card extends Component { label?: string }',
+		'export function view(Type: typeof Card, label: string | undefined, active: boolean) {',
+		' return html`<div ?hidden=${active} :class.active=${active} :style.color=${label}></div>',
+		'  <${Type} ..label=${label} />`',
+		'}',
+	], (result, read) => {
+		assert.equal(result.status, 0, result.output)
+		let js = read()
+		assert.match(js, /let (?:\$latest_\d+ = NaN, ){4}\$com_\d+;/)
+		assert.doesNotMatch(js, /^\s*\$latest_\d+ = NaN;/m)
+
+		// Replacing a dynamic component still invalidates the previous instance's input.
+		assert.match(js, /\$com_\d+ = com;\s+\$latest_\d+ = \{\};/)
 	})
 })

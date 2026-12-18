@@ -6,7 +6,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div html></div>");
     <div :html=${this.html} html />
 </root>
 */ const $template_0 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $binding_0 = new HTMLBinding($node_0);
@@ -27,7 +27,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("");
     <template :html=${this.html} html />
 </root>
 */ const $template_1 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_1.make($hydrates);
     let $node_0 = $context.el;
     $node_0.setAttribute("html", "");

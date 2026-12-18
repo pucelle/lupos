@@ -9,40 +9,7 @@ export class StyleBinding extends BindingBase {
 		let value = callWith.values[0]
 
 		if (this.modifiers.length > 0) {
-			if (this.modifiers.length > 1 && this.modifiers[1].length > 0) {
-
-				// `.url` -> `url(...)`
-				if (this.modifiers[1] === 'url') {
-					value = transformContext.factory.createBinaryExpression(
-						transformContext.factory.createBinaryExpression(
-							transformContext.factory.createStringLiteral('url('),
-							transformContext.factory.createToken(ts.SyntaxKind.PlusToken),
-							value
-						),
-						transformContext.factory.createToken(ts.SyntaxKind.PlusToken),
-						transformContext.factory.createStringLiteral(')')
-					)
-				}
-
-				// `.percent`
-				else if (this.modifiers[1] === 'percent') {
-					value = transformContext.factory.createBinaryExpression(
-						value,
-						transformContext.factory.createToken(ts.SyntaxKind.PlusToken),
-						transformContext.factory.createStringLiteral('%')
-					)
-				}
-
-				// `.px`, `.rem`, ...
-				else if (/^\w+$/.test(this.modifiers[1])) {
-					value = transformContext.factory.createBinaryExpression(
-						value,
-						transformContext.factory.createToken(ts.SyntaxKind.PlusToken),
-						transformContext.factory.createStringLiteral(this.modifiers[1])
-					)
-				}
-			}
-
+			value = formatStyleValue(value, this.modifiers[1])
 			return {
 				method: 'updateObject',
 				values: [transformContext.factory.createObjectLiteralExpression(
@@ -79,5 +46,20 @@ export class StyleBinding extends BindingBase {
 		}
 
 		return callWith
+	}
+}
+
+
+/** Convert the unit shorthand before either direct or binding-based style updates. */
+export function formatStyleValue(value: ts.Expression, unit?: string) {
+	let f = transformContext.factory
+	if (unit === 'url') {
+		return f.createAdd(f.createAdd(f.createStringLiteral('url('), value), f.createStringLiteral(')'))
+	}
+	else if (unit && /^\w+$/.test(unit)) {
+		return f.createAdd(value, f.createStringLiteral(unit === 'percent' ? '%' : unit))
+	}
+	else {
+		return value
 	}
 }

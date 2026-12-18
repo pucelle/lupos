@@ -89,7 +89,7 @@ const $html_5 = /*#__PURE__*/ new HTMLMaker(" ");
 /*
 <root>${this.content!}</root>
 */ const $template_5 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_5.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -254,7 +254,7 @@ const $html_15 = /*#__PURE__*/ new HTMLMaker("<!----><!--bfai-->");
 /*
 <root>${this.content}</root>
 */ const $template_16 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_5.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -274,7 +274,7 @@ const $html_17 = /*#__PURE__*/ new HTMLMaker("<div> </div>");
     <div>${v}</div>
 </root>
 */ const $template_17 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_17.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $node_1 = $node_0.firstChild;
@@ -348,7 +348,7 @@ const $html_20 = /*#__PURE__*/ new HTMLMaker("<!----><!--dLo8-->");
 /*
 <root>${this.renderItem(this.data.metrics.users)}${this.renderItem(this.data.metrics.subscriptions)}${this.renderItem(this.data.metrics.founders)}</root>
 */ const $template_21 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0, $latest_1, $latest_2;
+    let $latest_0 = NaN, $latest_1 = NaN, $latest_2 = NaN;
     let $locator = $html_5.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -504,7 +504,7 @@ const $html_29 = /*#__PURE__*/ new HTMLMaker("<span> </span> ");
     ${this.renderItem(item!.value.length)}
 </root>
 */ const $template_29 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_29.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $node_1 = $node_0.firstChild;
@@ -570,7 +570,7 @@ const $html_33 = /*#__PURE__*/ new HTMLMaker("<progress></progress>");
     <progress .value=${(progress.loadedBytes / progress.totalBytes) || 0} />
 </root>
 */ const $template_33 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_33.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {

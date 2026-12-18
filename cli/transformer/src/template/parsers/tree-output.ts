@@ -40,7 +40,7 @@ export class TreeOutputHandler {
 	 */
 	prepareToOutput(
 		slots: SlotParserBase[],
-		varNames: string[],
+		declarations: ts.VariableDeclaration[],
 		parts: Part[],
 		scope: DeclarationScope
 	): () => void {
@@ -64,7 +64,7 @@ export class TreeOutputHandler {
 
 		// let $binding_0, $block_0, $latest_0, $slot_0, ...
 		// Must after others.
-		let varStatements = this.outputVarNames(varNames)
+		let varStatements = this.outputDeclarations(declarations)
 
 		let initStatements = Packer.toStatements([
 			varStatements,
@@ -439,23 +439,14 @@ export class TreeOutputHandler {
 		return list
 	}
 
-	private outputVarNames(varNames: string[]): OutputNodes {
-		if (!varNames.length) {
+	/** Emit the maker's shared declaration after all slots have allocated their variables. */
+	private outputDeclarations(declarations: ts.VariableDeclaration[]): OutputNodes {
+		if (!declarations.length) {
 			return []
 		}
 
-		return transformContext.factory.createVariableStatement(
-			undefined,
-			transformContext.factory.createVariableDeclarationList(
-				varNames.map(name => transformContext.factory.createVariableDeclaration(
-					transformContext.factory.createIdentifier(name),
-					undefined,
-					undefined,
-					undefined
-				)),
-				ts.NodeFlags.Let
-			)
-		)
+		let factory = transformContext.factory
+		return factory.createVariableStatement(undefined, factory.createVariableDeclarationList(declarations, ts.NodeFlags.Let))
 	}
 
 	/** TemplateInitResult, `{el, position, update, parts}`. */

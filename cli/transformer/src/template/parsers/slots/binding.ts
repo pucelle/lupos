@@ -1,3 +1,4 @@
+import {FixedBinding} from '../bindings/fixed'
 import {SlotParserBase} from './base'
 import {BindingBase, ClassBinding, PropsBinding, RefBinding, StyleBinding} from '../bindings'
 import {HTMLAttribute} from '../../../lupos-ts-module'
@@ -22,9 +23,15 @@ export class BindingSlotParser extends SlotParserBase {
 	declare modifiers: string[]
 
 	/** To process output via binding type. */
-	private binding!: BindingBase
+	private binding!: BindingBase | FixedBinding
 
 	override preInit() {
+		let fixed = FixedBinding.create(this)
+		if (fixed) {
+			this.binding = fixed
+			return
+		}
+
 		let Binding = BINDING_BY_NAME[this.name] ?? BindingBase
 		let binding = new Binding(this)
 
@@ -34,7 +41,9 @@ export class BindingSlotParser extends SlotParserBase {
 	}
 
 	override postInit() {
-		this.binding.postInit()
+		if (this.binding instanceof BindingBase) {
+			this.binding.postInit()
+		}
 	}
 
 	/** A readonly bag reference can still have mutable properties. */
@@ -45,7 +54,7 @@ export class BindingSlotParser extends SlotParserBase {
 	}
 
 	override outputInit() {
-		return this.binding.outputInit()
+		return this.binding instanceof BindingBase ? this.binding.outputInit() : []
 	}
 
 	override outputUpdate() {

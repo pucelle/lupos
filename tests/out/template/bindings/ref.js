@@ -152,7 +152,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"wW6t\"></div>");
     <div :ref=${(el: HTMLElement) => this.refElMethodWithAdditionalData(el, data)} />
 </root>
 */ const $template_7 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $binding_0 = new RefBinding($node_0, $context, ["el"]);
@@ -195,7 +195,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"wW6t\"></div>");
     <ChildComponent ?:transition=${this.shouldTransition, fade()} :ref.binding=${this.refBinding2} />
 </root>
 */ const $template_9 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_1.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $com_0 = new ChildComponent($node_0);
@@ -247,7 +247,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"wW6t\"></div>");
     <div :ref=${(el: HTMLElement) => this.refEl[index] = el} />
 </root>
 */ const $template_11 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $binding_0 = new RefBinding($node_0, $context, ["el"]);

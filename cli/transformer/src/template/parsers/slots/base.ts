@@ -1,3 +1,4 @@
+import {canReuseValue} from '../../expression'
 import ts from 'typescript'
 import {generateFingerPrint, HTMLAttribute, HTMLNode, HTMLNodeType, TemplatePart, TemplatePartType, TemplateSlotPlaceholder} from '../../../lupos-ts-module'
 import {PartType, TreeParser} from '../tree'
@@ -144,7 +145,7 @@ export abstract class SlotParserBase {
 			}
 
 			let hash = Hashing.hashNode(this.template.values.valueNodeAt(valueIndex)).key
-			if (hashes.has(hash)) {
+			if (hashes.has(hash) && canReuseValue(this.template.values.valueNodeAt(valueIndex))) {
 				return null
 			}
 
@@ -170,7 +171,7 @@ export abstract class SlotParserBase {
 			}
 
 			let hash = Hashing.hashNode(exp).key
-			if (hashes.has(hash)) {
+			if (hashes.has(hash) && canReuseValue(exp)) {
 				return null
 			}
 
@@ -217,7 +218,7 @@ export abstract class SlotParserBase {
 	/** Create a variable assignment, either declare variable, or pre-declare and assign.  */
 	createVariableAssignment(name: string, exp: ts.Expression, preDeclare = this.onDynamicComponent): ts.Expression | ts.Statement {
 		if (preDeclare) {
-			this.tree.addPreDeclaredVariableName(name)
+			this.tree.declareVariable(name)
 			
 			return transformContext.factory.createBinaryExpression(
 				transformContext.factory.createIdentifier(name),

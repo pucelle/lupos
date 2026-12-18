@@ -4,7 +4,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker(" ");
 /*
 <root>${n + this.prop}</root>
 */ const $template_0 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -21,7 +21,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker(" ");
 /*
 <root>${n + index + this.prop}</root>
 */ const $template_1 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -154,7 +154,7 @@ const $html_6 = /*#__PURE__*/ new HTMLMaker("<!----><!--iQhz-->");
 /*
 <root>${n + this.prop}</root>
 */ const $template_7 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -204,7 +204,7 @@ const $html_9 = /*#__PURE__*/ new HTMLMaker("<div> </div>");
     <div .title=${index + ''}>${item.value}: ${index}</div>
 </root>
 */ const $template_9 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0, $latest_1, $latest_2;
+    let $latest_0 = NaN, $latest_1 = NaN, $latest_2 = NaN;
     let $locator = $html_9.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $node_1 = $node_0.firstChild;
@@ -259,7 +259,7 @@ const $html_10 = /*#__PURE__*/ new HTMLMaker("<!----><!--3kWU-->");
     <div>${key}: ${value.value}: ${index}</div>
 </root>
 */ const $template_11 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0, $latest_1, $latest_2;
+    let $latest_0 = NaN, $latest_1 = NaN, $latest_2 = NaN;
     let $locator = $html_9.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $node_1 = $node_0.firstChild;
@@ -310,7 +310,7 @@ const $html_12 = /*#__PURE__*/ new HTMLMaker("<!----><!--qe8u-->");
     <div>${prop1}: ${prop2}</div>
 </root>
 */ const $template_13 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0, $latest_1;
+    let $latest_0 = NaN, $latest_1 = NaN;
     let $locator = $html_9.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $node_1 = $node_0.firstChild;
@@ -360,7 +360,7 @@ const $html_14 = /*#__PURE__*/ new HTMLMaker("<!----><!--omtF-->");
     <div>${label}: ${rest.prop2}</div>
 </root>
 */ const $template_15 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0, $latest_1;
+    let $latest_0 = NaN, $latest_1 = NaN;
     let $locator = $html_9.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $node_1 = $node_0.firstChild;
@@ -459,7 +459,7 @@ const $html_18 = /*#__PURE__*/ new HTMLMaker("<!----><!--rp8X-->");
 /*
 <root>${index}: ${value}</root>
 */ const $template_19 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0, $latest_1;
+    let $latest_0 = NaN, $latest_1 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -480,7 +480,7 @@ const $html_20 = /*#__PURE__*/ new HTMLMaker("<!----><!--TuOb-->");
     <lu:for ${n} of ${[1,2,3]} />
 </root>
 */ const $template_20 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_20.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $node_1 = $locator.getMarker("TuOb");
@@ -507,7 +507,7 @@ const $html_20 = /*#__PURE__*/ new HTMLMaker("<!----><!--TuOb-->");
 /*
 <root>${n + prop}</root>
 */ const $template_21 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -552,7 +552,7 @@ const $html_22 = /*#__PURE__*/ new HTMLMaker("<!----><!--Tqz1-->");
 /*
 <root>${item.value}</root>
 */ const $template_23 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -600,7 +600,7 @@ const $html_25 = /*#__PURE__*/ new HTMLMaker("<!----><!--mDPH-->");
     ${item.value === this.selection.value}
 </root>
 */ const $template_25 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_25.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $node_1 = $locator.getMarker("mDPH");
@@ -625,7 +625,7 @@ const $html_26 = /*#__PURE__*/ new HTMLMaker("<!----><!--j7ql-->");
     <lu:for ${item} of ${this.items} />
 </root>
 */ const $template_26 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_26.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $node_1 = $locator.getMarker("j7ql");
@@ -655,7 +655,7 @@ const $html_27 = /*#__PURE__*/ new HTMLMaker("<!----><!--taVz-->");
     ${item.value === selection.value}
 </root>
 */ const $template_27 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_27.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $node_1 = $locator.getMarker("taVz");
@@ -705,7 +705,7 @@ const $html_28 = /*#__PURE__*/ new HTMLMaker("<!----><!--H9CU-->");
 /*
 <root>${item.value}</root>
 */ const $template_29 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -750,7 +750,7 @@ const $html_30 = /*#__PURE__*/ new HTMLMaker("<!----><!--GmzH-->");
 /*
 <root>${item.value}</root>
 */ const $template_31 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -795,7 +795,7 @@ const $html_32 = /*#__PURE__*/ new HTMLMaker("<!----><!--drdZ-->");
 /*
 <root>${item.value}</root>
 */ const $template_33 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -840,7 +840,7 @@ const $html_34 = /*#__PURE__*/ new HTMLMaker("<!----><!--Vb9v-->");
 /*
 <root>${item.value}</root>
 */ const $template_35 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -883,7 +883,7 @@ const $html_36 = /*#__PURE__*/ new HTMLMaker("<!----><!--jKrE-->");
 /*
 <root>${item.value}</root>
 */ const $template_37 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -928,7 +928,7 @@ const $html_38 = /*#__PURE__*/ new HTMLMaker("<!----><!--pD7f-->");
 /*
 <root>${item.value}</root>
 */ const $template_39 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -1031,7 +1031,7 @@ const $html_43 = /*#__PURE__*/ new HTMLMaker("<!----><!--Xg0N-->");
 /*
 <root>${item.value}</root>
 */ const $template_44 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -1081,7 +1081,7 @@ const $html_45 = /*#__PURE__*/ new HTMLMaker("<!----><!--Bqy2-->");
 /*
 <root>${index}: ${item.value}</root>
 */ const $template_46 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0, $latest_1;
+    let $latest_0 = NaN, $latest_1 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -1128,7 +1128,7 @@ const $html_47 = /*#__PURE__*/ new HTMLMaker("<!----><!--MXTu-->");
 /*
 <root>${item.value}</root>
 */ const $template_48 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -1172,7 +1172,7 @@ const $html_49 = /*#__PURE__*/ new HTMLMaker("<!----><!--rOm0-->");
 /*
 <root>${item.value}</root>
 */ const $template_50 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -1222,7 +1222,7 @@ const $html_51 = /*#__PURE__*/ new HTMLMaker("<!----><!--bDGJ-->");
 /*
 <root>${key}: ${value.value}</root>
 */ const $template_52 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0, $latest_1;
+    let $latest_0 = NaN, $latest_1 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
@@ -1269,7 +1269,7 @@ const $html_53 = /*#__PURE__*/ new HTMLMaker("<!----><!--VOfu-->");
 /*
 <root>${item.value}</root>
 */ const $template_54 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $latest_0;
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     return {
