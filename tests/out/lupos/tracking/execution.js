@@ -1,0 +1,238 @@
+import { trackGetOne, trackSetOne } from "lupos";
+/** Execution-sensitive tracking cases exercised by the runtime compiler tests. */
+export class Execution {
+    /** Short-circuit operands. */
+    flag = false;
+    a = 1;
+    b = 2;
+    /** Repeated input, empty until supplied by the caller. */
+    list = [];
+    /** A nested read would throw when no branch was taken. */
+    item = null;
+    /** Receiver for computed writes. */
+    values = {};
+    /** Count evaluation without changing the receiver field. */
+    count = 0;
+    /** A getter must run once per authored use. */
+    get current() {
+        this.count++;
+        trackSetOne(this, "count");
+        return this.item;
+    }
+    /** Test the skipped right side of a conjunction. */
+    and() {
+        trackGetOne(this, "flag");
+        return this.flag && (trackGetOne(this, "a"), this.a) ? (trackGetOne(this, "b"), this.b) : (trackGetOne(this, "a"), this.a);
+    }
+    /** Test the skipped right side of a disjunction. */
+    or() {
+        trackGetOne(this, "flag");
+        return this.flag || (trackGetOne(this, "a"), this.a) ? (trackGetOne(this, "a"), this.a) : (trackGetOne(this, "b"), this.b);
+    }
+    /** Test a negated nested condition. */
+    negated() {
+        trackGetOne(this, "flag");
+        return !(this.flag && (trackGetOne(this, "a"), this.a)) ? (trackGetOne(this, "a"), this.a) : (trackGetOne(this, "b"), this.b);
+    }
+    /** Preserve optional chaining through a nested receiver. */
+    optional() {
+        trackGetOne(this, "item");
+        trackGetOne(this.item, "sub");
+        trackGetOne(this.item?.sub, "x");
+        return this.item?.sub.x;
+    }
+    /** Preserve nullable getter evaluation. */
+    getOptional() {
+        let $ref_0;
+        return ($ref_0 = this.current, trackGetOne($ref_0, "sub"), trackGetOne($ref_0?.sub, "x"), $ref_0)?.sub.x;
+    }
+    /** Earlier operands can change the getter result. */
+    ordered(before) {
+        let $ref_0;
+        return before() + ($ref_0 = this.current, trackGetOne($ref_0, "sub"), trackGetOne($ref_0.sub, "x"), $ref_0).sub.x;
+    }
+    /** A getter guarding a computed index must run before its argument. */
+    getKey(key) {
+        let $ref_0, $ref_1;
+        return ($ref_0 = this.current, $ref_0)?.[($ref_1 = key(), trackGetOne($ref_0?.[$ref_1], "x"), trackGetOne($ref_0, $ref_1), $ref_1)]?.x;
+    }
+    /** A repeated getter must never be lifted outside its callback. */
+    getRepeated() {
+        let $ref_0;
+        trackGetOne(this, "list");
+        trackGetOne(this.list, "");
+        return this.list.map(n => n + ($ref_0 = this.current, trackGetOne($ref_0, "sub"), trackGetOne($ref_0.sub, "x"), $ref_0).sub.x);
+    }
+    /** An optional index should stay lazy. */
+    optionalKey(key) {
+        let $ref_0;
+        trackGetOne(this, "item");
+        return this.item?.[($ref_0 = key(), trackGetOne(this.item?.[$ref_0], "x"), trackGetOne(this.item, $ref_0), $ref_0)]?.x;
+    }
+    /** Read the nested receiver once the callback actually runs. */
+    map() {
+        let $tracked_0 = false;
+        trackGetOne(this, "list");
+        trackGetOne(this.list, "");
+        return this.list.map(n => {
+            $tracked_0 || (trackGetOne(this, "item"), trackGetOne(this.item, "sub"), trackGetOne(this.item.sub, "x"), $tracked_0 = true);
+            return n + this.item.sub.x;
+        });
+    }
+    /** Zero iterations must not evaluate a nested receiver. */
+    loop() {
+        let sum = 0;
+        let $tracked_0 = false;
+        for (let n of this.list) {
+            sum += n + this.item.sub.x;
+            $tracked_0 || (trackGetOne(this, "item"), trackGetOne(this.item, "sub"), trackGetOne(this.item.sub, "x"), $tracked_0 = true);
+        }
+        trackGetOne(this, "list");
+        trackGetOne(this.list, "");
+        return sum;
+    }
+    /** The unmatched path evaluates neither body. */
+    select(key) {
+        switch (key) {
+            case 1:
+                trackGetOne(this, "item");
+                trackGetOne(this.item, "sub");
+                trackGetOne(this.item.sub, "x");
+                return this.item.sub.x;
+            case 2:
+                trackGetOne(this, "item");
+                trackGetOne(this.item, "sub");
+                trackGetOne(this.item.sub, "x");
+                return this.item.sub.x + 1;
+        }
+        return 0;
+    }
+    /** A successful first case skips later labels. */
+    label(key) {
+        switch (key) {
+            case 1: return 1;
+            case (trackGetOne(this, "item"), trackGetOne(this.item, "sub"), trackGetOne(this.item.sub, "x"), this.item.sub.x): return 2;
+            default: return 0;
+        }
+    }
+    /** No write for unmatched keys. */
+    switchWrite(key) {
+        switch (key) {
+            case 1:
+                this.a++;
+                trackSetOne(this, "a");
+                break;
+            case 2:
+                this.a++;
+                trackSetOne(this, "a");
+                break;
+        }
+    }
+    /** Skip iterations without a write. */
+    add() {
+        let $written_0 = false;
+        try {
+            for (let n of this.list) {
+                if (n > 0) {
+                    this.a += n;
+                    $written_0 = true;
+                }
+            }
+        }
+        finally {
+            if ($written_0) {
+                trackSetOne(this, "a");
+            }
+        }
+    }
+    /** Never notify for callback slots skipped by forEach. */
+    each() {
+        let $written_0 = false;
+        try {
+            this.list.forEach(n => {
+                let $result_1 = this.a = n;
+                $written_0 = true;
+                return $result_1;
+            });
+        }
+        finally {
+            if ($written_0) {
+                trackSetOne(this, "a");
+            }
+        }
+    }
+    /** Completed writes still notify on an exceptional exit. */
+    fail() {
+        let $written_0 = false;
+        try {
+            for (let n of this.list) {
+                if (!n) {
+                    throw new Error('stop');
+                }
+                this.a = n;
+                $written_0 = true;
+            }
+        }
+        finally {
+            if ($written_0) {
+                trackSetOne(this, "a");
+            }
+        }
+    }
+    /** Preserve the assigned result and notify the exact index after the write. */
+    mapWrites() {
+        return this.list.map((n, index) => {
+            let $result_2 = this.values[index] = n;
+            trackSetOne(this.values, index);
+            return $result_2;
+        });
+    }
+    /** Keep per-element receivers and dynamic keys local. */
+    indexed(keys) {
+        for (let key of keys) {
+            this.values[key] = 1;
+            trackSetOne(this.values, key);
+        }
+    }
+    /** Notify only the executed path when the loop exits early. */
+    exit() {
+        let $written_0 = false;
+        try {
+            for (let n of this.list) {
+                if (n < 0) {
+                    continue;
+                }
+                if (!n) {
+                    return;
+                }
+                this.a = n;
+                $written_0 = true;
+            }
+        }
+        finally {
+            if ($written_0) {
+                trackSetOne(this, "a");
+            }
+        }
+    }
+    /** Conditional writes in expression context must return the selected value. */
+    assign(key, value) {
+        let $ref_0, $ref_1, $ref_2;
+        return ($ref_0 = this.values)[$ref_1 = key()] ?? ($ref_2 = $ref_0[$ref_1] = value(), trackSetOne($ref_0, $ref_1), $ref_2);
+    }
+    /** Short-circuit assignments must not lose the result. */
+    andAssign() {
+        let $ref_0;
+        return this.a && ($ref_0 = this.a = 3, trackSetOne(this, "a"), $ref_0);
+    }
+    /** Assign only for falsy values. */
+    orAssign() {
+        let $ref_0;
+        return this.a || ($ref_0 = this.a = 3, trackSetOne(this, "a"), $ref_0);
+    }
+    /** An ordinary assignment is still a notification even for an equal value. */
+    same() {
+        this.a = this.a;
+        trackSetOne(this, "a");
+    }
+}

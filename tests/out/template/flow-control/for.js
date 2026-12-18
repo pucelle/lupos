@@ -1,5 +1,5 @@
 import { Component, TemplateSlot, SlotPosition, CompiledTemplateResult, TemplateMaker, HTMLMaker, ForBlock } from 'lupos.html';
-import { trackGet } from "lupos";
+import { trackGetOne, trackGet } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker(" ");
 /*
 <root>${n + this.prop}</root>
@@ -138,7 +138,7 @@ const $html_6 = /*#__PURE__*/ new HTMLMaker("<!----><!--iQhz-->");
     let $block_0 = new ForBlock($slot_0);
     $block_0.updateRenderFn(function (n) {
         return new CompiledTemplateResult($template_7, [
-            (trackGet($context, "prop"), n + $context.prop)
+            (trackGetOne($context, "prop"), n + $context.prop)
         ], $context);
     });
     $block_0.updateData([1, 2, 3]);
@@ -181,7 +181,7 @@ const $html_8 = /*#__PURE__*/ new HTMLMaker("<!----><!--ECvm-->");
     let $block_0 = new ForBlock($slot_0);
     $block_0.updateRenderFn(function (item, index) {
         return new CompiledTemplateResult($template_9, [
-            (trackGet(item, "value"), index + ''),
+            (trackGetOne(item, "value"), index + ''),
             item.value,
             index
         ], $context);
@@ -237,7 +237,7 @@ const $html_10 = /*#__PURE__*/ new HTMLMaker("<!----><!--3kWU-->");
     let $block_0 = new ForBlock($slot_0);
     $block_0.updateRenderFn(function ([key, value], index) {
         return new CompiledTemplateResult($template_11, [
-            (trackGet(value, "value"), key),
+            (trackGetOne(value, "value"), key),
             value.value,
             index
         ], $context);
@@ -339,7 +339,7 @@ const $html_14 = /*#__PURE__*/ new HTMLMaker("<!----><!--omtF-->");
     let $block_0 = new ForBlock($slot_0);
     $block_0.updateRenderFn(function ({ prop1: label, ...rest }) {
         return new CompiledTemplateResult($template_15, [
-            (trackGet(rest, "prop2"), label),
+            (trackGetOne(rest, "prop2"), label),
             rest.prop2
         ], $context);
     });
@@ -389,7 +389,7 @@ const $html_16 = /*#__PURE__*/ new HTMLMaker("<!----><!--SQ-q-->");
     let $block_0 = new ForBlock($slot_0);
     $block_0.updateRenderFn(function (item) {
         return new CompiledTemplateResult($template_17, [
-            (trackGet(item, "value"), item.value > 0) ? new CompiledTemplateResult($template_18, [
+            (trackGetOne(item, "value"), item.value > 0) ? new CompiledTemplateResult($template_18, [
                 [item.value]
             ], $context) : null
         ], $context);
@@ -534,7 +534,7 @@ const $html_22 = /*#__PURE__*/ new HTMLMaker("<!----><!--Tqz1-->");
     let $block_0 = new ForBlock($slot_0);
     $block_0.updateRenderFn(function (item) {
         return new CompiledTemplateResult($template_23, [
-            (trackGet(item, "value"), item.value)
+            (trackGetOne(item, "value"), item.value)
         ], $context);
     });
     return {
@@ -579,7 +579,7 @@ const $html_24 = /*#__PURE__*/ new HTMLMaker("<!----><!--3JDV-->");
     let $block_0 = new ForBlock($slot_0);
     $block_0.updateRenderFn(function (item) {
         return new CompiledTemplateResult($template_25, [
-            (trackGet(item, "value"), trackGet($context, "selection"), trackGet($context.selection, "value"), item.value === $context.selection.value)
+            (trackGetOne(item, "value"), trackGetOne($context, "selection"), trackGetOne($context.selection, "value"), item.value === $context.selection.value)
         ], $context);
     });
     return {
@@ -633,7 +633,7 @@ const $html_26 = /*#__PURE__*/ new HTMLMaker("<!----><!--j7ql-->");
     let $block_0 = new ForBlock($slot_0);
     $block_0.updateRenderFn(function (item) {
         return new CompiledTemplateResult($template_27, [
-            (trackGet(item, "value"), trackGet($latest_0, "value"), item.value === $latest_0.value)
+            (trackGetOne(item, "value"), trackGetOne($latest_0, "value"), item.value === $latest_0.value)
         ], $context);
     });
     return {
@@ -687,7 +687,7 @@ const $html_28 = /*#__PURE__*/ new HTMLMaker("<!----><!--H9CU-->");
     let $block_0 = new ForBlock($slot_0);
     $block_0.updateRenderFn(function (item) {
         return new CompiledTemplateResult($template_29, [
-            (trackGet(item, "value"), item.value)
+            (trackGetOne(item, "value"), item.value)
         ], $context);
     });
     return {
@@ -732,7 +732,7 @@ const $html_30 = /*#__PURE__*/ new HTMLMaker("<!----><!--GmzH-->");
     let $block_0 = new ForBlock($slot_0);
     $block_0.updateRenderFn(function (item) {
         return new CompiledTemplateResult($template_31, [
-            (trackGet(item, "value"), item.value)
+            (trackGetOne(item, "value"), item.value)
         ], $context);
     });
     return {
@@ -777,7 +777,7 @@ const $html_32 = /*#__PURE__*/ new HTMLMaker("<!----><!--drdZ-->");
     let $block_0 = new ForBlock($slot_0);
     $block_0.updateRenderFn(function (item) {
         return new CompiledTemplateResult($template_33, [
-            (trackGet(item, "value"), item.value)
+            (trackGetOne(item, "value"), item.value)
         ], $context);
     });
     return {
@@ -822,7 +822,7 @@ const $html_34 = /*#__PURE__*/ new HTMLMaker("<!----><!--Vb9v-->");
     let $block_0 = new ForBlock($slot_0);
     $block_0.updateRenderFn(function (item) {
         return new CompiledTemplateResult($template_35, [
-            (trackGet(item, "value"), item.value)
+            (trackGetOne(item, "value"), item.value)
         ], $context);
     });
     return {
@@ -953,7 +953,7 @@ const $html_40 = /*#__PURE__*/ new HTMLMaker("<!----><!--86K3-->");
     let $node_1 = $locator.getMarker("86K3");
     let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 1, $locator.getNodes("86K3"));
     let $block_0 = new ForBlock($slot_0);
-    $block_0.updateRenderFn((trackGet($context, "renderer"), $context.renderer));
+    $block_0.updateRenderFn((trackGetOne($context, "renderer"), $context.renderer));
     $block_0.updateData([1, 2, 3]);
     return {
         el: $locator.el,
@@ -1013,7 +1013,7 @@ const $html_43 = /*#__PURE__*/ new HTMLMaker("<!----><!--Xg0N-->");
     $block_0.updateKey("value");
     $block_0.updateRenderFn(function (item) {
         return new CompiledTemplateResult($template_44, [
-            (trackGet(item, "value"), item.value)
+            (trackGetOne(item, "value"), item.value)
         ], $context);
     });
     return {
@@ -1057,12 +1057,12 @@ const $html_45 = /*#__PURE__*/ new HTMLMaker("<!----><!--Bqy2-->");
     let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 1, $locator.getNodes("Bqy2"));
     let $block_0 = new ForBlock($slot_0);
     $block_0.updateKey(item => {
-        trackGet(item, "value");
+        trackGetOne(item, "value");
         return item.value;
     });
     $block_0.updateRenderFn(function (item, index) {
         return new CompiledTemplateResult($template_46, [
-            (trackGet(item, "value"), index),
+            (trackGetOne(item, "value"), index),
             item.value
         ], $context);
     });
@@ -1109,7 +1109,7 @@ const $html_47 = /*#__PURE__*/ new HTMLMaker("<!----><!--MXTu-->");
     let $block_0 = new ForBlock($slot_0);
     $block_0.updateRenderFn(function (item) {
         return new CompiledTemplateResult($template_48, [
-            (trackGet(item, "value"), item.value)
+            (trackGetOne(item, "value"), item.value)
         ], $context);
     });
     return {
@@ -1198,12 +1198,12 @@ const $html_51 = /*#__PURE__*/ new HTMLMaker("<!----><!--bDGJ-->");
     let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 1, $locator.getNodes("bDGJ"));
     let $block_0 = new ForBlock($slot_0);
     $block_0.updateKey(entry => {
-        trackGet(entry, 0);
+        trackGetOne(entry, 0);
         return entry[0];
     });
     $block_0.updateRenderFn(function ([key, value]) {
         return new CompiledTemplateResult($template_52, [
-            (trackGet(value, "value"), key),
+            (trackGetOne(value, "value"), key),
             value.value
         ], $context);
     });
@@ -1250,7 +1250,7 @@ const $html_53 = /*#__PURE__*/ new HTMLMaker("<!----><!--VOfu-->");
     let $block_0 = new ForBlock($slot_0);
     $block_0.updateRenderFn(function (item) {
         return new CompiledTemplateResult($template_54, [
-            (trackGet(item, "value"), item.value)
+            (trackGetOne(item, "value"), item.value)
         ], $context);
     });
     return {
@@ -1297,17 +1297,17 @@ export class TestFor extends Component {
     records = [{ prop1: 'text', prop2: 1 }];
     renderer = this.renderItemWithIndex;
     getItems() {
-        trackGet(this, "items");
+        trackGetOne(this, "items");
         return this.items;
     }
     renderItem(n) {
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return new CompiledTemplateResult($template_0, [
             n + this.prop
         ], this);
     }
     renderItemWithIndex(n, index) {
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return new CompiledTemplateResult($template_1, [
             n + index + this.prop
         ], this);
@@ -1328,61 +1328,61 @@ export class TestFor extends Component {
         return new CompiledTemplateResult($template_6, [], this);
     }
     testForOfIndex() {
-        trackGet(this, "items");
-        trackGet(this.items, "");
+        trackGetOne(this, "items");
+        trackGetOne(this.items, "");
         return new CompiledTemplateResult($template_8, [
             this.items
         ], this);
     }
     /** Render tuple entries with an index. */
     testForOfArrayDestructuring() {
-        trackGet(this, "entries");
-        trackGet(this.entries, "");
+        trackGetOne(this, "entries");
+        trackGetOne(this.entries, "");
         return new CompiledTemplateResult($template_10, [
             this.entries
         ], this);
     }
     /** Render shorthand object properties. */
     testForOfObjectDestructuring() {
-        trackGet(this, "records");
-        trackGet(this.records, "");
+        trackGetOne(this, "records");
+        trackGetOne(this.records, "");
         return new CompiledTemplateResult($template_12, [
             this.records
         ], this);
     }
     /** Render aliased and rest object properties. */
     testForOfAliasedRestDestructuring() {
-        trackGet(this, "records");
-        trackGet(this.records, "");
+        trackGetOne(this, "records");
+        trackGetOne(this.records, "");
         return new CompiledTemplateResult($template_14, [
             this.records
         ], this);
     }
     testForOfNestedIf() {
-        trackGet(this, "items");
-        trackGet(this.items, "");
+        trackGetOne(this, "items");
+        trackGetOne(this.items, "");
         return new CompiledTemplateResult($template_16, [
             this.items
         ], this);
     }
     testForOfLocalVariableTransferring() {
         let prop = this.prop;
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return new CompiledTemplateResult($template_20, [
             prop
         ], this);
     }
     testForOfTracking() {
-        trackGet(this, "items");
-        trackGet(this.items, "");
+        trackGetOne(this, "items");
+        trackGetOne(this.items, "");
         return new CompiledTemplateResult($template_22, [
             this.items
         ], this);
     }
     /** Transferred tracking must preserve member names on a context receiver. */
     testForOfTrackedPropertyReceiver() {
-        trackGet(this, "items");
-        trackGet(this.items, "");
+        trackGetOne(this, "items");
+        trackGetOne(this.items, "");
         return new CompiledTemplateResult($template_24, [
             this.items
         ], this);
@@ -1391,7 +1391,7 @@ export class TestFor extends Component {
     testForOfTrackedLocalReceiver() {
         let selection = this.selection;
         trackGet(this, "selection", "items");
-        trackGet(this.items, "");
+        trackGetOne(this.items, "");
         return new CompiledTemplateResult($template_26, [
             selection,
             this.items
@@ -1400,26 +1400,26 @@ export class TestFor extends Component {
     testForOfMethodGetTracking() {
         let $ref_0;
         $ref_0 = this.getItems();
-        trackGet($ref_0, "");
+        trackGetOne($ref_0, "");
         return new CompiledTemplateResult($template_28, [
             $ref_0
         ], this);
     }
     testForOfVariableTracking() {
         let items = this.items;
-        trackGet(this, "items");
-        trackGet(items, "");
+        trackGetOne(this, "items");
+        trackGetOne(items, "");
         return new CompiledTemplateResult($template_30, [
             items
         ], this);
     }
     testReadonlyTracking() {
-        trackGet(this.readonlyItems, "");
+        trackGetOne(this.readonlyItems, "");
         return new CompiledTemplateResult($template_32, [], this);
     }
     testReadonlyVariableTracking() {
         let items = this.readonlyItems;
-        trackGet(items, "");
+        trackGetOne(items, "");
         return new CompiledTemplateResult($template_34, [
             items
         ], this);
@@ -1441,27 +1441,27 @@ export class TestFor extends Component {
     }
     /** Preserve loop identity by a literal property name. */
     testForKeyProperty() {
-        trackGet(this, "items");
-        trackGet(this.items, "");
+        trackGetOne(this, "items");
+        trackGetOne(this.items, "");
         return new CompiledTemplateResult($template_43, [
             this.items
         ], this);
     }
     /** Key callbacks infer their item and track its observed properties. */
     testForKeyCallback() {
-        trackGet(this, "items");
-        trackGet(this.items, "");
+        trackGetOne(this, "items");
+        trackGetOne(this.items, "");
         return new CompiledTemplateResult($template_45, [
             this.items
         ], this);
     }
     /** A key extractor can capture a local used by a dynamic selector. */
     testForKeyLocal(suffix) {
-        trackGet(this, "items");
-        trackGet(this.items, "");
+        trackGetOne(this, "items");
+        trackGetOne(this.items, "");
         return new CompiledTemplateResult($template_47, [
             item => {
-                trackGet(item, "value");
+                trackGetOne(item, "value");
                 return suffix + item.value;
             },
             this.items
@@ -1469,24 +1469,24 @@ export class TestFor extends Component {
     }
     /** Renderer shorthand accepts the same key option as inline bodies. */
     testForKeyRenderer() {
-        trackGet(this, "items");
-        trackGet(this.items, "");
+        trackGetOne(this, "items");
+        trackGetOne(this.items, "");
         return new CompiledTemplateResult($template_49, [
             this.items
         ], this);
     }
     /** Destructured loops derive keys from the full item, not its binding pattern. */
     testForKeyDestructured() {
-        trackGet(this, "entries");
-        trackGet(this.entries, "");
+        trackGetOne(this, "entries");
+        trackGetOne(this.entries, "");
         return new CompiledTemplateResult($template_51, [
             this.entries
         ], this);
     }
     /** Mutable key options are refreshed before the corresponding data update. */
     testForKeyDynamic(key) {
-        trackGet(this, "items");
-        trackGet(this.items, "");
+        trackGetOne(this, "items");
+        trackGetOne(this.items, "");
         return new CompiledTemplateResult($template_53, [
             key,
             this.items

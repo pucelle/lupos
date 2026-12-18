@@ -1,5 +1,5 @@
 import { Component } from 'lupos.html';
-import { trackGet, MultiWatcher } from 'lupos';
+import { trackGetOne, MultiWatcher } from 'lupos';
 /** Ensure string multi-watchers import tracking without other observed reads. */
 export class TestWatchMultiImport extends Component {
     static HydrationHash = "o1Du";
@@ -11,11 +11,11 @@ export class TestWatchMultiImport extends Component {
         super.onCreated();
         this.$onValuesChange_multiWatcher = new MultiWatcher([
             function () {
-                trackGet(this, 'value');
+                trackGetOne(this, 'value');
                 return this.value;
             },
             function () {
-                trackGet(this, 'otherValue');
+                trackGetOne(this, 'otherValue');
                 return this.otherValue;
             }
         ], this.onValuesChange, this);

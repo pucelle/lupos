@@ -1,5 +1,5 @@
 import { Component } from 'lupos.html';
-import { trackGet, trackSet } from "lupos";
+import { trackGetOne, trackGet, trackSetOne } from "lupos";
 export class TestMutable extends Component {
     static HydrationHash = "0S4Y";
     prop = [{ value: 1 }, { value: 2 }];
@@ -10,10 +10,10 @@ export class TestMutable extends Component {
         this.prop[$ref_0].value;
         index++;
         this.prop[index].value;
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         trackGet(this.prop, $ref_0, index);
-        trackGet(this.prop[$ref_0], "value");
-        trackGet(this.prop[index], "value");
+        trackGetOne(this.prop[$ref_0], "value");
+        trackGetOne(this.prop[index], "value");
         return 0;
     }
     dynamicIndexChangeOtherWhere() {
@@ -23,10 +23,10 @@ export class TestMutable extends Component {
         this.prop[$ref_0].value;
         index.value++;
         this.prop[index.value].value;
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         trackGet(this.prop, $ref_0, index.value);
-        trackGet(this.prop[$ref_0], "value");
-        trackGet(this.prop[index.value], "value");
+        trackGetOne(this.prop[$ref_0], "value");
+        trackGetOne(this.prop[index.value], "value");
         return 0;
     }
     dynamicExp() {
@@ -36,8 +36,8 @@ export class TestMutable extends Component {
         $ref_0.value = 1;
         a = this.prop[1];
         a.value = 2;
-        trackSet($ref_0, "value");
-        trackSet(a, "value");
+        trackSetOne($ref_0, "value");
+        trackSetOne(a, "value");
     }
     dynamicExpAndIndexParam() {
         let $ref_0;
@@ -47,12 +47,12 @@ export class TestMutable extends Component {
         $ref_0.value = 1;
         a = this.getItem(index++);
         a.value = 2;
-        trackSet($ref_0, "value");
-        trackSet(a, "value");
+        trackSetOne($ref_0, "value");
+        trackSetOne(a, "value");
     }
     getItem(index) {
-        trackGet(this, "prop");
-        trackGet(this.prop, index);
+        trackGetOne(this, "prop");
+        trackGetOne(this.prop, index);
         return this.prop[index];
     }
 }

@@ -1,5 +1,5 @@
 import { fade, Component, TransitionBinding, PartDelegator, CompiledTemplateResult, TemplateMaker, SlotPosition, HTMLMaker } from 'lupos.html';
-import { trackGet } from "lupos";
+import { trackGetOne } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
 /*
 <root>
@@ -92,7 +92,7 @@ export class TestTransitionBinding extends Component {
     static HydrationHash = "WTdG";
     duration = 300;
     testTransition() {
-        trackGet(this, "duration");
+        trackGetOne(this, "duration");
         return new CompiledTemplateResult($template_0, [
             fade({ duration: this.duration })
         ], this);
@@ -101,13 +101,13 @@ export class TestTransitionBinding extends Component {
         return new CompiledTemplateResult($template_1, [], this);
     }
     withQueryToken() {
-        trackGet(this, "duration");
+        trackGetOne(this, "duration");
         return new CompiledTemplateResult($template_2, [
             this.duration, fade({ duration: this.duration })
         ], this);
     }
     withQueryTokenAndStaticContent() {
-        trackGet(this, "duration");
+        trackGetOne(this, "duration");
         return new CompiledTemplateResult($template_3, [
             this.duration
         ], this);

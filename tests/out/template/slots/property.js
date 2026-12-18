@@ -1,5 +1,5 @@
 import { Component, TemplateSlot, SlotPosition, CompiledTemplateResult, TemplateMaker, HTMLMaker, DynamicComponentBlock } from 'lupos.html';
-import { trackGet, trackSet } from "lupos";
+import { trackGetOne, trackGet, trackSetOne } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<div com=\"n1rF\"></div>");
 /*
 <root>
@@ -134,8 +134,8 @@ const $html_5 = /*#__PURE__*/ new HTMLMaker("<div></div>");
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
         update($values) {
-            $com_0.templateResult = $values[0], trackSet($com_0, "templateResult");
-            $com_0.templateResults = $values[1], trackSet($com_0, "templateResults");
+            $com_0.templateResult = $values[0], trackSetOne($com_0, "templateResult");
+            $com_0.templateResults = $values[1], trackSetOne($com_0, "templateResults");
         },
         parts: [
             [$com_0, 1]
@@ -150,13 +150,13 @@ export class TestProperty extends Component {
         return new CompiledTemplateResult($template_0, [], this);
     }
     testUnionedDynamicComponentProperty() {
-        trackGet(this, "UnionedCom");
+        trackGetOne(this, "UnionedCom");
         return new CompiledTemplateResult($template_1, [
             this.UnionedCom
         ], this);
     }
     testConstructedDynamicComponentProperty() {
-        trackGet(this, "ConstructedCom");
+        trackGetOne(this, "ConstructedCom");
         return new CompiledTemplateResult($template_2, [
             this.ConstructedCom
         ], this);

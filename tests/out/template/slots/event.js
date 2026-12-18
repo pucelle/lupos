@@ -1,5 +1,5 @@
 import { Component, TemplateSlot, SlotPosition, OnBinding, PartDelegator, CompiledTemplateResult, TemplateMaker, HTMLMaker, DynamicComponentBlock, Events } from 'lupos.html';
-import { trackGet, trackSet } from "lupos";
+import { trackGetOne, trackSetOne } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<div com=\"Qd-d\"></div>");
 /*
 <root>
@@ -255,7 +255,7 @@ const $html_7 = /*#__PURE__*/ new HTMLMaker("<button></button>");
 */ const $template_12 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
     let $locator = $html_6.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $binding_0 = new Events($node_0, $context, ["click", () => { $context.booleanValue = true; trackSet($context, "booleanValue"); }]);
+    let $binding_0 = new Events($node_0, $context, ["click", () => { $context.booleanValue = true; trackSetOne($context, "booleanValue"); }]);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
@@ -416,13 +416,13 @@ export class TestEvent extends Component {
         return new CompiledTemplateResult($template_2, [], this);
     }
     testUnionedDynamicComponentEvent() {
-        trackGet(this, "UnionedCom");
+        trackGetOne(this, "UnionedCom");
         return new CompiledTemplateResult($template_3, [
             this.UnionedCom
         ], this);
     }
     testConstructedDynamicComponentEvent() {
-        trackGet(this, "ConstructedCom");
+        trackGetOne(this, "ConstructedCom");
         return new CompiledTemplateResult($template_4, [
             this.ConstructedCom
         ], this);
@@ -434,7 +434,7 @@ export class TestEvent extends Component {
         return new CompiledTemplateResult($template_6, [], this);
     }
     testGroupedEvents() {
-        trackGet(this, "booleanValue");
+        trackGetOne(this, "booleanValue");
         return new CompiledTemplateResult($template_7, [
             this.booleanValue ? this.handleEvent : this.handleAnotherEvent
         ], this);
@@ -443,7 +443,7 @@ export class TestEvent extends Component {
         return new CompiledTemplateResult($template_8, [], this);
     }
     testDynamicComponentDOMEvents() {
-        trackGet(this, "UnionedCom");
+        trackGetOne(this, "UnionedCom");
         return new CompiledTemplateResult($template_9, [
             this.UnionedCom
         ], this);
@@ -452,7 +452,7 @@ export class TestEvent extends Component {
         return new CompiledTemplateResult($template_10, [], this);
     }
     testDynamicEventHandler() {
-        trackGet(this, "booleanValue");
+        trackGetOne(this, "booleanValue");
         return new CompiledTemplateResult($template_11, [
             this.booleanValue ? this.handleEvent : this.handleAnotherEvent
         ], this);
@@ -487,7 +487,7 @@ export class TestEvent extends Component {
     }
     /** Built-in event bindings share a target with grouped static listeners. */
     testOnBinding() {
-        trackGet(this, "booleanValue");
+        trackGetOne(this, "booleanValue");
         return new CompiledTemplateResult($template_18, [
             this.booleanValue
         ], this);

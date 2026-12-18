@@ -1,5 +1,5 @@
 import { Component, TemplateSlot, SlotPosition, CompiledTemplateResult, TemplateMaker, HTMLMaker, ForBlock, CacheableIfBlock, CacheableSwitchBlock, KeyedBlock, CacheBlock, AwaitBlock } from 'lupos.html';
-import { trackGet } from "lupos";
+import { trackGetOne, trackGet } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<svg><!--p2SN--></svg>");
 /*
 <root>
@@ -396,7 +396,7 @@ const $html_20 = /*#__PURE__*/ new HTMLMaker("<svg><!--saoU--></svg>");
     let $block_0 = new ForBlock($slot_0);
     $block_0.updateRenderFn(function ({ value }) {
         return new CompiledTemplateResult($template_21, [
-            (trackGet($context, "promise"), value) ? new CompiledTemplateResult($template_22, [], $context) : new CompiledTemplateResult($template_23, [], $context),
+            (trackGetOne($context, "promise"), value) ? new CompiledTemplateResult($template_22, [], $context) : new CompiledTemplateResult($template_23, [], $context),
             $context.promise
         ], $context);
     });
@@ -703,43 +703,43 @@ export class TestSVGFlowControl extends Component {
     promise = new Promise(() => { });
     /** A loop in an HTML template still creates SVG line elements. */
     testFor() {
-        trackGet(this, "items");
-        trackGet(this.items, "");
+        trackGetOne(this, "items");
+        trackGetOne(this.items, "");
         return new CompiledTemplateResult($template_0, [
             this.items
         ], this);
     }
     /** All sibling branches retain SVG context, including detached elseif and else nodes. */
     testIf() {
-        trackGet(this, "value");
+        trackGetOne(this, "value");
         return new CompiledTemplateResult($template_2, [
             this.value === 1 ? new CompiledTemplateResult($template_3, [], this) : this.value === 2 ? new CompiledTemplateResult($template_4, [], this) : new CompiledTemplateResult($template_5, [], this)
         ], this);
     }
     /** Cached branches use the same namespace as uncached branches. */
     testCachedIf() {
-        trackGet(this, "value");
+        trackGetOne(this, "value");
         return new CompiledTemplateResult($template_6, [
             this.value === 1 ? new CompiledTemplateResult($template_7, [], this) : new CompiledTemplateResult($template_8, [], this)
         ], this);
     }
     /** Switch case and default bodies are extracted separately. */
     testSwitch() {
-        trackGet(this, "value");
+        trackGetOne(this, "value");
         return new CompiledTemplateResult($template_9, [
             this.value === 1 ? new CompiledTemplateResult($template_10, [], this) : new CompiledTemplateResult($template_11, [], this)
         ], this);
     }
     /** Cached switch branches must also be parsed as SVG. */
     testCachedSwitch() {
-        trackGet(this, "value");
+        trackGetOne(this, "value");
         return new CompiledTemplateResult($template_12, [
             this.value === 1 ? new CompiledTemplateResult($template_13, [], this) : new CompiledTemplateResult($template_14, [], this)
         ], this);
     }
     /** Keyed and cached bodies inherit an enclosing SVG element. */
     testKeyedAndCache() {
-        trackGet(this, "value");
+        trackGetOne(this, "value");
         return new CompiledTemplateResult($template_15, [
             this.value,
             new CompiledTemplateResult($template_16, [], this),
@@ -748,22 +748,22 @@ export class TestSVGFlowControl extends Component {
     }
     /** Await subtrees retain SVG context without an enclosing svg-tagged literal. */
     testAwait() {
-        trackGet(this, "promise");
+        trackGetOne(this, "promise");
         return new CompiledTemplateResult($template_18, [
             this.promise
         ], this);
     }
     /** Namespace context persists through multiple levels of extraction. */
     testNested() {
-        trackGet(this, "items");
-        trackGet(this.items, "");
+        trackGetOne(this, "items");
+        trackGetOne(this.items, "");
         return new CompiledTemplateResult($template_20, [
             this.items
         ], this);
     }
     /** Explicit SVG literals retain their namespace when extracting control content. */
     testSVGTemplate() {
-        trackGet(this, "value");
+        trackGetOne(this, "value");
         return new CompiledTemplateResult($template_25, [
             this.value ? new CompiledTemplateResult($template_26, [], this) : null
         ], this);
@@ -777,7 +777,7 @@ export class TestSVGFlowControl extends Component {
     /** A foreignObject switches children back to HTML, even inside an SVG template. */
     testForeignObject() {
         trackGet(this, "items", "value", "promise");
-        trackGet(this.items, "");
+        trackGetOne(this.items, "");
         return new CompiledTemplateResult($template_29, [
             this.items,
             this.value ? new CompiledTemplateResult($template_31, [], this) : new CompiledTemplateResult($template_32, [], this),

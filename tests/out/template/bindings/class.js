@@ -1,5 +1,5 @@
 import { Component, ClassBinding, CompiledTemplateResult, TemplateMaker, SlotPosition, HTMLMaker } from 'lupos.html';
-import { trackGet } from "lupos";
+import { trackGetOne, trackGet } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
 /*
 <root>
@@ -236,37 +236,37 @@ export class TestClassBinding extends Component {
     className = 'className';
     booleanValue = true;
     testInterpolatedString() {
-        trackGet(this, "className");
+        trackGetOne(this, "className");
         return new CompiledTemplateResult($template_0, [
             this.className
         ], this);
     }
     testString() {
-        trackGet(this, "className");
+        trackGetOne(this, "className");
         return new CompiledTemplateResult($template_1, [
             this.className
         ], this);
     }
     testQuoted() {
-        trackGet(this, "booleanValue");
+        trackGetOne(this, "booleanValue");
         return new CompiledTemplateResult($template_2, [
             this.booleanValue
         ], this);
     }
     testList() {
-        trackGet(this, "className");
+        trackGetOne(this, "className");
         return new CompiledTemplateResult($template_3, [
             [this.className]
         ], this);
     }
     testObject() {
-        trackGet(this, "booleanValue");
+        trackGetOne(this, "booleanValue");
         return new CompiledTemplateResult($template_4, [
             this.booleanValue
         ], this);
     }
     testModifier() {
-        trackGet(this, "booleanValue");
+        trackGetOne(this, "booleanValue");
         return new CompiledTemplateResult($template_5, [
             this.booleanValue
         ], this);
@@ -279,7 +279,7 @@ export class TestClassBinding extends Component {
         ], this);
     }
     testConflictWithFixedClassAttr() {
-        trackGet(this, "booleanValue");
+        trackGetOne(this, "booleanValue");
         return new CompiledTemplateResult($template_7, [
             this.booleanValue
         ], this);

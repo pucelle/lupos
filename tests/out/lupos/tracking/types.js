@@ -1,14 +1,14 @@
 import { MethodsObserved, Observed, UnObserved, GetObserved, SetObserved, Connectable, getIncrementalId } from '../../../../web/out';
 import { Component } from 'lupos.html';
-import { Effector, trackGet, trackSet } from "lupos";
+import { Effector, trackGetOne, trackSetOne } from "lupos";
 export class TestObservedVariableType {
     variables() {
         var a = { value: 1 };
         var b = { value: 1 };
         var c = b;
-        trackGet(a, "value");
-        trackGet(b, "value");
-        trackGet(c, "value");
+        trackGetOne(a, "value");
+        trackGetOne(b, "value");
+        trackGetOne(c, "value");
         return a.value
             + b.value
             + c.value;
@@ -16,23 +16,23 @@ export class TestObservedVariableType {
     VariableObjectDeconstructedAssignment() {
         var o = { prop: { value: 1 } };
         var { prop } = o;
-        trackGet(o, "prop");
-        trackGet(prop, "value");
+        trackGetOne(o, "prop");
+        trackGetOne(prop, "value");
         return prop.value;
     }
     variableArrayDeconstructedAssignment() {
         var a = [{ value: 1 }];
         var [item] = a;
-        trackGet(a, 0);
-        trackGet(item, "value");
+        trackGetOne(a, 0);
+        trackGetOne(item, "value");
         return item.value;
     }
     variableArrayDeconstructedAssignmentOfElements() {
         var a = { value: 1 };
         var b = { value: 1 };
         var [c, d] = [a, b];
-        trackGet(c, "value");
-        trackGet(d, "value");
+        trackGetOne(c, "value");
+        trackGetOne(d, "value");
         return c.value + d.value;
     }
     variableObjectDeconstructedAssignmentOfElements() {
@@ -58,16 +58,16 @@ class ObservedHasGetter {
 export class TestObservedParameter {
     prop = { value: 1 };
     parameterAs(a = { value: 1 }) {
-        trackGet(a, "value");
+        trackGetOne(a, "value");
         return a.value;
     }
     parameterType(a) {
-        trackGet(a, "value");
+        trackGetOne(a, "value");
         return a.value;
     }
     parameterThis() {
-        trackGet(this, "prop");
-        trackGet(this.prop, "value");
+        trackGetOne(this, "prop");
+        trackGetOne(this.prop, "value");
         return this.prop.value;
     }
 }
@@ -76,15 +76,15 @@ export class TestObservedPropertyAtUnobserved {
     observedInitProp = { value: 1 };
     unObservedProp = { value: 1 };
     getObservedTypePropValue() {
-        trackGet(this.observedTypeProp, "value");
+        trackGetOne(this.observedTypeProp, "value");
         return this.observedTypeProp.value;
     }
     getObservedInitPropValue() {
-        trackGet(this.observedInitProp, "value");
+        trackGetOne(this.observedInitProp, "value");
         return this.observedInitProp.value;
     }
     getAsProp() {
-        trackGet(this.unObservedProp, "value");
+        trackGetOne(this.unObservedProp, "value");
         return this.unObservedProp.value;
     }
 }
@@ -92,21 +92,21 @@ export class TestObservedProperty extends Component {
     static HydrationHash = "YYBr";
     prop = { value: 1 };
     getPropValueUseMethod() {
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return this.getPropValue(this.prop);
     }
     getPropValue(prop) {
-        trackGet(prop, "value");
+        trackGetOne(prop, "value");
         return prop.value;
     }
     getObservedPropResetType() {
-        trackGet(this, "prop");
-        trackGet(this.prop, "value");
+        trackGetOne(this, "prop");
+        trackGetOne(this.prop, "value");
         return this.prop.value;
     }
     expressionDistinct() {
-        trackGet(this, "prop");
-        trackGet(this.prop, "value");
+        trackGetOne(this, "prop");
+        trackGetOne(this.prop, "value");
         return this.prop.value + this.prop.value;
     }
 }
@@ -114,55 +114,55 @@ export class TestArrayMapObservedParameter {
     prop = [{ value: 1 }];
     arrowFnImplicitReturn() {
         return this.prop.map((v) => {
-            trackGet(v, "value");
+            trackGetOne(v, "value");
             return v.value;
         }).join('');
     }
     arrowFnBlockBody() {
-        return this.prop.map((v) => { trackGet(v, "value"); return v.value; }).join('');
+        return this.prop.map((v) => { trackGetOne(v, "value"); return v.value; }).join('');
     }
     normalFn() {
-        return this.prop.map(function (v) { trackGet(v, "value"); return v.value; }).join('');
+        return this.prop.map(function (v) { trackGetOne(v, "value"); return v.value; }).join('');
     }
 }
 export class TestMethodReturnedType extends Component {
     static HydrationHash = "Rq2U";
     prop = { value: 'Text' };
     getNormalItem() {
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return this.prop;
     }
     getValueUseMethod() {
         var item = this.getNormalItem();
-        trackGet(item, "value");
+        trackGetOne(item, "value");
         return item.value;
     }
     getValueUseMethodSingleExp() {
         let $ref_0;
         $ref_0 = this.getNormalItem();
-        trackGet($ref_0, "value");
+        trackGetOne($ref_0, "value");
         return $ref_0.value;
     }
     getValueOfObservedMethodReturn1() {
         var item = this.getObservedItem();
-        trackGet(item, "value");
+        trackGetOne(item, "value");
         return item.value;
     }
     getValueOfObservedMethodReturned2() {
         let $ref_0;
         $ref_0 = this.getObservedItem();
-        trackGet($ref_0, "value");
+        trackGetOne($ref_0, "value");
         return $ref_0.value;
     }
     getObservedItem() {
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return this.prop;
     }
     getValueUseObservedInstance() {
         let $ref_0;
         $ref_0 = this.getInstance();
-        trackGet($ref_0, "prop");
-        trackGet($ref_0.prop, "value");
+        trackGetOne($ref_0, "prop");
+        trackGetOne($ref_0.prop, "value");
         return $ref_0.prop.value;
     }
     getInstance() {
@@ -183,13 +183,13 @@ class GenericObservedLoader extends GenericLoaderBase {
 export class TestGenericGetterReturnedType {
     /** Track a direct property read through an unobserved wrapper. */
     direct(holder) {
-        trackGet(holder.value, "profiles");
-        return holder.value.profiles;
+        let $ref_0;
+        return ($ref_0 = holder.value, trackGetOne($ref_0, "profiles"), $ref_0).profiles;
     }
     /** Capture both destructured keys before an early return can skip dependencies. */
     destructured(holder) {
-        let { profiles, itemGrader } = holder.value;
-        trackGet(holder.value, "profiles", "itemGrader");
+        let $ref_0;
+        let { profiles, itemGrader } = ($ref_0 = holder.value, trackGetOne($ref_0, "profiles"), trackGetOne($ref_0, "itemGrader"), $ref_0);
         if (profiles === undefined || itemGrader === undefined) {
             return null;
         }
@@ -197,8 +197,8 @@ export class TestGenericGetterReturnedType {
     }
     /** Preserve inference through nullable generic results and non-null assertions. */
     nullable(holder) {
-        let { profiles, itemGrader } = holder.value;
-        trackGet(holder.value, "profiles", "itemGrader");
+        let $ref_0;
+        let { profiles, itemGrader } = ($ref_0 = holder.value, trackGetOne($ref_0, "profiles"), trackGetOne($ref_0, "itemGrader"), $ref_0);
         return [profiles, itemGrader];
     }
     /** An explicit getter opt-out must take precedence over the inferred result type. */
@@ -214,45 +214,45 @@ export class TestGenericGetterReturnedType {
 }
 export class TestClassTypeParameter {
     getItems(item) {
-        trackGet(item, "value");
+        trackGetOne(item, "value");
         return item.value;
     }
     setItems(item) {
         item.value = 1;
-        trackSet(item, "value");
+        trackSetOne(item, "value");
     }
 }
 export class TestObservedInterface {
     getItems(item) {
-        trackGet(item, "value");
+        trackGetOne(item, "value");
         return item.value;
     }
     setItems(item) {
         item.value = 1;
-        trackSet(item, "value");
+        trackSetOne(item, "value");
     }
 }
 export class TestMethodsObserved {
     listData = new ListMap();
     getListItem(key) {
-        trackGet(this, "listData");
-        trackGet(this.listData, "");
+        trackGetOne(this, "listData");
+        trackGetOne(this.listData, "");
         return this.listData.get(key);
     }
     addListItem(key, value) {
         this.listData.set(key, value);
-        trackSet(this.listData, "");
+        trackSetOne(this.listData, "");
     }
     getListItemAsVariable(key) {
         let listData = this.listData;
-        trackGet(this, "listData");
-        trackGet(listData, "");
+        trackGetOne(this, "listData");
+        trackGetOne(listData, "");
         return listData.get(key);
     }
     addListItemAsVariable(key, value) {
         let listData = this.listData;
         listData.set(key, value);
-        trackSet(listData, "");
+        trackSetOne(listData, "");
     }
 }
 class ListMap {
@@ -277,45 +277,45 @@ export class TestPropertyOfMethodsObserved {
         this.$setOverlapSetKeys_effector.disconnect();
     }
     getItem() {
-        trackGet(this.data, "");
+        trackGetOne(this.data, "");
         return this.data.get();
     }
     addItem() {
         this.data.set(1);
-        trackSet(this.data, "");
+        trackSetOne(this.data, "");
     }
     getItemAsVariable() {
         let data = this.data;
-        trackGet(data, "");
+        trackGetOne(data, "");
         return data.get();
     }
     addItemAsVariable() {
         let data = this.data;
         data.set(1);
-        trackSet(data, "");
+        trackSetOne(data, "");
     }
     getItemAsParameter(data) {
-        trackGet(data, "");
+        trackGetOne(data, "");
         return data.get();
     }
     addItemAsParameter(data) {
         data.set(1);
-        trackSet(data, "");
+        trackSetOne(data, "");
     }
     mergeGetKeys() {
         this.data.value;
-        trackGet(this.data, "");
+        trackGetOne(this.data, "");
         return this.data.get();
     }
     nullableDataGet() {
         let data = new AnyMethodsObserved();
-        data && trackGet(data, "");
+        trackGetOne(data, "");
         return data?.get();
     }
     setOverlapSetKeys() {
         let a = this.data.get();
         this.data.set(a);
-        trackSet(this.data, "");
+        trackSetOne(this.data, "");
     }
 }
 class AnyMethodsObserved {
@@ -344,7 +344,7 @@ export class TestEffectDecorator extends Component {
     }
     onChange() {
         this.value = this.value + 1;
-        trackSet(this, "value");
+        trackSetOne(this, "value");
     }
 }
 export class TestParameterGetSetObserved extends Component {
@@ -353,56 +353,56 @@ export class TestParameterGetSetObserved extends Component {
     toSet = { value: 0 };
     testGetOfFunction() {
         parameterGetObservedFunction(this.toGet);
-        trackGet(this, "toGet");
-        trackGet(this.toGet, "");
+        trackGetOne(this, "toGet");
+        trackGetOne(this.toGet, "");
         return 1;
     }
     testGetOfSpreadParameter() {
         parameterGetObservedSpread(this.toGet);
-        trackGet(this, "toGet");
+        trackGetOne(this, "toGet");
         return 1;
     }
     testGetOfDeconstructedObject() {
         parameterGetObservedDeconstructedObject({ param: this.toGet });
-        trackGet(this, "toGet");
-        trackGet(this.toGet, "");
+        trackGetOne(this, "toGet");
+        trackGetOne(this.toGet, "");
         return 1;
     }
     testGetOfDeconstructedArray() {
         parameterGetObservedDeconstructedArray([this.toGet]);
-        trackGet(this, "toGet");
-        trackGet(this.toGet, "");
+        trackGetOne(this, "toGet");
+        trackGetOne(this.toGet, "");
         return 1;
     }
     testGetOfStaticMethod() {
         ParameterSetObservedTestClass.parameterGetObservedStaticMethod(this.toGet);
-        trackGet(this, "toGet");
-        trackGet(this.toGet, "");
+        trackGetOne(this, "toGet");
+        trackGetOne(this.toGet, "");
         return 1;
     }
     testGetOfMethod() {
         new ParameterSetObservedTestClass(this.toGet).parameterGetObservedMethod(this.toGet);
-        trackGet(this, "toGet");
-        trackGet(this.toGet, "");
+        trackGetOne(this, "toGet");
+        trackGetOne(this.toGet, "");
         return 1;
     }
     testGetOfClassConstructor() {
         new ParameterSetObservedTestClass(this.toGet);
-        trackGet(this, "toGet");
-        trackGet(this.toGet, "");
+        trackGetOne(this, "toGet");
+        trackGetOne(this.toGet, "");
         return 1;
     }
     testSetOfFunction() {
         parameterSetObservedFunction(this.toSet);
-        trackSet(this.toSet, "");
+        trackSetOne(this.toSet, "");
     }
     testSetOfStaticMethod() {
         ParameterSetObservedTestClass.parameterSetObservedStaticMethod(this.toSet);
-        trackSet(this.toSet, "");
+        trackSetOne(this.toSet, "");
     }
     testSetOfMethod() {
         new ParameterSetObservedTestClass(this.toGet).parameterSetObservedMethod(this.toSet);
-        trackSet(this.toSet, "");
+        trackSetOne(this.toSet, "");
     }
 }
 function parameterGetObservedFunction(get) {
@@ -468,7 +468,7 @@ export class TestUnObserved extends Component {
         return prop.value;
     }
     unObservedParameter(data) {
-        trackGet(data.prop, "value");
+        trackGetOne(data.prop, "value");
         return data.prop.value;
     }
 }

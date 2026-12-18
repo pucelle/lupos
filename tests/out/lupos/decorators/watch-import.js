@@ -1,5 +1,5 @@
 import { Component } from 'lupos.html';
-import { trackGet, Watcher } from 'lupos';
+import { trackGetOne, Watcher } from 'lupos';
 /** Ensure string watchers import tracking without other observed reads in the file. */
 export class TestWatchImport extends Component {
     static HydrationHash = "7d9k";
@@ -8,7 +8,7 @@ export class TestWatchImport extends Component {
     onCreated() {
         super.onCreated();
         this.$onValueChange_watcher = new Watcher(function () {
-            trackGet(this, 'value');
+            trackGetOne(this, 'value');
             return this.value;
         }, this.onValueChange, this);
     }

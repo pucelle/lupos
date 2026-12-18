@@ -1,5 +1,5 @@
 import { Component, ClassBinding, TemplateSlot, SlotPosition, CompiledTemplateResult, TemplateMaker, HTMLMaker } from 'lupos.html';
-import { trackGet, trackSet } from "lupos";
+import { trackGetOne, trackSetOne } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<div com=\"HEqJ\"></div>");
 /*
 <root>
@@ -19,7 +19,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div com=\"HEqJ\"></div>");
             if ($latest_0 !== $values[0]) {
                 $com_0.prop = $values[0];
                 $latest_0 = $values[0];
-                trackSet($com_0, "prop");
+                trackSetOne($com_0, "prop");
             }
         },
         parts: [
@@ -127,7 +127,7 @@ export class TestComponent extends Component {
     static HydrationHash = "2Sz4";
     prop = 1;
     testComponent() {
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return new CompiledTemplateResult($template_0, [
             this.prop
         ], this);

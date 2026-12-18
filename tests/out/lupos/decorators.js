@@ -1,19 +1,19 @@
 import { Observed, Connectable, getIncrementalId } from '../../../web/out';
 import { Component } from 'lupos.html';
-import { Computed, trackGet, trackSet, AsyncComputed, Effector, Watcher, MultiWatcher } from "lupos";
+import { Computed, trackGetOne, trackSetOne, AsyncComputed, Effector, Watcher, MultiWatcher } from "lupos";
 export class TestComputed extends Component {
     static HydrationHash = "Kb9r";
     prop = 1;
     $compute_prop2() {
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return this.prop + 1;
     }
     get prop2() {
-        trackGet(this, "prop2");
+        trackGetOne(this, "prop2");
         return this.$prop2_computer.get();
     }
     $reset_prop2() {
-        trackSet(this, "prop2");
+        trackSetOne(this, "prop2");
     }
     onCreated() {
         super.onCreated();
@@ -31,7 +31,7 @@ export class TestComputed extends Component {
 export class TestComputedDerived extends TestComputed {
     static HydrationHash = "xdQ5";
     $compute_prop2() {
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return this.prop + 2;
     }
 }
@@ -42,22 +42,22 @@ export class TestAsyncComputed extends Component {
         return 1;
     }
     get prop() {
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return this.$prop_asyncComputer.get() ?? 0;
     }
     $reset_prop() {
-        trackSet(this, "prop");
+        trackSetOne(this, "prop");
     }
     async $compute_propContinuous() {
         await Promise.resolve();
         return 1;
     }
     get propContinuous() {
-        trackGet(this, "propContinuous");
+        trackGetOne(this, "propContinuous");
         return this.$propContinuous_asyncComputer.get() ?? 0;
     }
     $reset_propContinuous() {
-        trackSet(this, "propContinuous");
+        trackSetOne(this, "propContinuous");
     }
     onCreated() {
         super.onCreated();
@@ -93,16 +93,16 @@ export class TestEffect extends Component {
     }
     onPropChangeEffect() {
         this.propWrite = this.propRead;
-        trackGet(this, "propRead");
-        trackSet(this, "propWrite");
+        trackGetOne(this, "propRead");
+        trackSetOne(this, "propWrite");
     }
 }
 export class TestEffectDerived extends TestEffect {
     static HydrationHash = "I3yq";
     onPropChangeEffect() {
         this.propWrite = this.propRead + 1;
-        trackGet(this, "propRead");
-        trackSet(this, "propWrite");
+        trackGetOne(this, "propRead");
+        trackSetOne(this, "propWrite");
     }
 }
 export class TestWatchProperty extends Component {
@@ -111,7 +111,7 @@ export class TestWatchProperty extends Component {
     onCreated() {
         super.onCreated();
         this.$onPropChange_watcher = new Watcher(function () {
-            trackGet(this, 'prop');
+            trackGetOne(this, 'prop');
             return this.prop;
         }, this.onPropChange, this);
     }
@@ -138,7 +138,7 @@ export class TestWatchCallback extends Component {
     prop = 1;
     onCreated() {
         super.onCreated();
-        this.$onPropChange_watcher = new Watcher(function () { trackGet(this, "prop"); return this.prop; }, this.onPropChange, this);
+        this.$onPropChange_watcher = new Watcher(function () { trackGetOne(this, "prop"); return this.prop; }, this.onPropChange, this);
     }
     onConnected() {
         super.onConnected();
@@ -166,10 +166,10 @@ export class TestWatchMulti extends Component {
         super.onCreated();
         this.$onPropsChange_multiWatcher = new MultiWatcher([
             function () {
-                trackGet(this, 'prop1');
+                trackGetOne(this, 'prop1');
                 return this.prop1;
             },
-            function () { trackGet(this, "prop2"); return this.prop2; }
+            function () { trackGetOne(this, "prop2"); return this.prop2; }
         ], this.onPropsChange, this, { immediate: true });
     }
     onConnected() {
@@ -199,7 +199,7 @@ export class TestObservedImplemented {
     }
     onPropChangeEffect() {
         console.log(this.prop);
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
     }
 }
 export class TestConnectable {
@@ -217,7 +217,7 @@ export class TestConnectable {
     }
     onPropChangeEffect() {
         console.log(this.prop);
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
     }
 }
 export class TestConnectableAsProperty {

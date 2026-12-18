@@ -1,5 +1,5 @@
 import { Component, TemplateSlot, SlotPosition, CompiledTemplateResult, TemplateMaker, HTMLMaker, Events } from 'lupos.html';
-import { trackGet } from "lupos";
+import { trackGetOne } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
 /*
 <root>
@@ -289,7 +289,7 @@ export class TestTemplateValues extends Component {
         return new CompiledTemplateResult($template_0, [], this);
     }
     testMutable() {
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return new CompiledTemplateResult($template_1, [
             this.prop
         ], this);
@@ -320,23 +320,23 @@ export class TestTemplateValues extends Component {
         return new CompiledTemplateResult($template_8, [], this);
     }
     testBundlingStringAndValues() {
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return new CompiledTemplateResult($template_9, [
             this.prop
         ], this);
     }
     testMergingSameValues() {
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return new CompiledTemplateResult($template_10, [
             this.prop
         ], this);
     }
     testMergingSameReferencedValues() {
         let $ref_0;
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return new CompiledTemplateResult($template_11, [
             this.prop ? new CompiledTemplateResult($template_12, [
-                ($ref_0 = this.getValues(), trackGet($ref_0, ""), $ref_0.length === 0)
+                ($ref_0 = this.getValues(), trackGetOne($ref_0, ""), $ref_0.length === 0)
             ], this) : null
         ], this);
     }
@@ -344,12 +344,12 @@ export class TestTemplateValues extends Component {
         let $ref_0, $ref_1;
         $ref_0 = this.getValues();
         $ref_1 = this.getValues();
-        trackGet(this, "prop");
-        trackGet($ref_1, "");
+        trackGetOne(this, "prop");
+        trackGetOne($ref_1, "");
         return new CompiledTemplateResult($template_13, [
             this.prop + 1,
             this.prop > 0 ? this.prop : 0,
-            $ref_0?.[(trackGet($ref_0, 0), 0)] ?? this.prop,
+            $ref_0?.[(trackGetOne($ref_0, 0), 0)] ?? this.prop,
             [this.prop, ...$ref_1],
             { value: this.prop },
             `value-${this.prop}`,

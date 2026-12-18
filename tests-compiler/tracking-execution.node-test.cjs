@@ -1,0 +1,166 @@
+const assert = require('node:assert/strict')
+const test = require('node:test')
+const {compileTracking} = require('./compiler-test-helpers.cjs')
+
+
+/** Check subscriptions and notification values as well as the generated fixtures. */
+test('tracking follows evaluated expressions and completed writes', async t => {
+	let {Execution} = await compileTracking(t, 'execution')
+	let {beginTrack, endTrack, trackGet, runTracked} = await import('lupos')
+
+	/** Inspect exactly which receiver and key a render consumed. */
+	function capture(read) {
+		let tracker = beginTrack({willUpdate() {}})
+		try {
+			read()
+			return tracker.dependencies
+		}
+		finally {
+			endTrack()
+		}
+	}
+
+	/** Collect the value visible to subscribers at notification time. */
+	function observe(obj, key) {
+		let seen = []
+		runTracked({willUpdate() { seen.push(obj[key]) }}, () => trackGet(obj, key))
+		return seen
+	}
+
+	await t.test('short-circuit conditions preserve the dependency on both outcomes', () => {
+		let state = new Execution()
+		for (let flag of [true, false]) {
+			state.flag = flag
+			for (let name of ['and', 'or', 'negated']) {
+				let deps = capture(() => state[name]())
+				assert.ok(deps.has(state, 'flag'))
+				assert.ok(deps.has(state, 'a'), name)
+				assert.equal(deps.has(state, 'b'), name !== 'or' && flag)
+			}
+		}
+	})
+
+	await t.test('empty loops and unselected cases cannot evaluate nested receivers', () => {
+		let state = new Execution()
+		for (let read of [() => state.map(), () => state.loop(), () => state.select(3), () => state.label(1)]) {
+			assert.equal(capture(read).has(state, 'item'), false)
+		}
+
+		state.list = new Array(3)
+		assert.equal(capture(() => state.map()).has(state, 'item'), false)
+		state.list = [1, 2]
+		state.item = {sub: {x: 3}}
+		for (let read of [() => state.map(), () => state.loop(), () => state.select(2), () => state.label(3)]) {
+			assert.ok(capture(read).has(state.item.sub, 'x'))
+		}
+	})
+
+	await t.test('getter evaluation and optional computed keys remain lazy', () => {
+		let state = new Execution()
+		let calls = 0
+		let key = () => {
+			calls++
+			return 'sub'
+		}
+
+		assert.equal(state.optional(), undefined)
+		assert.equal(state.getOptional(), undefined)
+		assert.equal(state.count, 1)
+		assert.equal(state.optionalKey(key), undefined)
+		assert.equal(calls, 0)
+		assert.deepEqual(state.getRepeated(), [])
+		assert.equal(state.count, 1)
+
+		state.item = {sub: {x: 3}}
+		state.list = [1, 2]
+		assert.ok(capture(() => state.getOptional()).has(state.item.sub, 'x'))
+		assert.equal(state.count, 2)
+		assert.deepEqual(state.getRepeated(), [4, 5])
+		assert.equal(state.count, 4)
+		assert.ok(capture(() => state.optionalKey(key)).has(state.item.sub, 'x'))
+		assert.equal(calls, 1)
+	})
+
+	await t.test('getters preserve their position relative to arguments and earlier operands', () => {
+		let state = new Execution()
+		assert.equal(state.getKey(() => assert.fail()), undefined)
+		assert.equal(state.count, 1)
+		assert.equal(state.ordered(() => {
+			state.item = {sub: {x: 4}}
+			return 1
+		}), 5)
+		assert.equal(state.count, 2)
+		assert.ok(capture(() => state.getKey(() => 'sub')).has(state.item.sub, 'x'))
+		assert.equal(state.count, 3)
+	})
+
+	await t.test('dynamic writes and early exits retain their execution boundaries', () => {
+		let state = new Execution()
+		let seen = observe(state, 'a')
+		let values = observe(state.values, 'x')
+		let first = observe(state.values, 0)
+		state.list = [3, 4]
+		assert.deepEqual(state.mapWrites(), [3, 4])
+		assert.deepEqual(first, [3])
+		state.indexed([])
+		state.indexed(['y'])
+		assert.deepEqual(values, [])
+		state.indexed(['x'])
+		assert.deepEqual(values, [1])
+		state.list = [-1, 0, 1]
+		state.exit()
+		assert.deepEqual(seen, [])
+		state.list = [5, 0, 1]
+		state.exit()
+		assert.deepEqual(seen, [5])
+	})
+
+	await t.test('synchronous writes batch and flush only if reached', () => {
+		let state = new Execution()
+		let seen = observe(state, 'a')
+		state.add()
+		state.each()
+		state.switchWrite(3)
+		state.list = new Array(2)
+		state.each()
+		state.list = [-1, 0]
+		state.add()
+		assert.deepEqual(seen, [])
+
+		state.list = [1, 2]
+		state.add()
+		state.each()
+		state.switchWrite(2)
+		state.same()
+		assert.deepEqual(seen, [4, 2, 3, 3])
+
+		state.list = [0]
+		assert.throws(() => state.fail(), /stop/)
+		state.list = [5, 0]
+		assert.throws(() => state.fail(), /stop/)
+		assert.deepEqual(seen, [4, 2, 3, 3, 5])
+	})
+
+	await t.test('logical assignment preserves short-circuiting, result and reference', () => {
+		let state = new Execution()
+		let seen = observe(state, 'a')
+		assert.equal(state.orAssign(), 1)
+		assert.equal(state.andAssign(), 3)
+		state.a = 0
+		assert.equal(state.andAssign(), 0)
+		assert.equal(state.orAssign(), 3)
+		assert.deepEqual(seen, [3, 3])
+
+		let calls = 0
+		let key = () => {
+			calls++
+			return 'x'
+		}
+
+		let values = observe(state.values, 'x')
+		assert.equal(state.assign(key, () => 0), 0)
+		assert.equal(state.assign(key, () => assert.fail()), 0)
+		assert.equal(calls, 2)
+		assert.deepEqual(values, [0])
+	})
+})

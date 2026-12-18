@@ -1,6 +1,6 @@
 import { Component, RefBinding, CompiledTemplateResult, TemplateMaker, SlotPosition, HTMLMaker } from 'lupos.html';
 import { Observed, trackGet, trackGetDeeply, trackSet } from '../../../../web/out';
-import { Computed, trackGet, trackSet, Watcher } from "lupos";
+import { Computed, trackGetOne, trackSetOne, Watcher, trackGet } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
 /*
 <root>
@@ -12,7 +12,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     let $binding_0 = new RefBinding($node_0, $context, ["el"]);
     $binding_0.update(function (refed) {
         this.ref = refed;
-        trackSet(this, "ref");
+        trackSetOne(this, "ref");
     });
     return {
         el: $locator.el,
@@ -26,7 +26,7 @@ export class TestIgnoringStringIndex extends Component {
     static HydrationHash = "dQxX";
     prop = '1';
     ignoreStringIndex() {
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return this.prop[0];
     }
 }
@@ -66,8 +66,8 @@ export class TestNotIgnoringFnPropertySignature extends Component {
         method() { return 0; }
     };
     notIgnoreFnProperty() {
-        trackGet(this, "member");
-        trackGet(this.member, "property");
+        trackGetOne(this, "member");
+        trackGetOne(this.member, "property");
         return this.member.property() + this.member.method();
     }
 }
@@ -78,8 +78,8 @@ export class TestIgnoringInternalMethods extends Component {
     ignoreArrayMethods() {
         let prop1 = this.prop1;
         trackGet(this, "prop1", "prop2");
-        trackGet(prop1, "");
-        trackGet(this.prop2, "");
+        trackGetOne(prop1, "");
+        trackGetOne(this.prop2, "");
         return prop1.join('')
             + this.prop2.get(1);
     }
@@ -108,15 +108,15 @@ export class TestIgnoringReadonlyPrivate extends Component {
     }
     destructedReadMethod() {
         let { prop } = this;
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return prop;
     }
     readListMethod(index) {
-        trackGet(this.propList, index);
+        trackGetOne(this.propList, index);
         return this.propList[index];
     }
     readMapMethod() {
-        trackGet(this.propMap, "");
+        trackGetOne(this.propMap, "");
         return this.propMap.keys();
     }
     readMapMethodByOf() {
@@ -124,7 +124,7 @@ export class TestIgnoringReadonlyPrivate extends Component {
         for (let [key] of this.propMap) {
             items.push(key);
         }
-        trackGet(this.propMap, "");
+        trackGetOne(this.propMap, "");
         return items;
     }
 }
@@ -141,11 +141,11 @@ export class TestIgnoringWriteonlyPrivate extends Component {
     }
     writeListMethod(index, value) {
         this.propList[index] = value;
-        trackSet(this.propList, index);
+        trackSetOne(this.propList, index);
     }
     writeMapMethod() {
         this.propMap.clear();
-        trackSet(this.propMap, "");
+        trackSetOne(this.propMap, "");
     }
 }
 export class TestIgnoringOfPrivateComputedProperty extends Component {
@@ -164,25 +164,25 @@ export class TestIgnoringOfPrivateComputedProperty extends Component {
         this.$computedProp_computer.disconnect();
     }
     readMethod() {
-        trackGet(this, "computedProp");
+        trackGetOne(this, "computedProp");
         return this.computedProp;
     }
     $compute_computedProp() {
         return this.prop;
     }
     get computedProp() {
-        trackGet(this, "computedProp");
+        trackGetOne(this, "computedProp");
         return this.$computedProp_computer.get();
     }
     $reset_computedProp() {
-        trackSet(this, "computedProp");
+        trackSetOne(this, "computedProp");
     }
 }
 export class TestIgnoringNonPrimitiveObject extends Component {
     static HydrationHash = "pQgT";
     el = document.body;
     read() {
-        trackGet(this, "el");
+        trackGetOne(this, "el");
         return this.el.style.display;
     }
     write() {
@@ -203,21 +203,21 @@ export class TestIgnoringCustomTracked extends Component {
     /** Deep tracking must not suppress automatic property reads in the same method. */
     deepRead() {
         trackGetDeeply(this);
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return this.prop;
     }
     /** Deep tracking must not suppress automatic property writes in the same method. */
     deepWrite() {
         trackGetDeeply(this);
         this.prop = 2;
-        trackSet(this, "prop");
+        trackSetOne(this, "prop");
     }
     /** Manual tracking in an IIFE must not disable the enclosing method. */
     nestedArrow() {
         void (() => {
             trackGet(this, '');
         })();
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return this.prop;
     }
     /** A callback's manual reads only suppress automatic tracking in that callback. */
@@ -226,7 +226,7 @@ export class TestIgnoringCustomTracked extends Component {
             trackGet(this, '');
             return this.prop;
         };
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return read.call(this) + this.prop;
     }
     /** Named function declarations also form independent manual-tracking scopes. */
@@ -236,7 +236,7 @@ export class TestIgnoringCustomTracked extends Component {
             trackGet(value, '');
             return value.value;
         }
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return read({ value: this.prop });
     }
     /** A callback's manual writes must not suppress the enclosing assignment. */
@@ -247,7 +247,7 @@ export class TestIgnoringCustomTracked extends Component {
         };
         write();
         this.prop = 1;
-        trackSet(this, "prop");
+        trackSetOne(this, "prop");
     }
     /** Blocks in the same function must still participate in manual-tracking detection. */
     manualInBlock(enabled) {
@@ -263,7 +263,7 @@ export class TestPreventIgnoringWatcherGetter extends Component {
     ref;
     onCreated() {
         super.onCreated();
-        this.$read_watcher = new Watcher(function () { trackGet(this, "ref"); return this.ref; }, this.read, this);
+        this.$read_watcher = new Watcher(function () { trackGetOne(this, "ref"); return this.ref; }, this.read, this);
     }
     onConnected() {
         super.onConnected();

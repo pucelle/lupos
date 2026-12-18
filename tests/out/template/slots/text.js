@@ -1,5 +1,5 @@
 import { Component, CompiledTemplateResult, TemplateMaker, SlotPosition, HTMLMaker } from 'lupos.html';
-import { trackGet } from "lupos";
+import { trackGetOne } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<div>abc</div>");
 /*
 <root>
@@ -79,14 +79,14 @@ export class TestText extends Component {
     stringProp = '1';
     numericProp = 1;
     getStringProp() {
-        trackGet(this, "stringProp");
+        trackGetOne(this, "stringProp");
         return this.stringProp;
     }
     testStaticText() {
         return new CompiledTemplateResult($template_0, [], this);
     }
     testStringProp() {
-        trackGet(this, "stringProp");
+        trackGetOne(this, "stringProp");
         return new CompiledTemplateResult($template_1, [
             this.stringProp
         ], this);
@@ -97,7 +97,7 @@ export class TestText extends Component {
         ], this);
     }
     testNumericProp() {
-        trackGet(this, "numericProp");
+        trackGetOne(this, "numericProp");
         return new CompiledTemplateResult($template_3, [
             this.numericProp
         ], this);

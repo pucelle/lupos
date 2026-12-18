@@ -1,5 +1,5 @@
 import { fade, ClassBinding, Component, TransitionBinding, RefBinding, PartDelegator, CompiledTemplateResult, TemplateMaker, SlotPosition, HTMLMaker } from 'lupos.html';
-import { trackGet, trackSet } from "lupos";
+import { trackSetOne, trackGetOne } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
 /*
 <root>
@@ -11,7 +11,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     let $binding_0 = new RefBinding($node_0, $context, ["el"]);
     $binding_0.update(function (refed) {
         this.refEl = refed;
-        trackSet(this, "refEl");
+        trackSetOne(this, "refEl");
     });
     return {
         el: $locator.el,
@@ -33,7 +33,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"wW6t\"></div>");
     let $binding_0 = new RefBinding($node_0, $context, ["com"]);
     $binding_0.update(function (refed) {
         this.refCom = refed;
-        trackSet(this, "refCom");
+        trackSetOne(this, "refCom");
     });
     return {
         el: $locator.el,
@@ -55,7 +55,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"wW6t\"></div>");
     let $binding_0 = new RefBinding($node_0, $context, ["el"]);
     $binding_0.update(function (refed) {
         this.refEl = refed;
-        trackSet(this, "refEl");
+        trackSetOne(this, "refEl");
     });
     return {
         el: $locator.el,
@@ -77,7 +77,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"wW6t\"></div>");
     let $binding_0 = new RefBinding($node_0, $context, ["el"]);
     $binding_0.update(function (refed) {
         this.refElByType = refed;
-        trackSet(this, "refElByType");
+        trackSetOne(this, "refElByType");
     });
     return {
         el: $locator.el,
@@ -102,7 +102,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"wW6t\"></div>");
     $binding_0.updateString("className");
     $binding_1.update(function (refed) {
         this.refBinding1 = refed;
-        trackSet(this, "refBinding1");
+        trackSetOne(this, "refBinding1");
     });
     return {
         el: $locator.el,
@@ -205,7 +205,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"wW6t\"></div>");
     let $binding_0 = new RefBinding($node_0, $context, ["binding"]);
     $binding_0.update(function (refed) {
         this.refBinding2 = refed;
-        trackSet(this, "refBinding2");
+        trackSetOne(this, "refBinding2");
     });
     return {
         el: $locator.el,
@@ -252,8 +252,9 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"wW6t\"></div>");
     let $node_0 = $locator.childAt(0);
     let $binding_0 = new RefBinding($node_0, $context, ["el"]);
     $binding_0.update((el) => {
-        trackSet($context.refEl, $latest_0);
-        return $context.refEl[$latest_0] = el;
+        let $result_1 = $context.refEl[$latest_0] = el;
+        trackSetOne($context.refEl, $latest_0);
+        return $result_1;
     });
     return {
         el: $locator.el,
@@ -308,7 +309,7 @@ export class TestRefBinding extends Component {
     refBindingMethod(_binding) { }
     shouldTransition = true;
     testRefOptionalBinding() {
-        trackGet(this, "shouldTransition");
+        trackGetOne(this, "shouldTransition");
         return new CompiledTemplateResult($template_9, [
             this.shouldTransition
         ], this);

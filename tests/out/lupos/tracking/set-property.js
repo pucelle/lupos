@@ -1,11 +1,11 @@
 import { Component } from 'lupos.html';
-import { trackSet } from "lupos";
+import { trackSetOne, trackSet } from "lupos";
 export class TestNormalProp extends Component {
     static HydrationHash = "ixWJ";
     prop = 1;
     setProp() {
         this.prop = 1;
-        trackSet(this, "prop");
+        trackSetOne(this, "prop");
     }
 }
 export class TestElementProp extends Component {
@@ -23,7 +23,7 @@ export class TestObjectProp extends Component {
     prop = { value: 1 };
     setProp() {
         this.prop.value = 1;
-        trackSet(this.prop, "value");
+        trackSetOne(this.prop, "value");
     }
 }
 export class TestDeconstructAssignment extends Component {
@@ -32,19 +32,19 @@ export class TestDeconstructAssignment extends Component {
     prop = {};
     array() {
         [this.prop] = [{ value: 2 }];
-        trackSet(this, "prop");
+        trackSetOne(this, "prop");
     }
     object() {
         ({ prop: this.prop } = { prop: { value: 2 } });
-        trackSet(this, "prop");
+        trackSetOne(this, "prop");
     }
     spreadArray() {
         [...this.list] = [2];
-        trackSet(this.list, "");
+        trackSetOne(this.list, "");
     }
     spreadObject() {
         ({ ...this.prop } = { value: 1 });
-        trackSet(this.prop, "");
+        trackSetOne(this.prop, "");
     }
 }
 export class TestRepetitiveProp extends Component {
@@ -55,7 +55,7 @@ export class TestRepetitiveProp extends Component {
         this.prop.value = 2;
         this.prop["value"] = 1;
         this.prop['value'] = 2;
-        trackSet(this.prop, "value");
+        trackSetOne(this.prop, "value");
     }
 }
 export class TestGroupedProp extends Component {
@@ -67,7 +67,7 @@ export class TestGroupedProp extends Component {
         this.prop1.value2 = 2;
         this.prop2.value = 1;
         trackSet(this.prop1, "value1", "value2");
-        trackSet(this.prop2, "value");
+        trackSetOne(this.prop2, "value");
     }
 }
 export class TesOperators extends Component {
@@ -75,75 +75,72 @@ export class TesOperators extends Component {
     prop = 1;
     plusEquals() {
         this.prop += 1;
-        trackSet(this, "prop");
+        trackSetOne(this, "prop");
     }
     minusEquals() {
         this.prop -= 1;
-        trackSet(this, "prop");
+        trackSetOne(this, "prop");
     }
     asteriskEquals() {
         this.prop *= 1;
-        trackSet(this, "prop");
+        trackSetOne(this, "prop");
     }
     asteriskAsteriskEquals() {
         this.prop **= 1;
-        trackSet(this, "prop");
+        trackSetOne(this, "prop");
     }
     slashEquals() {
         this.prop /= 1;
-        trackSet(this, "prop");
+        trackSetOne(this, "prop");
     }
     percentEquals() {
         this.prop %= 1;
-        trackSet(this, "prop");
+        trackSetOne(this, "prop");
     }
     lessThanLessThanEquals() {
         this.prop <<= 1;
-        trackSet(this, "prop");
+        trackSetOne(this, "prop");
     }
     greaterThanGreaterThanEquals() {
         this.prop >>= 1;
-        trackSet(this, "prop");
+        trackSetOne(this, "prop");
     }
     ampersandEquals() {
         this.prop &= 1;
-        trackSet(this, "prop");
+        trackSetOne(this, "prop");
     }
     ampersandAmpersandEquals() {
-        this.prop &&= 1;
-        trackSet(this, "prop");
+        this.prop && (this.prop = 1, trackSetOne(this, "prop"));
     }
     barEquals() {
         this.prop |= 1;
-        trackSet(this, "prop");
+        trackSetOne(this, "prop");
     }
     barBarEquals() {
-        this.prop ||= 1;
-        trackSet(this, "prop");
+        this.prop || (this.prop = 1, trackSetOne(this, "prop"));
     }
     questionEquals() {
-        this.prop ??= 1;
-        trackSet(this, "prop");
+        this.prop ?? (this.prop = 1, trackSetOne(this, "prop"));
     }
     caretEquals() {
         this.prop ^= 1;
-        trackSet(this, "prop");
+        trackSetOne(this, "prop");
     }
     plusPlusPrefix() {
         ++this.prop;
-        trackSet(this, "prop");
+        trackSetOne(this, "prop");
     }
     minusMinusPrefix() {
         --this.prop;
-        trackSet(this, "prop");
+        trackSetOne(this, "prop");
     }
     plusPlusPostfix() {
         this.prop++;
-        trackSet(this, "prop");
+        trackSetOne(this, "prop");
     }
     minusMinusPostfix() {
         this.prop--;
-        trackSet(this, "prop");
+        trackSetOne(this, "prop");
     }
 }
 export class TestDelete extends Component {
@@ -151,14 +148,14 @@ export class TestDelete extends Component {
     prop = {};
     deleteProperty() {
         delete this.prop.sub;
-        trackSet(this.prop, "sub");
+        trackSetOne(this.prop, "sub");
     }
 }
 export class TestObjectAPIs extends Component {
     static HydrationHash = "hlXS";
     prop = { value: 1 };
     assign() {
-        trackSet(this.prop, "");
+        trackSetOne(this.prop, "");
         return Object.assign(this.prop, { value: 2 });
     }
 }

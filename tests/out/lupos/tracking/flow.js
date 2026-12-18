@@ -1,5 +1,5 @@
 import { Component } from 'lupos.html';
-import { trackGet, trackSet } from "lupos";
+import { trackGetOne, trackSetOne } from "lupos";
 export class TestIfStatement extends Component {
     static HydrationHash = "sjc7";
     prop1 = 0;
@@ -8,21 +8,21 @@ export class TestIfStatement extends Component {
         if (this.prop1)
             this.prop1;
         else {
-            trackGet(this, "prop2");
+            trackGetOne(this, "prop2");
             if (this.prop2)
                 this.prop2;
             else
                 0;
         }
-        trackGet(this, "prop1");
+        trackGetOne(this, "prop1");
         return 0;
     }
     testIfReturned() {
-        trackGet(this, "prop1");
+        trackGetOne(this, "prop1");
         if (this.prop1)
             return this.prop1;
         else {
-            trackGet(this, "prop2");
+            trackGetOne(this, "prop2");
             if (this.prop2)
                 return this.prop2;
             else
@@ -38,26 +38,37 @@ export class TestSwitchBlock extends Component {
     prop = 'Text';
     fixedCond() {
         let cond = '1';
-        trackGet(this, "prop");
         switch (cond) {
-            case '1': return this.prop;
-            case '2': return this.prop;
+            case '1':
+                trackGetOne(this, "prop");
+                return this.prop;
+            case '2':
+                trackGetOne(this, "prop");
+                return this.prop;
         }
         return 0;
     }
     variableCond() {
-        trackGet(this, "cond", "prop");
+        trackGetOne(this, "cond");
         switch (this.cond) {
-            case '1': return this.prop;
-            case '2': return this.prop;
+            case '1':
+                trackGetOne(this, "prop");
+                return this.prop;
+            case '2':
+                trackGetOne(this, "prop");
+                return this.prop;
         }
         return 0;
     }
     variableCase() {
-        trackGet(this, "cond", "case1", "case2", "prop");
+        trackGetOne(this, "cond");
         switch (this.cond) {
-            case this.case1: return this.prop;
-            case this.case2: return this.prop;
+            case (trackGetOne(this, "case1"), this.case1):
+                trackGetOne(this, "prop");
+                return this.prop;
+            case (trackGetOne(this, "case2"), this.case2):
+                trackGetOne(this, "prop");
+                return this.prop;
         }
         return 0;
     }
@@ -66,9 +77,11 @@ export class TestForBlock extends Component {
     static HydrationHash = "KZIb";
     prop = 1;
     testFor() {
-        for (let i = 0; i < 10; i++)
+        let $tracked_0 = false;
+        for (let i = 0; i < 10; i++) {
             this.prop;
-        trackGet(this, "prop");
+            $tracked_0 || (trackGetOne(this, "prop"), $tracked_0 = true);
+        }
         return 0;
     }
     testForInitializer() {
@@ -76,22 +89,22 @@ export class TestForBlock extends Component {
         for (; i < 1; i++) {
             this.prop;
         }
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return 0;
     }
     testForOfItems() {
         let list = [{ value: 1 }];
         for (let item of list) {
             item.value = 1;
-            trackSet(item, "value");
+            trackSetOne(item, "value");
         }
         for (let item of this.getList()) {
             item.prop = 1;
-            trackSet(item, "prop");
+            trackSetOne(item, "prop");
         }
         for (let item of this.list) {
             item.prop = 1;
-            trackSet(item, "prop");
+            trackSetOne(item, "prop");
         }
     }
     getList() {
@@ -104,14 +117,14 @@ export class TestForBlock extends Component {
         for (let i = 0; i < this.prop; i++) {
             this.prop;
         }
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return 0;
     }
     testForIncreasement() {
         for (let i = 0; i < this.prop; i++) {
             this.prop;
         }
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return 0;
     }
 }
@@ -120,9 +133,11 @@ export class TestWhileBlock extends Component {
     prop = 1;
     testWhile() {
         let i = 0;
-        while (i < 10)
+        let $tracked_0 = false;
+        while (i < 10) {
             this.prop;
-        trackGet(this, "prop");
+            $tracked_0 || (trackGetOne(this, "prop"), $tracked_0 = true);
+        }
         return 0;
     }
 }
@@ -131,10 +146,11 @@ export class TestDoWhileBlock extends Component {
     prop = 1;
     testDoWhile() {
         let i = 0;
+        let $tracked_0 = false;
         do {
             this.prop;
+            $tracked_0 || (trackGetOne(this, "prop"), $tracked_0 = true);
         } while (i < 10);
-        trackGet(this, "prop");
         return 0;
     }
 }
@@ -143,13 +159,15 @@ export class TestBreakStatement extends Component {
     prop1 = 0;
     prop2 = 0;
     testBreak() {
+        let $tracked_0 = false;
+        let $tracked_1 = false;
         for (let i = 0; i < 10; i++) {
+            $tracked_0 || (trackGetOne(this, "prop1"), $tracked_0 = true);
             if (this.prop1)
                 break;
             this.prop2;
-            trackGet(this, "prop2");
+            $tracked_1 || (trackGetOne(this, "prop2"), $tracked_1 = true);
         }
-        trackGet(this, "prop1");
         return 0;
     }
 }
@@ -158,13 +176,15 @@ export class TestContinueStatement extends Component {
     prop1 = 0;
     prop2 = 0;
     testContinue() {
+        let $tracked_0 = false;
+        let $tracked_1 = false;
         for (let i = 0; i < 10; i++) {
+            $tracked_0 || (trackGetOne(this, "prop1"), $tracked_0 = true);
             if (this.prop1)
                 continue;
             this.prop2;
-            trackGet(this, "prop2");
+            $tracked_1 || (trackGetOne(this, "prop2"), $tracked_1 = true);
         }
-        trackGet(this, "prop1");
         return 0;
     }
 }
@@ -174,25 +194,33 @@ export class TestAwaitStatement extends Component {
     prop2 = 2;
     async testAwaitTrackSplicing() {
         this.prop1;
-        trackGet(this, "prop1");
+        trackGetOne(this, "prop1");
         await Promise.resolve();
         this.prop2;
         return 0;
     }
     async testConditionalAwaitTrackSplicing() {
-        trackGet(this, "prop1");
+        trackGetOne(this, "prop1");
         if (this.prop1) {
             await Promise.resolve();
         }
         this.prop2;
-        trackGet(this, "prop2");
+        trackGetOne(this, "prop2");
         return 0;
     }
     async testForOfAwait() {
-        for (let item of await this.asyncGetProps(this.prop1)) {
-            this.prop2 = item;
+        let $written_0 = false;
+        try {
+            for (let item of await this.asyncGetProps(this.prop1)) {
+                this.prop2 = item;
+                $written_0 = true;
+            }
         }
-        trackSet(this, "prop2");
+        finally {
+            if ($written_0) {
+                trackSetOne(this, "prop2");
+            }
+        }
         return 0;
     }
     async asyncGetProp(prop) {
@@ -204,15 +232,15 @@ export class TestAwaitStatement extends Component {
     async asyncSetProps(prop) {
         await Promise.resolve();
         this.prop1 = prop;
-        trackSet(this, "prop1");
+        trackSetOne(this, "prop1");
     }
     async onCreated() {
         await Promise.resolve();
         this.prop1 = 1;
-        trackSet(this, "prop1");
+        trackSetOne(this, "prop1");
     }
     async testAwaitVariableTracking() {
-        trackGet(this, "prop1");
+        trackGetOne(this, "prop1");
         let prop = await this.asyncGetProp(this.prop1);
         return prop;
     }
@@ -223,9 +251,9 @@ export class TestYieldStatement extends Component {
     prop2 = 2;
     *testYield() {
         this.prop1;
-        trackGet(this, "prop1");
+        trackGetOne(this, "prop1");
         yield 1;
         this.prop2;
-        trackGet(this, "prop2");
+        trackGetOne(this, "prop2");
     }
 }

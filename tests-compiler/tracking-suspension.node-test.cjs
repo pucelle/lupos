@@ -1,39 +1,11 @@
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
-const {pathToFileURL} = require('node:url')
 const test = require('node:test')
-const {repositoryRoot, compile} = require('./compiler-test-helpers.cjs')
+const {compileTracking} = require('./compiler-test-helpers.cjs')
 
 
 /** Run fresh transformer output with the real Lupos dependency tracker. */
 test('reactive writes survive loop suspension and synchronous writes still batch', async t => {
-	let directory = fs.mkdtempSync(path.join(repositoryRoot, '.compiler-suspension-'))
-	t.after(() => fs.rmSync(directory, {recursive: true, force: true}))
-	fs.copyFileSync(path.join(repositoryRoot, 'tests/src/lupos/tracking/suspension.ts'), path.join(directory, 'src.ts'))
-	fs.writeFileSync(path.join(directory, 'tsconfig.json'), JSON.stringify({
-		compilerOptions: {
-			module: 'ESNext', moduleResolution: 'Bundler', target: 'ES2024',
-			strict: true, skipLibCheck: true, outDir: 'out',
-		},
-		include: ['src.ts'],
-	}))
-
-	let result = compile(directory)
-	assert.equal(result.status, 0, result.output)
-	let {SuspendedWrites} = await import(pathToFileURL(path.join(directory, 'out/src.js')).href)
-	// The development tracker schedules its cycle checks on the next frame.
-	let frame = globalThis.requestAnimationFrame
-	globalThis.requestAnimationFrame = callback => setTimeout(() => callback(performance.now()), 0)
-	t.after(() => {
-		if (frame) {
-			globalThis.requestAnimationFrame = frame
-		}
-		else {
-			delete globalThis.requestAnimationFrame
-		}
-	})
-
+	let {SuspendedWrites} = await compileTracking(t, 'suspension')
 	let {runTracked, trackGet, UpdateQueue} = await import('lupos')
 
 	/** Record the value at each actual invalidation, including around the loop. */

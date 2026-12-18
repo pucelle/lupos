@@ -1,5 +1,5 @@
 import { Component, CompiledTemplateResult, TemplateMaker, SlotPosition, HTMLMaker } from 'lupos.html';
-import { trackGet } from "lupos";
+import { trackGetOne } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
 /*
 <root>
@@ -132,19 +132,19 @@ export class TestAttribute extends Component {
     booleanValue = true;
     nullableClassName;
     testInterpolatedString() {
-        trackGet(this, "className");
+        trackGetOne(this, "className");
         return new CompiledTemplateResult($template_0, [
             this.className
         ], this);
     }
     testString() {
-        trackGet(this, "className");
+        trackGetOne(this, "className");
         return new CompiledTemplateResult($template_1, [
             this.className
         ], this);
     }
     testNullableAttr() {
-        trackGet(this, "nullableClassName");
+        trackGetOne(this, "nullableClassName");
         return new CompiledTemplateResult($template_2, [
             this.nullableClassName
         ], this);
@@ -153,7 +153,7 @@ export class TestAttribute extends Component {
         return new CompiledTemplateResult($template_3, [], this);
     }
     testQueryAttr() {
-        trackGet(this, "booleanValue");
+        trackGetOne(this, "booleanValue");
         return new CompiledTemplateResult($template_4, [
             this.booleanValue
         ], this);

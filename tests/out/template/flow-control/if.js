@@ -1,5 +1,5 @@
 import { Component, TemplateSlot, SlotPosition, CompiledTemplateResult, TemplateMaker, HTMLMaker, CacheableIfBlock } from 'lupos.html';
-import { trackGet } from "lupos";
+import { trackGetOne, trackGet } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<!----><!--j40t-->");
 /*
 <root>
@@ -592,89 +592,89 @@ export class TestIf extends Component {
     /** Progress value used to verify tracking order in a conditional template branch. */
     progress = { loadedBytes: 1, totalBytes: 2 };
     testIf() {
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return new CompiledTemplateResult($template_0, [
             this.prop ? new CompiledTemplateResult($template_1, [], this) : null
         ], this);
     }
     testIfCacheable() {
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return new CompiledTemplateResult($template_2, [
             this.prop ? new CompiledTemplateResult($template_3, [], this) : null
         ], this);
     }
     testDynamicIfContent() {
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return new CompiledTemplateResult($template_4, [
             this.prop ? new CompiledTemplateResult($template_5, [
-                (trackGet(this, "content"), this.content)
+                (trackGetOne(this, "content"), this.content)
             ], this) : null
         ], this);
     }
     testIfElse() {
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return new CompiledTemplateResult($template_6, [
             this.prop ? new CompiledTemplateResult($template_7, [], this) : new CompiledTemplateResult($template_8, [], this)
         ], this);
     }
     testIfElseIfElse() {
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return new CompiledTemplateResult($template_9, [
             this.prop ? new CompiledTemplateResult($template_10, [], this) : this.prop ? new CompiledTemplateResult($template_11, [], this) : this.prop ? new CompiledTemplateResult($template_12, [], this) : new CompiledTemplateResult($template_13, [], this)
         ], this);
     }
     testIfContentTracking() {
-        trackGet(this, "item");
+        trackGetOne(this, "item");
         return new CompiledTemplateResult($template_14, [
             this.item ? new CompiledTemplateResult($template_15, [
-                (trackGet(this.item, "value"), trackGet(this.item.value, ""), this.item.value.map(v => new CompiledTemplateResult($template_17, [
+                (trackGetOne(this.item, "value"), trackGetOne(this.item.value, ""), this.item.value.map(v => new CompiledTemplateResult($template_17, [
                     v
                 ], this)))
-            ], this) : (trackGet(this, "content"), this.content) ? new CompiledTemplateResult($template_16, [
+            ], this) : (trackGetOne(this, "content"), this.content) ? new CompiledTemplateResult($template_16, [
                 this.content
             ], this) : null
         ], this);
     }
     testIfWithMultipleChildren() {
-        trackGet(this, "item");
+        trackGetOne(this, "item");
         return new CompiledTemplateResult($template_18, [
-            this.item && (trackGet(this.item, "value"), this.item.value) ? new CompiledTemplateResult($template_19, [], this) : null
+            this.item && (trackGetOne(this.item, "value"), this.item.value) ? new CompiledTemplateResult($template_19, [], this) : null
         ], this);
     }
     data = null;
     renderItem(value) { return value; }
     renderMultiItemsInIf() {
-        trackGet(this, "data");
+        trackGetOne(this, "data");
         return new CompiledTemplateResult($template_20, [
             this.data ? new CompiledTemplateResult($template_21, [
-                (trackGet(this.data, "metrics"), trackGet(this.data.metrics, "users", "subscriptions", "founders"), this.renderItem(this.data.metrics.users)),
+                (trackGetOne(this.data, "metrics"), trackGet(this.data.metrics, "users", "subscriptions", "founders"), this.renderItem(this.data.metrics.users)),
                 this.renderItem(this.data.metrics.subscriptions),
                 this.renderItem(this.data.metrics.founders)
             ], this) : null
         ], this);
     }
     testNestedIfConditionAfterStaticValue() {
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return new CompiledTemplateResult($template_22, [
             this.prop ? new CompiledTemplateResult($template_23, [
-                (trackGet(this, "item"), this.item && trackGet(this.item, "value"), this.item?.value) ? new CompiledTemplateResult($template_24, [], this) : null
+                (trackGetOne(this, "item"), trackGetOne(this.item, "value"), this.item?.value) ? new CompiledTemplateResult($template_24, [], this) : null
             ], this) : null
         ], this);
     }
     testNestedIfWithDynamicContentAfterStaticValue() {
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return new CompiledTemplateResult($template_25, [
             this.prop ? new CompiledTemplateResult($template_26, [
-                (trackGet(this, "item"), this.item && trackGet(this.item, "value"), this.item?.value) ? new CompiledTemplateResult($template_27, [], this) : null
+                (trackGetOne(this, "item"), trackGetOne(this.item, "value"), this.item?.value) ? new CompiledTemplateResult($template_27, [], this) : null
             ], this) : null
         ], this);
     }
     testDynamicContentAfterTransferableValue() {
         let item = this.item;
-        trackGet(this, "item");
+        trackGetOne(this, "item");
         return new CompiledTemplateResult($template_28, [
             item ? new CompiledTemplateResult($template_29, [
-                (trackGet(item, "value"), trackGet(item.value, ""), this.renderItem(item.value.length))
+                (trackGetOne(item, "value"), trackGetOne(item.value, ""), this.renderItem(item.value.length))
             ], this) : null
         ], this);
     }

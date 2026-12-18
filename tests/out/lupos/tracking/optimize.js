@@ -1,15 +1,15 @@
 import { Component } from 'lupos.html';
-import { trackGet, trackSet } from "lupos";
+import { trackSetOne, trackGetOne } from "lupos";
 export class TestOptimizing extends Component {
     static HydrationHash = "u4ON";
     prop = { value: 1 };
     moveConditionalConditionOutward() {
         if (this.prop) { }
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return 0;
     }
     moveConditionalConditionOutwardInterrupted() {
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         if (this.prop) {
             return;
         }
@@ -17,7 +17,7 @@ export class TestOptimizing extends Component {
     }
     eliminateOwnRepetitiveAfterReturn() {
         this.prop;
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         if (1) {
             return;
         }
@@ -26,14 +26,14 @@ export class TestOptimizing extends Component {
     }
     *persistOwnRepetitiveAfterYield() {
         this.prop;
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         yield 0;
         this.prop;
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
     }
     async persistOwnRepetitiveAfterAwait() {
         this.prop;
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         await Promise.resolve();
         this.prop;
         return 0;
@@ -43,7 +43,7 @@ export class TestOptimizing extends Component {
         if (1) {
             this.prop;
         }
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return 0;
     }
     eliminateRepetitivePropAfterReturn() {
@@ -51,7 +51,7 @@ export class TestOptimizing extends Component {
             return 0;
         }
         this.prop;
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         if (1) {
             return this.prop;
         }
@@ -67,28 +67,40 @@ export class TestOptimizing extends Component {
         else {
             this.prop;
         }
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return 0;
     }
     preventMergeIfForContinued() {
-        for (let i = 0; i < 1; i++) {
-            if (1) {
-                if (i) {
-                    continue;
+        let $written_0 = false;
+        let $written_1 = false;
+        try {
+            for (let i = 0; i < 1; i++) {
+                if (1) {
+                    if (i) {
+                        continue;
+                    }
+                    this.prop = { value: 2 };
+                    $written_0 = true;
                 }
-                this.prop = { value: 2 };
-                trackSet(this, "prop");
+                else {
+                    this.prop = { value: 2 };
+                    $written_1 = true;
+                }
             }
-            else {
-                this.prop = { value: 2 };
-                trackSet(this, "prop");
+        }
+        finally {
+            if ($written_0) {
+                trackSetOne(this, "prop");
+            }
+            if ($written_1) {
+                trackSetOne(this, "prop");
             }
         }
     }
     preventMergeIfOnlyBranch() {
         if (1) {
             this.prop;
-            trackGet(this, "prop");
+            trackGetOne(this, "prop");
         }
         return 0;
     }
@@ -104,7 +116,7 @@ export class TestOptimizing extends Component {
             default:
                 this.prop;
         }
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return 0;
     }
     mergeNoDefaultSwitchCaseBranches() {
@@ -112,38 +124,42 @@ export class TestOptimizing extends Component {
         switch (a) {
             case '1':
                 this.prop;
+                trackGetOne(this, "prop");
                 break;
             case '2':
                 this.prop;
+                trackGetOne(this, "prop");
                 break;
         }
-        trackGet(this, "prop");
         return 0;
     }
     mergeReturnedSwitchCaseBranches() {
         var a = '';
-        trackGet(this, "prop");
         switch (a) {
-            case '1': return this.prop;
-            case '2': return this.prop;
+            case '1':
+                trackGetOne(this, "prop");
+                return this.prop;
+            case '2':
+                trackGetOne(this, "prop");
+                return this.prop;
         }
         return 0;
     }
     mergeAllConditionalBranches() {
         1 ? this.prop : this.prop;
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return 0;
     }
     mergeAllBinaryBranches() {
         this.prop && this.prop || this.prop;
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return 0;
     }
     eliminateContentByConditionBinaryAndRight() {
-        if (this.prop && (trackGet(this.prop, "value"), this.prop.value) && this.prop) {
+        if (this.prop && (trackGetOne(this.prop, "value"), this.prop.value) && this.prop) {
             this.prop.value;
         }
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return 0;
     }
     avoidEliminatingSameNameButDifferentVariable() {
@@ -152,9 +168,9 @@ export class TestOptimizing extends Component {
         if (1) {
             let prop = { value: 2 };
             prop.value;
-            trackGet(prop, "value");
+            trackGetOne(prop, "value");
         }
-        trackGet(prop, "value");
+        trackGetOne(prop, "value");
         return 0;
     }
     eliminateEquivalentNormalizedAccesses() {
@@ -164,28 +180,28 @@ export class TestOptimizing extends Component {
         (this.prop).value;
         this.prop.value;
         this.prop.value;
-        trackGet(this, "prop");
-        trackGet(this.prop, "value");
+        trackGetOne(this, "prop");
+        trackGetOne(this.prop, "value");
         return 0;
     }
     preserveOptionalChainIdentity() {
         this.prop?.value;
         this.prop.value;
-        trackGet(this, "prop");
-        this.prop && trackGet(this.prop, "value");
+        trackGetOne(this, "prop");
+        trackGetOne(this.prop, "value");
         return 0;
     }
     moveIterationInitializerOutward() {
         let i = this.prop.value;
         for (; i < 1; i++) { }
-        trackGet(this, "prop");
-        trackGet(this.prop, "value");
+        trackGetOne(this, "prop");
+        trackGetOne(this.prop, "value");
         return 0;
     }
     moveInternalReturnedIterationInitializerOutward() {
         let i = this.prop.value;
-        trackGet(this, "prop");
-        trackGet(this.prop, "value");
+        trackGetOne(this, "prop");
+        trackGetOne(this.prop, "value");
         for (; i < 1; i++) {
             return;
         }
@@ -193,67 +209,62 @@ export class TestOptimizing extends Component {
     }
     moveIterationConditionOutward() {
         for (let i = 0; i < this.prop.value; i++) { }
-        trackGet(this, "prop");
-        trackGet(this.prop, "value");
+        trackGetOne(this, "prop");
+        trackGetOne(this.prop, "value");
         return 0;
     }
     moveIterationIncreasementOutward() {
-        for (let i = 0; i < 1; i += this.prop.value) { }
-        trackGet(this, "prop");
-        trackGet(this.prop, "value");
+        for (let i = 0; i < 1; (i += this.prop.value, trackGetOne(this, "prop"), trackGetOne(this.prop, "value"))) { }
         return 0;
     }
     moveForIterationContentTrackingOuter() {
+        let $tracked_0 = false;
         for (let i = 0; i < 1; i++) {
             this.prop.value;
+            $tracked_0 || (trackGetOne(this, "prop"), trackGetOne(this.prop, "value"), $tracked_0 = true);
         }
-        trackGet(this, "prop");
-        trackGet(this.prop, "value");
         return 0;
     }
     moveWhileIterationContentTrackingOuter() {
         let index = 0;
+        let $tracked_0 = false;
         while (index < 1) {
             this.prop.value;
+            $tracked_0 || (trackGetOne(this, "prop"), trackGetOne(this.prop, "value"), $tracked_0 = true);
         }
-        trackGet(this, "prop");
-        trackGet(this.prop, "value");
         return 0;
     }
     preventMovingIterationConditionWhenIncludesLocalVariables() {
         let props = [this.prop];
-        for (let i = 0; i < props[i].value; i++) {
-            trackGet(props[i], "value");
-        }
-        trackGet(this, "prop");
-        trackGet(props, "");
+        for (let i = 0; (trackGetOne(props, i), trackGetOne(props[i], "value"), i < props[i].value); i++) { }
+        trackGetOne(this, "prop");
         return 0;
     }
     preventMovingIterationContentWhenIncludesLocalVariables() {
         let props = [this.prop];
         for (let i = 0; i < 1; i++) {
             props[i].value;
-            trackGet(props[i], "value");
+            trackGetOne(props, i);
+            trackGetOne(props[i], "value");
         }
-        trackGet(this, "prop");
-        trackGet(props, "");
+        trackGetOne(this, "prop");
         return 0;
     }
     moveArrayMapContentTrackingOuter() {
         let a = [0];
+        let $tracked_0 = false;
         a.map(v => {
+            $tracked_0 || (trackGetOne(this, "prop"), trackGetOne(this.prop, "value"), $tracked_0 = true);
             return v + this.prop.value;
         });
-        trackGet(this, "prop");
-        trackGet(this.prop, "value");
         return 0;
     }
     preventTrackingOfCallback() {
         this.prop.value = 1;
-        trackSet(this.prop, "value");
+        trackSetOne(this.prop, "value");
         return () => {
             this.prop.value = 2;
-            trackSet(this.prop, "value");
+            trackSetOne(this.prop, "value");
         };
     }
 }

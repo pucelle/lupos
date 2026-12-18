@@ -1,5 +1,5 @@
 import { Component, TemplateSlot, SlotPosition, CompiledTemplateResult, TemplateMaker, HTMLMaker } from 'lupos.html';
-import { trackGet } from "lupos";
+import { trackGetOne } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<div><!--joLB--></div>");
 /*
 <root>
@@ -253,7 +253,7 @@ export class TestContent extends Component {
         return new CompiledTemplateResult($template_2, [], this);
     }
     testMixedContent() {
-        trackGet(this, "booleanProp");
+        trackGetOne(this, "booleanProp");
         return new CompiledTemplateResult($template_4, [
             this.booleanProp ? '1' : new CompiledTemplateResult($template_5, [], this)
         ], this);
@@ -265,7 +265,7 @@ export class TestContent extends Component {
         return new CompiledTemplateResult($template_8, [], this);
     }
     testNeighborIfContents() {
-        trackGet(this, "booleanProp");
+        trackGetOne(this, "booleanProp");
         return new CompiledTemplateResult($template_11, [
             this.booleanProp ? new CompiledTemplateResult($template_12, [], this) : null
         ], this);

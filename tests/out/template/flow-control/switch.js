@@ -1,5 +1,5 @@
 import { Component, TemplateSlot, SlotPosition, CompiledTemplateResult, TemplateMaker, HTMLMaker, CacheableSwitchBlock } from 'lupos.html';
-import { trackGet } from "lupos";
+import { trackGetOne } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<!----><!--uWFf-->");
 /*
 <root>
@@ -142,20 +142,20 @@ export class TestSwitch extends Component {
     static HydrationHash = "iq7x";
     value = 1;
     testCaseOnly() {
-        trackGet(this, "value");
+        trackGetOne(this, "value");
         return new CompiledTemplateResult($template_0, [
             this.value === 1 ? new CompiledTemplateResult($template_1, [], this) : this.value === 2 ? new CompiledTemplateResult($template_2, [], this) : null
         ], this);
     }
     testCaseDefault() {
-        trackGet(this, "value");
+        trackGetOne(this, "value");
         return new CompiledTemplateResult($template_3, [
             this.value === 1 ? new CompiledTemplateResult($template_4, [], this) : this.value === 2 ? new CompiledTemplateResult($template_5, [], this) : new CompiledTemplateResult($template_6, [], this)
         ], this);
     }
     /** Keep a previously rendered case when switching branches. */
     testCacheableCase() {
-        trackGet(this, "value");
+        trackGetOne(this, "value");
         return new CompiledTemplateResult($template_7, [
             this.value === 1 ? new CompiledTemplateResult($template_8, [], this) : new CompiledTemplateResult($template_9, [], this)
         ], this);

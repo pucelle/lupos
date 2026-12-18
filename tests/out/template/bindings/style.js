@@ -1,5 +1,5 @@
 import { Component, StyleBinding, CompiledTemplateResult, TemplateMaker, SlotPosition, HTMLMaker } from 'lupos.html';
-import { trackGet } from "lupos";
+import { trackGetOne } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
 /*
 <root>
@@ -264,55 +264,55 @@ export class TestStyleBinding extends Component {
     styleValue = 'red';
     numericValue = 1;
     testInterpolatedString() {
-        trackGet(this, "styleValue");
+        trackGetOne(this, "styleValue");
         return new CompiledTemplateResult($template_0, [
             this.styleValue
         ], this);
     }
     testString() {
-        trackGet(this, "styleValue");
+        trackGetOne(this, "styleValue");
         return new CompiledTemplateResult($template_1, [
             `color: ${this.styleValue}`
         ], this);
     }
     testQuoted() {
-        trackGet(this, "numericValue");
+        trackGetOne(this, "numericValue");
         return new CompiledTemplateResult($template_2, [
             this.numericValue
         ], this);
     }
     testObject() {
-        trackGet(this, "styleValue");
+        trackGetOne(this, "styleValue");
         return new CompiledTemplateResult($template_3, [
             this.styleValue
         ], this);
     }
     testModifier() {
-        trackGet(this, "styleValue");
+        trackGetOne(this, "styleValue");
         return new CompiledTemplateResult($template_4, [
             this.styleValue
         ], this);
     }
     testPxModifier() {
-        trackGet(this, "numericValue");
+        trackGetOne(this, "numericValue");
         return new CompiledTemplateResult($template_5, [
             this.numericValue
         ], this);
     }
     testPercentModifier() {
-        trackGet(this, "numericValue");
+        trackGetOne(this, "numericValue");
         return new CompiledTemplateResult($template_6, [
             this.numericValue
         ], this);
     }
     testURLModifier() {
-        trackGet(this, "styleValue");
+        trackGetOne(this, "styleValue");
         return new CompiledTemplateResult($template_7, [
             this.styleValue
         ], this);
     }
     testConflictWithStyleAttr() {
-        trackGet(this, "styleValue");
+        trackGetOne(this, "styleValue");
         return new CompiledTemplateResult($template_8, [
             this.styleValue
         ], this);

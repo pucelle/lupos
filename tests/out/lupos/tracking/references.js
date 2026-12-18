@@ -1,40 +1,40 @@
 import { Component } from 'lupos.html';
-import { trackGet } from "lupos";
+import { trackGetOne } from "lupos";
 let $ref_0;
 export class TestRef extends Component {
     static HydrationHash = "g2GW";
     prop = { value: 1 };
     getProp() {
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return this.prop;
     }
     getNextProp(_value) {
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return this.prop;
     }
     doubleVariableDeclarationRef() {
         let i = this.prop.value, $ref_0 = this.getNextProp(i), j = $ref_0.value;
-        trackGet(this, "prop");
-        trackGet(this.prop, "value");
-        trackGet($ref_0, "value");
+        trackGetOne(this, "prop");
+        trackGetOne(this.prop, "value");
+        trackGetOne($ref_0, "value");
         return j;
     }
     normalRef() {
         let $ref_0;
         $ref_0 = this.getProp();
-        trackGet($ref_0, "value");
+        trackGetOne($ref_0, "value");
         return $ref_0.value;
     }
     *yieldRef() {
         let $ref_0;
         $ref_0 = this.getProp();
-        trackGet($ref_0, "value");
+        trackGetOne($ref_0, "value");
         yield $ref_0.value;
     }
     ifRef() {
         let $ref_0;
         $ref_0 = this.getProp();
-        trackGet($ref_0, "value");
+        trackGetOne($ref_0, "value");
         if ($ref_0.value) {
             return true;
         }
@@ -47,7 +47,7 @@ export class TestRef extends Component {
         }
         else {
             $ref_0 = this.getProp();
-            trackGet($ref_0, "value");
+            trackGetOne($ref_0, "value");
             if ($ref_0.value) {
                 return true;
             }
@@ -57,30 +57,30 @@ export class TestRef extends Component {
     multipleConditionalRef() {
         let $ref_0, $ref_1, $ref_2;
         $ref_0 = this.getProp();
-        trackGet($ref_0, "value");
+        trackGetOne($ref_0, "value");
         return $ref_0.value
-            ? ($ref_1 = this.getNextProp(0), trackGet($ref_1, "value"), $ref_1.value
+            ? ($ref_1 = this.getNextProp(0), trackGetOne($ref_1, "value"), $ref_1.value
                 ? 1
-                : 2) : ($ref_2 = this.getNextProp(1), trackGet($ref_2, "value"), $ref_2.value
+                : 2) : ($ref_2 = this.getNextProp(1), trackGetOne($ref_2, "value"), $ref_2.value
             ? 3
             : 4);
     }
     multipleBinaryRef() {
         let $ref_0, $ref_1, $ref_2;
         $ref_0 = this.getProp();
-        trackGet($ref_0, "value");
-        return $ref_0.value || ($ref_1 = this.getNextProp(0), trackGet($ref_1, "value"), $ref_1.value) || ($ref_2 = this.getNextProp(1), trackGet($ref_2, "value"), $ref_2.value);
+        trackGetOne($ref_0, "value");
+        return $ref_0.value || ($ref_1 = this.getNextProp(0), trackGetOne($ref_1, "value"), $ref_1.value) || ($ref_2 = this.getNextProp(1), trackGetOne($ref_2, "value"), $ref_2.value);
     }
     deepRef() {
         let $ref_0, $ref_1;
         $ref_0 = this.getProp();
         $ref_1 = this.getNextProp($ref_0.value);
-        trackGet($ref_0, "value");
-        trackGet($ref_1, "value");
+        trackGetOne($ref_0, "value");
+        trackGetOne($ref_1, "value");
         return $ref_1.value;
     }
     parameterRef(value = ($ref_0 = this.getProp()).value) {
-        trackGet($ref_0, "value");
+        trackGetOne($ref_0, "value");
         return value;
     }
     indexRef() {
@@ -88,9 +88,9 @@ export class TestRef extends Component {
         let a = [this.prop];
         let i = 0;
         $ref_1 = i++;
-        trackGet(this, "prop");
-        trackGet(a, $ref_1);
-        trackGet(a[$ref_1], "value");
+        trackGetOne(this, "prop");
+        trackGetOne(a, $ref_1);
+        trackGetOne(a[$ref_1], "value");
         return a[$ref_1].value;
     }
     doubleIndexRef() {
@@ -100,10 +100,10 @@ export class TestRef extends Component {
         let j = 0;
         $ref_1 = i++;
         $ref_2 = j++;
-        trackGet(this, "prop");
-        trackGet(a, $ref_1);
-        trackGet(a[$ref_1], $ref_2);
-        trackGet(a[$ref_1][$ref_2], "value");
+        trackGetOne(this, "prop");
+        trackGetOne(a, $ref_1);
+        trackGetOne(a[$ref_1], $ref_2);
+        trackGetOne(a[$ref_1][$ref_2], "value");
         return a[$ref_1][$ref_2].value;
     }
     forVariableInitializerRef() {
@@ -111,16 +111,16 @@ export class TestRef extends Component {
         for (; i < 1; i++) {
             break;
         }
-        trackGet($ref_1, "value");
+        trackGetOne($ref_1, "value");
         return 0;
     }
     forDoubleVariableInitializerRef() {
         let i = this.prop.value, $ref_1 = this.getNextProp(i), j = $ref_1.value;
-        for (trackGet($ref_1, "value"); j < 1; j++) {
+        for (trackGetOne($ref_1, "value"); j < 1; j++) {
             break;
         }
-        trackGet(this, "prop");
-        trackGet(this.prop, "value");
+        trackGetOne(this, "prop");
+        trackGetOne(this.prop, "value");
         return 0;
     }
     forExpressionInitializerRef() {
@@ -131,7 +131,7 @@ export class TestRef extends Component {
         for (; i < 1; i++) {
             break;
         }
-        trackGet($ref_1, "value");
+        trackGetOne($ref_1, "value");
         return 0;
     }
     forConditionRef() {
@@ -139,29 +139,26 @@ export class TestRef extends Component {
         for (let i = 0; ($ref_1 = this.getProp(), i < $ref_1.value); i++) {
             break;
         }
-        trackGet($ref_1, "value");
+        trackGetOne($ref_1, "value");
         return 0;
     }
     forDoubleConditionRef() {
         let $ref_1;
-        for (let i = 0; ($ref_1 = this.getNextProp(i), i < $ref_1.value); i++) {
-            trackGet($ref_1, "value");
+        for (let i = 0; ($ref_1 = this.getNextProp(i), trackGetOne($ref_1, "value"), i < $ref_1.value); i++) {
             break;
         }
         return 0;
     }
     forIncreasementRef() {
         let $ref_1;
-        for (let i = 0; i < 1; ($ref_1 = this.getProp(), i += $ref_1.value)) {
+        for (let i = 0; i < 1; ($ref_1 = this.getProp(), i += $ref_1.value, trackGetOne($ref_1, "value"))) {
             break;
         }
-        trackGet($ref_1, "value");
         return 0;
     }
     forDoubleIncreasementRef() {
         let $ref_1;
-        for (let i = 0; i < 1; ($ref_1 = this.getNextProp(i), i += $ref_1.value)) {
-            trackGet($ref_1, "value");
+        for (let i = 0; i < 1; ($ref_1 = this.getNextProp(i), i += $ref_1.value, trackGetOne($ref_1, "value"))) {
             break;
         }
         return 0;
@@ -173,12 +170,12 @@ export class TestRef extends Component {
             case '1':
                 $ref_1 = this.getProp();
                 $ref_1.value;
-                trackGet($ref_1, "value");
+                trackGetOne($ref_1, "value");
                 break;
             default:
                 $ref_2 = this.getProp();
                 $ref_2.value;
-                trackGet($ref_2, "value");
+                trackGetOne($ref_2, "value");
         }
         return 0;
     }

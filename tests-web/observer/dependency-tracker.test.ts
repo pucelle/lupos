@@ -1,8 +1,32 @@
-import {beginTrack, endTrack, trackGet, trackSet} from '../../web/src'
+import {beginTrack, endTrack, trackGet, trackGetOne, trackSet, trackSetOne} from '../../web/src'
 import { describe, it, expect, vi} from 'vitest'
 
 
 describe('Test DependencyTracker', () => {
+
+	it('shares key, wildcard and snapshot behavior across single and grouped tracking', () => {
+		let obj = {a: 0, b: 0}
+		let observer = {iid: 0, willUpdate: vi.fn(), update: vi.fn()}
+		let tracker = beginTrack(observer)
+		trackGetOne(null, 'a')
+		trackGetOne(undefined, 'b')
+		trackGetOne(obj, '')
+		endTrack()
+
+		let snapshot = tracker.makeSnapshot()
+		trackSetOne(obj, 'a')
+		expect(tracker.compareSnapshot(snapshot)).toBe(true)
+		expect(observer.willUpdate).toHaveBeenCalledTimes(1)
+
+		trackSet(obj, 'a', 'b')
+		expect(observer.willUpdate).toHaveBeenCalledTimes(2)
+
+		beginTrack(observer)
+		trackGet(obj, 'a', 'b')
+		endTrack()
+		trackSetOne(obj, '')
+		expect(observer.willUpdate).toHaveBeenCalledTimes(4)
+	})
 
 	it('Test DependencyTracker APIs', () => {
 		class A {

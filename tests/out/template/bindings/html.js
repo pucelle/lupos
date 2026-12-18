@@ -1,5 +1,5 @@
 import { Component, HTMLBinding, CompiledTemplateResult, TemplateMaker, SlotPosition, HTMLMaker } from 'lupos.html';
-import { trackGet } from "lupos";
+import { trackGetOne } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<div html></div>");
 /*
 <root>
@@ -47,13 +47,13 @@ export class TestHTMLBinding extends Component {
     static HydrationHash = "PkHQ";
     html = 'HTML';
     testHTML() {
-        trackGet(this, "html");
+        trackGetOne(this, "html");
         return new CompiledTemplateResult($template_0, [
             this.html
         ], this);
     }
     testHTMLOnTemplate() {
-        trackGet(this, "html");
+        trackGetOne(this, "html");
         return new CompiledTemplateResult($template_1, [
             this.html
         ], this);

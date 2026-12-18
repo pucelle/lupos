@@ -1,5 +1,5 @@
 import { Component, TemplateSlot, SlotPosition, SlotRange, ClassBinding, CompiledTemplateResult, TemplateMaker, DynamicComponentBlock, HTMLMaker } from 'lupos.html';
-import { trackGet, trackSet } from "lupos";
+import { trackGetOne, trackSetOne } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<!----><div com></div><!---->");
 /*
 <root>
@@ -130,7 +130,7 @@ const $html_2 = /*#__PURE__*/ new HTMLMaker("<!----><div com><!--tS6D--><div></d
             if ($latest_0 !== $values[0]) {
                 $com_0.comProp = $values[0];
                 $latest_0 = $values[0];
-                trackSet($com_0, "comProp");
+                trackSetOne($com_0, "comProp");
             }
         },
         parts: [
@@ -154,7 +154,7 @@ export class TestDynamicComponent extends Component {
         return new CompiledTemplateResult($template_3, [], this);
     }
     testDynamicProp() {
-        trackGet(this, "prop");
+        trackGetOne(this, "prop");
         return new CompiledTemplateResult($template_4, [
             this.prop
         ], this);

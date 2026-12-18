@@ -1,5 +1,5 @@
 import { Component, TemplateSlot, SlotPosition, CompiledTemplateResult, TemplateMaker, HTMLMaker, KeyedBlock } from 'lupos.html';
-import { trackGet } from "lupos";
+import { trackGetOne } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<!----><!--VZKh-->");
 /*
 <root>
@@ -37,7 +37,7 @@ export class TestKeyed extends Component {
     static HydrationHash = "i2mh";
     key = 1;
     testKeyed() {
-        trackGet(this, "key");
+        trackGetOne(this, "key");
         return new CompiledTemplateResult($template_0, [
             this.key,
             new CompiledTemplateResult($template_1, [], this)

@@ -1,5 +1,5 @@
 import { Component, TemplateSlot, SlotPosition, CompiledTemplateResult, TemplateMaker, AwaitBlock, HTMLMaker } from 'lupos.html';
-import { trackGet } from "lupos";
+import { trackGetOne } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<!----><!--hD_p-->");
 /*
 <root>
@@ -101,19 +101,19 @@ export class TestAwait extends Component {
     static HydrationHash = "CH9N";
     promise = Promise.resolve(null);
     testAwaitThen() {
-        trackGet(this, "promise");
+        trackGetOne(this, "promise");
         return new CompiledTemplateResult($template_0, [
             this.promise
         ], this);
     }
     testAwaitCatch() {
-        trackGet(this, "promise");
+        trackGetOne(this, "promise");
         return new CompiledTemplateResult($template_2, [
             this.promise
         ], this);
     }
     testAwaitThenCatch() {
-        trackGet(this, "promise");
+        trackGetOne(this, "promise");
         return new CompiledTemplateResult($template_4, [
             this.promise
         ], this);

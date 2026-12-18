@@ -1,5 +1,5 @@
 import { Connectable, getIncrementalId, Observed, UnObserved } from '../../../../web/out';
-import { Watcher, MultiWatcher, trackGet } from "lupos";
+import { Watcher, MultiWatcher, trackGetOne } from "lupos";
 /** Cover inferred callback receivers on generic observed classes. */
 export class TestWatchContextualThis {
     /** Order observers by instance creation. */
@@ -10,11 +10,11 @@ export class TestWatchContextualThis {
     ignored = { currentSelection: null };
     /** Initialize generated observers. */
     onCreated() {
-        this.$onSelectionChange_watcher = new Watcher(function () { trackGet(this, "data"); trackGet(this.data, "currentSelection"); return this.data.currentSelection; }, this.onSelectionChange, this);
+        this.$onSelectionChange_watcher = new Watcher(function () { trackGetOne(this, "data"); trackGetOne(this.data, "currentSelection"); return this.data.currentSelection; }, this.onSelectionChange, this);
         this.$onSelectionsChange_multiWatcher = new MultiWatcher([
-            function () { trackGet(this, "data"); trackGet(this.data, "currentSelection"); return this.data.currentSelection; }
+            function () { trackGetOne(this, "data"); trackGetOne(this.data, "currentSelection"); return this.data.currentSelection; }
         ], this.onSelectionsChange, this);
-        this.$onIgnoredSelectionChange_watcher = new Watcher(function () { trackGet(this, "ignored"); return this.ignored.currentSelection; }, this.onIgnoredSelectionChange, this);
+        this.$onIgnoredSelectionChange_watcher = new Watcher(function () { trackGetOne(this, "ignored"); return this.ignored.currentSelection; }, this.onIgnoredSelectionChange, this);
         this.$onUnobservedReceiverChange_watcher = new Watcher(function () {
             return this.data.currentSelection;
         }, this.onUnobservedReceiverChange, this);

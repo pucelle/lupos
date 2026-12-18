@@ -1,5 +1,5 @@
 import { Component, PropsBinding, TemplateSlot, SlotPosition, CompiledTemplateResult, TemplateMaker, DynamicComponentBlock, HTMLMaker } from 'lupos.html';
-import { trackGet, trackSet } from "lupos";
+import { trackGet, trackGetOne, trackSetOne } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<input /><div com=\"hTPe\"></div><div com></div><!---->");
 /*
 <root>
@@ -54,8 +54,8 @@ export class TestProps extends Component {
     Type = Badge;
     render() {
         trackGet(this, "input", "badge", "Type");
-        trackGet(this.input, "");
-        trackGet(this.badge, "");
+        trackGetOne(this.input, "");
+        trackGetOne(this.badge, "");
         return new CompiledTemplateResult($template_0, [
             this.input,
             this.badge,
@@ -67,7 +67,7 @@ export class TestProps extends Component {
     changeTitle() {
         if (this.input) {
             this.input.title = 'updated';
-            trackSet(this.input, "title");
+            trackSetOne(this.input, "title");
         }
     }
 }

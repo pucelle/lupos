@@ -1,3 +1,6 @@
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const {pathToFileURL} = require('node:url')
 const path = require('node:path')
 const {spawnSync} = require('node:child_process')
 
@@ -16,4 +19,37 @@ function compile(projectDirectory, args = []) {
 	}
 }
 
-module.exports = {repositoryRoot, compile}
+
+/** Build an isolated tracking fixture and run it with the real dependency tracker. */
+async function compileTracking(t, name) {
+	let directory = fs.mkdtempSync(path.join(repositoryRoot, '.compiler-tracking-'))
+	t.after(() => fs.rmSync(directory, {recursive: true, force: true}))
+	fs.copyFileSync(path.join(repositoryRoot, 'tests/src/lupos/tracking', name + '.ts'), path.join(directory, 'src.ts'))
+	fs.writeFileSync(path.join(directory, 'tsconfig.json'), JSON.stringify({
+		compilerOptions: {
+			module: 'ESNext', moduleResolution: 'Bundler', target: 'ES2024',
+			strict: true, skipLibCheck: true, outDir: 'out',
+		},
+		include: ['src.ts'],
+	}))
+
+	let result = compile(directory)
+	assert.equal(result.status, 0, result.output)
+	let file = path.join(directory, 'out/src.js')
+
+	// The development tracker schedules its cycle checks on the next frame.
+	let frame = globalThis.requestAnimationFrame
+	globalThis.requestAnimationFrame = callback => setTimeout(() => callback(performance.now()), 0)
+	t.after(() => {
+		if (frame) {
+			globalThis.requestAnimationFrame = frame
+		}
+		else {
+			delete globalThis.requestAnimationFrame
+		}
+	})
+
+	return import(pathToFileURL(file).href)
+}
+
+module.exports = {repositoryRoot, compile, compileTracking}

@@ -1,4 +1,4 @@
-import { UpdateQueue, trackSet } from 'lupos';
+import { UpdateQueue, trackSetOne } from 'lupos';
 /** Observe the same property across multiple opportunities for the update queue to run. */
 export class SuspendedWrites {
     /** Last value exposed to the observer. */
@@ -9,7 +9,7 @@ export class SuspendedWrites {
     async flush(values) {
         for (let value of values) {
             this.value = value;
-            trackSet(this, "value");
+            trackSetOne(this, "value");
             await UpdateQueue.untilComplete();
         }
     }
@@ -17,7 +17,7 @@ export class SuspendedWrites {
     async nestedForAwait() {
         for (let i = 1; i <= 2; i++) {
             this.value = i;
-            trackSet(this, "value");
+            trackSetOne(this, "value");
             for await (let item of [i]) {
                 void item;
             }
@@ -25,56 +25,64 @@ export class SuspendedWrites {
     }
     /** The iterator source is awaited once before the synchronous loop. */
     async awaitSource() {
-        for (let value of await Promise.resolve([1, 2])) {
-            this.value = value;
+        let $written_0 = false;
+        try {
+            for (let value of await Promise.resolve([1, 2])) {
+                this.value = value;
+                $written_0 = true;
+            }
         }
-        trackSet(this, "value");
+        finally {
+            if ($written_0) {
+                trackSetOne(this, "value");
+            }
+        }
     }
     /** A single-statement body still runs after each iterator advance. */
     async singleStatement() {
         for await (let value of [1, 2]) {
             this.value = value;
-            trackSet(this, "value");
+            trackSetOne(this, "value");
         }
     }
     /** Writes on either side of a suspension need separate notifications. */
     async repeated() {
         for (let i = 0; i < 2; i++) {
             this.value = i * 2 + 1;
-            trackSet(this, "value");
+            trackSetOne(this, "value");
             await Promise.resolve();
             this.value = i * 2 + 2;
-            trackSet(this, "value");
+            trackSetOne(this, "value");
         }
     }
     /** An outer write cannot cover successive iterations. */
     async forOf(values) {
         this.value = -1;
-        trackSet(this, "value");
+        trackSetOne(this, "value");
         for (let value of values) {
             this.value = value;
-            trackSet(this, "value");
+            trackSetOne(this, "value");
             await Promise.resolve();
         }
         this.value = 3;
-        trackSet(this, "value");
+        trackSetOne(this, "value");
     }
     /** Each iterator advance can suspend even with a synchronous body. */
     async forAwait(values) {
         this.value = -1;
-        trackSet(this, "value");
+        trackSetOne(this, "value");
         for await (let value of values) {
             this.value = value;
-            trackSet(this, "value");
+            trackSetOne(this, "value");
         }
         this.value = 3;
-        trackSet(this, "value");
+        trackSetOne(this, "value");
     }
     /** Counted loop with a conditional suspension. */
     async counted() {
         for (let i = 1; i <= 2; i++) {
             this.value = i;
-            trackSet(this, "value");
+            trackSetOne(this, "value");
             if (i === 1) {
                 await Promise.resolve();
             }
@@ -85,7 +93,7 @@ export class SuspendedWrites {
         let i = 0;
         while (i < 2) {
             this.value = ++i;
-            trackSet(this, "value");
+            trackSetOne(this, "value");
             await Promise.resolve();
         }
     }
@@ -94,7 +102,7 @@ export class SuspendedWrites {
         let i = 0;
         do {
             this.value = ++i;
-            trackSet(this, "value");
+            trackSetOne(this, "value");
             await Promise.resolve();
         } while (i < 2);
     }
@@ -103,12 +111,12 @@ export class SuspendedWrites {
         let i = 0;
         while (await Promise.resolve(i < 2)) {
             this.value = ++i;
-            trackSet(this, "value");
+            trackSetOne(this, "value");
         }
     }
     /** Keep a repeated increment inside a suspending loop. */
     async increment() {
-        for (let i = 0; i < 2; (this.value++, trackSet(this, "value"))) {
+        for (let i = 0; i < 2; (this.value++, trackSetOne(this, "value"))) {
             i++;
             await Promise.resolve();
         }
@@ -117,11 +125,11 @@ export class SuspendedWrites {
     async nested() {
         for (let i = 0; i < 2; i++) {
             this.value = i * 2 + 1;
-            trackSet(this, "value");
+            trackSetOne(this, "value");
             for (let j = 0; j < 1; j++) {
                 await Promise.resolve();
                 this.value = i * 2 + 2;
-                trackSet(this, "value");
+                trackSetOne(this, "value");
             }
             await Promise.resolve();
         }
@@ -130,37 +138,45 @@ export class SuspendedWrites {
     async indexed() {
         for (let i = 0; i < 2; i++) {
             this.items[i] = i + 1;
-            trackSet(this.items, i);
+            trackSetOne(this.items, i);
             await Promise.resolve();
         }
     }
     /** Independent writes before, between and after awaits. */
     async sequential() {
         this.value = 1;
-        trackSet(this, "value");
+        trackSetOne(this, "value");
         await Promise.resolve();
         this.value = 2;
-        trackSet(this, "value");
+        trackSetOne(this, "value");
         await Promise.resolve();
         this.value = 3;
-        trackSet(this, "value");
+        trackSetOne(this, "value");
     }
     /** Each generator resume starts a fresh synchronous segment. */
     *generate() {
         for (let i = 1; i <= 2; i++) {
             this.value = i;
-            trackSet(this, "value");
+            trackSetOne(this, "value");
             yield i;
         }
     }
     /** A nested autonomous function must not inhibit synchronous batching. */
     sync() {
-        for (let i = 1; i <= 2; i++) {
-            this.value = i;
-            void (async () => {
-                await Promise.resolve();
-            })();
+        let $written_0 = false;
+        try {
+            for (let i = 1; i <= 2; i++) {
+                this.value = i;
+                $written_0 = true;
+                void (async () => {
+                    await Promise.resolve();
+                })();
+            }
         }
-        trackSet(this, "value");
+        finally {
+            if ($written_0) {
+                trackSetOne(this, "value");
+            }
+        }
     }
 }
