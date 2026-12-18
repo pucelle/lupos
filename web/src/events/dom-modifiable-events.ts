@@ -47,7 +47,7 @@ export type EventModifierByType<T extends string> = T extends keyof EventModifie
 
 
 /** Modifiers to filter events by event actions. */
-const GLOBAL_EVENT_MODIFIERS = ['capture', 'self', 'once', 'prevent', 'stop', 'passive'] as const
+const GLOBAL_EVENT_MODIFIERS = ['native', 'capture', 'self', 'once', 'prevent', 'stop', 'passive'] as const
 
 /** Modifiers to filter change events. */
 const CHANGE_EVENT_MODIFIERS = ['check', 'uncheck'] as const
@@ -101,13 +101,26 @@ export function on<T extends EventType>(
 	options: DOMEvents.DOMEventOptions = {}
 ) {
 	let names = modifiers as string[] | null
-	let capture = !!options.capture || !!names?.includes('capture')
-	
-	if (names?.includes('capture') || names?.includes('passive')) {
-		options = {...options, capture, passive: options.passive || names.includes('passive')}
+	let native = names?.includes('native')
+	let capture = names?.includes('capture')
+	let passive = names?.includes('passive')
+
+	if (native || capture || passive) {
+		options = {
+			...options,
+			delegate: native ? false : options.delegate,
+			capture: capture || options.capture,
+			passive: passive || options.passive,
+		}
 	}
 
-	let wrappedHandler = wrapHandler(el, type, names, handler as EventHandler, scope, capture)
+	// A direct listener without filters needs no callback wrapper.
+	if (native && names?.length === 1) {
+		DOMEvents.on(el, type, handler, scope, options)
+		return
+	}
+
+	let wrappedHandler = wrapHandler(el, type, names, handler as EventHandler, scope, !!options.capture)
 	DOMEvents.bindEvent(el, type, handler, scope, wrappedHandler, options)
 }
 

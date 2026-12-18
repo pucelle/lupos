@@ -3,6 +3,52 @@ import {describe, expect, it, vi} from 'vitest'
 
 
 describe('DOMModifiableEvents', () => {
+	it('keeps native registration local and leaves the caller options reusable', () => {
+		let button = document.createElement('button')
+		document.body.append(button)
+		let options = Object.freeze({delegate: true})
+		let native = vi.fn()
+		let delegated = vi.fn()
+		let scope = {}
+
+		DOMModifiableEvents.on(button, 'click', ['native'], native, scope, options)
+		DOMModifiableEvents.on(button, 'click', null, delegated, scope, options)
+		button.dispatchEvent(new Event('click'))
+		expect(native.mock.contexts).toEqual([scope])
+		expect(delegated).not.toHaveBeenCalled()
+
+		DOMModifiableEvents.off(button, 'click', native, scope)
+		button.click()
+		expect(native).toHaveBeenCalledOnce()
+		expect(delegated).toHaveBeenCalledOnce()
+		DOMModifiableEvents.off(button, 'click', delegated, scope)
+		button.remove()
+	})
+
+	it('combines native with filters, once and propagation at the target', () => {
+		let parent = document.createElement('div')
+		let button = document.createElement('button')
+		parent.append(button)
+		document.body.append(parent)
+		let ancestor = vi.fn()
+		let handler = vi.fn()
+		parent.addEventListener('click', ancestor)
+		DOMModifiableEvents.on(button, 'click', ['right', 'native', 'once', 'stop', 'prevent'], handler)
+
+		button.click()
+		expect(handler).not.toHaveBeenCalled()
+		expect(ancestor).toHaveBeenCalledOnce()
+
+		let event = new MouseEvent('click', {button: 2, bubbles: true, cancelable: true})
+		button.dispatchEvent(event)
+		expect(event.defaultPrevented).toBe(true)
+		expect(ancestor).toHaveBeenCalledOnce()
+		button.dispatchEvent(new MouseEvent('click', {button: 2, bubbles: true}))
+		expect(handler).toHaveBeenCalledOnce()
+		expect(ancestor).toHaveBeenCalledTimes(2)
+		parent.remove()
+	})
+
 	it('filters checked and unchecked change events', () => {
 		let input = document.createElement('input')
 		input.type = 'checkbox'

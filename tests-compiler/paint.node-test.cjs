@@ -550,3 +550,36 @@ test('HTML and Paint resolve :on independently without importing either binding'
 		assert.doesNotMatch(js, /new on\(|import [^\n]*\bon\b[^\n]*from ['"]lupos\.html['"]/)
 	})
 })
+
+
+test('HTML and Paint :props infer their own targets and reserve explicit inputs', () => {
+	compilePaint([
+		"import {Component, html} from 'lupos.html'",
+		"import {paint, Rect} from 'lupos.paint'",
+		'class Badge extends Component { label = "" }',
+		'export function view(enabled: boolean) {',
+		' return [html`<input :props=${{value: "a"}} .value=${"b"} />',
+		'  <Badge ..label=${"b"} ?:props=${enabled, {label: "a"}} />`,',
+		'  paint`<Rect :props=${{width: 1}} .width=${2} />`]',
+		'}',
+	], (result, read) => {
+		assert.equal(result.status, 0, result.output)
+		let js = read()
+		assert.match(js, /new PropsBinding\(\$node_\d+, \["value"\]\)/)
+		assert.match(js, /new PropsBinding\(\$com_\d+, \["label"\]\)/)
+		assert.match(js, /new PaintPartDelegator\(PaintPropsBinding, [^\n]+\["width"\]/)
+	})
+})
+
+
+test('HTML :props rejects duplicates, modifiers and incorrect argument counts', () => {
+	compilePaint([
+		"import {html} from 'lupos.html'",
+		'export const view = html`<input :props=${{}} ?:props=${true, {}} />',
+		' <input :props.extra=${{}} /><input ?:props=${true} />',
+		' <input :props=${{}, {}} /><input :props="bad" />`',
+	], result => {
+		assert.notEqual(result.status, 0)
+		assert.equal((result.output.match(/single property bag/g) ?? []).length, 5, result.output)
+	})
+})

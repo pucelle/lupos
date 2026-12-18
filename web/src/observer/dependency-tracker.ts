@@ -78,7 +78,13 @@ export function endTrack(meetsError: boolean = false) {
  * Normally you have no need to call this, compiler will insert statements calls `trackGet` automatically.
  * Note if one property is not empty string, you must ensure it's the key of `obj`.
  */
-export function trackGet(obj: object, ...properties: PropertyKey[]) {
+export function trackGet(obj: object | null | undefined, ...properties: PropertyKey[]) {
+
+	// A nullable property bag has no members to track until it is assigned.
+	if (obj == null) {
+		return
+	}
+
 	if (IN_DEV) {
 		debug_on_track_get(obj)
 	}

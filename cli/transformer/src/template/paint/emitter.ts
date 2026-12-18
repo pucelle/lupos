@@ -2,6 +2,7 @@ import ts from 'typescript'
 import {DeclarationScopeTree, Interpolator, Modifier, Packer, transformContext, VisitTree} from '../../core'
 import {ObservedChecker, TrackingAreaTree, TrackingAreaTypeMask, TrackingPatch} from '../../lupos'
 import {getControlValueIndex, getPaintCacheIndex, getPaintContentType, getPaintBindingArguments, getPaintRefAssignment, getPaintSlotName, rendersPaintContent, getPaintElementInfo, isPaintBinding, PAINT_INTERNAL_BINDINGS, HTMLAttribute, HTMLNode, HTMLNodeType, parseForHeader, parseForKey, parseForRenderer, TemplateBasis, TemplateSlotPlaceholder, trimText} from '../../lupos-ts-module'
+import {getExplicitProperties, trackMembersOf} from '../props'
 import {trackBranches, trackLoop} from '../control-tracking'
 
 
@@ -401,7 +402,7 @@ export class PaintTemplateEmitter extends TemplateBasis {
 				let excluded: string[] = []
 
 				if (attr.name === ':props' || attr.name === '?:props') {
-					excluded = node.attrs!.filter(item => item.name.startsWith('.')).map(item => item.name.slice(1))
+					excluded = getExplicitProperties(node)
 					if (info.text && info.children.length) {
 						excluded.push('text')
 					}
@@ -495,7 +496,7 @@ export class PaintTemplateEmitter extends TemplateBasis {
 
 				// Snapshotting setters need an assignment even when the input object is mutated in place.
 				if (name === 'layout') {
-					this.trackMembersOf(this.valueNodes[indices[0]])
+					trackMembersOf(this.valueNodes[indices[0]])
 				}
 			}
 			else {
@@ -555,7 +556,7 @@ export class PaintTemplateEmitter extends TemplateBasis {
 			let values = getPaintBindingArguments(this, this.valueNodes[index])
 			
 			if (name === 'props' && values.length) {
-				this.trackMembersOf(values[values.length - 1])
+				trackMembersOf(values[values.length - 1])
 			}
 
 			if (conditional) {
@@ -628,7 +629,7 @@ export class PaintTemplateEmitter extends TemplateBasis {
 			let input: ts.Expression
 			
 			if (members.every(array)) {
-				this.trackMembersOf(this.valueNodes[part.index])
+				trackMembersOf(this.valueNodes[part.index])
 				input = this.input(part.index)
 			}
 			else if (members.some(array) && ObservedChecker.getElementsObserved(value)) {
@@ -734,13 +735,6 @@ export class PaintTemplateEmitter extends TemplateBasis {
 		}
 		else {
 			return this.input(index)
-		}
-	}
-
-	/** Track mutable collection contents while the parent render tracker is active. */
-	private trackMembersOf(node: ts.Expression) {
-		if (ObservedChecker.getElementsObserved(node)) {
-			TrackingPatch.addCustomTracking(node, 'get', node, '')
 		}
 	}
 

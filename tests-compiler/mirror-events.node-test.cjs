@@ -6,6 +6,23 @@ const {checkMirror} = require('./mirror-test-helpers.cjs')
 const {repositoryRoot, compile} = require('./compiler-test-helpers.cjs')
 
 
+test('native handlers use the host type even when a component declares the event', () => {
+	checkMirror([
+		"import {Component, html} from 'lupos.html'",
+		'interface Events { click: (value: number) => void }',
+		'class Card extends Component<Events> {}',
+		'declare const Type: typeof Card',
+		'export const view = html`<Card @click=${n => n.toFixed()} @click.native.stop=${e => e.clientX} />',
+		'<${Type} @click.native=${e => e.button} @@click=${n => n.toFixed()} />',
+		'<input :on=${"keydown", e => e.key, undefined, ["native"]} />',
+		'<Card @click.native=${event => event.toFixed()} />`',
+	], errors => {
+		assert.equal(errors.length, 1, JSON.stringify(errors))
+		assert.equal(errors[0].text, 'toFixed')
+	})
+})
+
+
 test('checks component handlers and contextually types inline callbacks', () => {
 	checkMirror([
 		"import {Component, html} from 'lupos.html'",
@@ -68,12 +85,14 @@ test('reports mirror event errors once through the compiler and retains modifier
 			'interface Events { change: (value: number) => void }',
 			'class Card extends Component<Events> {}',
 			'export const result = html`<Card @change=${123} @@missing=${() => {}} />',
-			'<div @click=${123} @click.invalid=${() => {}} />`',
+			'<div @click=${123} @click.invalid=${() => {}} />',
+			'<Card @@change.native=${() => {}} /><div @tap.native=${() => {}} />`',
 		].join('\n'))
 
 		let result = compile(directory)
 		assert.notEqual(result.status, 0)
 		assert.equal((result.output.match(/error TS2345:/g) ?? []).length, 3, result.output)
+		assert.equal((result.output.match(/Modifier 'native' requires a DOM event/g) ?? []).length, 2, result.output)
 		assert.match(result.output, /Modifier 'invalid' is not supported/)
 		assert.doesNotMatch(result.output, /is not a event handler|does not support event/)
 	}
@@ -92,11 +111,12 @@ test('HTML :on checks event names, handlers, options and modifiers with the buil
 		'<div :on=${"keydown", e => e.clientX} />',
 		'<div :on=${"click", (e: KeyboardEvent) => e.key} />',
 		'<div :on=${"invalid-event", () => {}} />',
+		'<div :on=${"tap", () => {}, undefined, ["native"]} />',
 		'<div :on=${"click", () => {}, {becomeHoldAfterDuration: 10}} />',
 		'<div :on=${"click", () => {}, undefined, ["invalid-modifier"]} />`',
 	], errors => {
-		assert.equal(errors.length, 5, JSON.stringify(errors))
-		for (let text of ['clientX', 'KeyboardEvent', 'invalid-event', 'becomeHoldAfterDuration', 'invalid-modifier']) {
+		assert.equal(errors.length, 6, JSON.stringify(errors))
+		for (let text of ['clientX', 'KeyboardEvent', 'invalid-event', 'native', 'becomeHoldAfterDuration', 'invalid-modifier']) {
 			assert.ok(errors.some(error => error.text.includes(text)), JSON.stringify(errors))
 		}
 	})

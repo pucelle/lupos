@@ -63,6 +63,23 @@ export class PropertySlotParser extends SlotParserBase {
 		return 'element'
 	}
 
+	/** Invalidate the previous instance's comparison when a dynamic constructor changes. */
+	override outputInit() {
+		let latest = this.latestVariableNames?.find(name => name !== null)
+		
+		if (this.onDynamicComponent && latest) {
+			let index = TemplateSlotPlaceholder.getUniqueSlotIndex(this.node.tagName!)!
+			if (!this.template.values.isTransferableAt(index)) {
+				let factory = transformContext.factory
+
+				// A fresh sentinel also forces an initial assignment of undefined.
+				return factory.createAssignment(factory.createIdentifier(latest), factory.createObjectLiteralExpression())
+			}
+		}
+
+		return []
+	}
+
 	override outputUpdate() {
 		let target: ts.Identifier
 		let comVariableName = this.getRefedComponentName()!

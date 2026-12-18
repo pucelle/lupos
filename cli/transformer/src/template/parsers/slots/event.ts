@@ -57,6 +57,11 @@ export class EventSlotParser extends SlotParserBase {
 			return 'component'
 		}
 
+		// A native listener targets the host even when the component emits the same event.
+		if (this.modifiers?.includes('native')) {
+			return 'element'
+		}
+
 		let classDeclarations = [...this.template.resolveComponentDeclarations(this.node.tagName!)]
 		if (classDeclarations.length === 0) {
 			return 'element'

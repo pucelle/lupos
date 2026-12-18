@@ -162,7 +162,7 @@ export class TreeOutputHandler {
 
 		for (let i = 0; i < slots.length; i++) {
 			let slot = slots[i]
-			let attached = this.outputDynamicComponentAttached(slots, i, update)
+			let attached = this.outputDynamicComponentAttached(slots, i)
 			let attachedInitStatements = Packer.toStatements(attached.init.flat())
 			let initNodes = slot.outputInit(attachedInitStatements)
 			let moreInitNodes = slot.outputMoreInit()
@@ -175,6 +175,9 @@ export class TreeOutputHandler {
 				staticUpdate.push(updateNodes)
 			}
 
+			// Create or replace the component before updating its attached bindings.
+			update.push(...attached.update)
+			
 			i = attached.index
 			init.push(initNodes)
 			moreInit.push(moreInitNodes)
@@ -190,9 +193,9 @@ export class TreeOutputHandler {
 
 	private outputDynamicComponentAttached(
 		slots: SlotParserBase[],
-		index: number,
-		update: OutputNodes[]
+		index: number
 	) {
+		let update: OutputNodes[] = []
 		let slot = slots[index]
 		let init: OutputNodes[] = []
 		let moreInit: OutputNodes[] = []
@@ -227,6 +230,7 @@ export class TreeOutputHandler {
 
 		return {
 			index,
+			update,
 			init: [...init, ...moreInit, ...staticUpdate],
 		}
 	}

@@ -177,3 +177,24 @@ test('reports binding mirror diagnostics through the compiler and removes origin
 		fs.rmSync(projectDirectory, {recursive: true, force: true})
 	}
 })
+
+
+test('HTML :props checks writable native and component inputs and narrows guarded values', () => {
+	checkMirror([
+		"import {Component, html} from 'lupos.html'",
+		'class Badge extends Component { label = ""; readonly locked = true; clear() {} }',
+		'export function view(data: {label: string} | null, Type: typeof Badge) {',
+		' return html`<input :props=${{disabled: true}} /><Badge ?:props=${data, {label: data.label}} />',
+		' <input :props=${{value: 2}} /><Badge :props=${{label: false}} />',
+		' <Badge :props=${{locked: true}} /><Badge :props=${{clear: () => {}}} />',
+		' <Badge :props=${{missing: 0}} /><${Type} :props=${{label: "ok"}} />',
+		' <${Type} :props=${{unknownKey: 1}} />`',
+		'}',
+	], errors => {
+		assert.equal(errors.length, 6, JSON.stringify(errors, null, 2))
+		assert.equal(errors.filter(error => error.code === 2322).length, 2)
+		for (let key of ['locked', 'clear', 'missing', 'unknownKey']) {
+			assert.ok(errors.some(error => error.text === key), JSON.stringify(errors))
+		}
+	})
+})

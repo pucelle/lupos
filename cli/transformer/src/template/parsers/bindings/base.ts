@@ -227,13 +227,10 @@ export class BindingBase {
 		}
 	}
 
-	outputInit() {
+	/** Constructor arguments supplied by a template binding. */
+	protected constructorArguments() {
 		let nodeName = this.slot.getRefedNodeName()
 		let bindingParamCount = this.bindingClassParameterCount
-
-		let bindingClassName = LUPOS_KNOWN_INTERNAL_BINDINGS[this.name]
-			? LUPOS_KNOWN_INTERNAL_BINDINGS[this.name].name
-			: this.name
 
 		let bindingParams: ts.Expression[] = [transformContext.factory.createIdentifier(nodeName)]
 
@@ -249,6 +246,16 @@ export class BindingBase {
 				false
 			))
 		}
+
+		return bindingParams
+	}
+
+	outputInit() {
+		let bindingClassName = LUPOS_KNOWN_INTERNAL_BINDINGS[this.name]
+			? LUPOS_KNOWN_INTERNAL_BINDINGS[this.name].name
+			: this.name
+
+		let bindingParams = this.constructorArguments()
 
 		// new ClassBinding($node_0, ?context, ?modifiers)
 		let newBinding = transformContext.factory.createNewExpression(
@@ -266,7 +273,7 @@ export class BindingBase {
 		if (this.name === 'html' && this.node.tagName === 'template') {
 			init.push(transformContext.factory.createCallExpression(
 				transformContext.factory.createPropertyAccessExpression(
-					transformContext.factory.createIdentifier(nodeName),
+					bindingParams[0],
 					transformContext.factory.createIdentifier('setAttribute')
 				),
 				undefined,
