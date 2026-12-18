@@ -1,4 +1,5 @@
-import {Component, html, Binding, Part} from 'lupos.html'
+import {Component, html} from 'lupos.html'
+import type {Binding, Part} from 'lupos'
 import type {TemplateResult} from 'lupos.html'
 
 

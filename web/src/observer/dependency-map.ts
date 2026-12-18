@@ -25,7 +25,7 @@ export class DependencyMap {
 			this.dependencyMap.setSecond(updatable, deps)
 		}
 		else {
-			this.dependencyMap.deleteSecondOf(updatable)
+			this.deleteUpdatable(updatable)
 		}
 	}
 	
@@ -79,4 +79,3 @@ export class DependencyMap {
 		this.dependencyMap.deleteSecondOf(updatable)
 	}
 }
-

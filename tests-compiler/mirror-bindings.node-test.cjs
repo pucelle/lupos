@@ -7,7 +7,8 @@ const {checkMirror} = require('./mirror-test-helpers.cjs')
 
 test('checks binding constructors, modifiers, overloads, generics, and each update argument', () => {
 	checkMirror([
-		"import {Binding, html} from 'lupos.html'",
+		"import {Binding} from 'lupos'",
+		"import {html} from 'lupos.html'",
 		'class Pair implements Binding {',
 		' constructor(_el: Element, _context: unknown, _modifiers: ("good" | "fine")[] = []) {}',
 		' update(a: number, b: string): void;',
@@ -29,7 +30,8 @@ test('checks binding constructors, modifiers, overloads, generics, and each upda
 
 test('narrows conditional binding arguments and checks references in attribute order per element', () => {
 	checkMirror([
-		"import {Binding, Component, html} from 'lupos.html'",
+		"import {Binding} from 'lupos'",
+		"import {Component, html} from 'lupos.html'",
 		'class Show implements Binding { update(_value: string) {} showOnly = 1 }',
 		'class Other implements Binding { update(_value: number) {} otherOnly = 1 }',
 		'class Card extends Component { cardOnly = 1 }',
@@ -120,7 +122,7 @@ test('uses mirror symbol anchors for template-only binding imports', () => {
 			include: ['*.ts'],
 		}, null, '\t'))
 		fs.writeFileSync(path.join(projectDirectory, 'bindings.ts'), [
-			"import {Binding} from 'lupos.html'",
+			"import {Binding} from 'lupos'",
 			'export class Show implements Binding { update(_value: unknown) {} }',
 			'export class UnusedShow implements Binding { update(_value: unknown) {} }',
 		].join('\n'))
@@ -149,7 +151,8 @@ test('reports binding mirror diagnostics through the compiler and removes origin
 			include: ['src.ts'],
 		}))
 		let writeSource = template => fs.writeFileSync(path.join(projectDirectory, 'src.ts'), [
-			"import {Binding, Part, html} from 'lupos.html'",
+			"import {Binding, Part} from 'lupos'",
+			"import {html} from 'lupos.html'",
 			'class Show implements Binding, Part {',
 			' constructor(_el: Element, _context: unknown, _modifiers: ("good")[] = []) {}',
 			' update<T extends string>(value: T, callback: (value: T) => void) { callback(value) }',

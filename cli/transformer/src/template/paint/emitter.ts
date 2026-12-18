@@ -70,7 +70,7 @@ export class PaintTemplateEmitter extends TemplateBasis {
 				let index = getPaintCacheIndex(child)
 				if (index !== null) {
 					let slot = this.contentSlot(parent)
-					this.updates.push(this.call(slot, 'updateBranch', [this.input(index)]))
+					this.updateBlock('CacheBlock', slot, [this.input(index)])
 				}
 			}
 			else if (child.tagName === 'lu:await') {
@@ -147,7 +147,12 @@ export class PaintTemplateEmitter extends TemplateBasis {
 		})
 
 		let slot = this.contentSlot(parent, cache ? null : 'TemplateResult')
-		this.updates.push(this.call(slot, cache ? 'updateBranch' : 'update', [value]))
+		if (cache) {
+			this.updateBlock(selector === undefined ? 'CacheableIfBlock' : 'CacheableSwitchBlock', slot, [value])
+		}
+		else {
+			this.updates.push(this.call(slot, 'update', [value]))
+		}
 	}
 
 	/** Give the keyed body an independent maker even for a single child. */
@@ -161,11 +166,15 @@ export class PaintTemplateEmitter extends TemplateBasis {
 		let body = this.fragment(node)
 		let args: ts.Expression[] = [this.input(index), this.deferred(() => body.output())]
 
-		if (node.attrs?.some(attr => attr.name === 'cache')) {
-			args.push(this.f.createTrue())
-		}
+		let cache = node.attrs?.some(attr => attr.name === 'cache')
+		this.updateBlock(cache ? 'CacheableKeyedBlock' : 'KeyedBlock', slot, args)
+	}
 
-		this.updates.push(this.call(slot, 'updateKeyed', args))
+	/** The shared block owns its retained branches. Placement belongs to the paint slot. */
+	private updateBlock(name: string, slot: ts.Identifier, args: ts.Expression[]) {
+		let block = this.construct('Paint' + name, [slot])
+		this.parts.push(block)
+		this.updates.push(this.call(block, 'update', args))
 	}
 
 	/** A list marker participates in the Lupos queue and owns all rows before it. */
@@ -206,7 +215,11 @@ export class PaintTemplateEmitter extends TemplateBasis {
 
 		this.parts.push(block)
 		this.append(parent, block)
-		this.updates.push(this.call(block, 'setData', key ? [data, render, selector] : [data, render]))
+		this.updates.push(this.call(block, 'updateRenderFn', [render]))
+		if (key) {
+			this.updates.push(this.call(block, 'updateKey', [selector]))
+		}
+		this.updates.push(this.call(block, 'updateData', [data]))
 	}
 
 	/** A pending fragment shares the same movable range as the resolved value. */
@@ -216,11 +229,13 @@ export class PaintTemplateEmitter extends TemplateBasis {
 			return
 		}
 
-		let slot = this.contentSlot(parent)
+		let block = this.construct('PaintAwaitBlock')
+		this.parts.push(block)
+		this.append(parent, block)
 		let promise = this.input(index)
 		let pending = node.children.length ? this.fragment(node) : null
 		let value = pending ? this.deferred(() => pending.output()) : this.f.createNull()
-		this.updates.push(this.call(slot, 'updateAwait', [promise, value]))
+		this.updates.push(this.call(block, 'update', [promise, value]))
 	}
 
 	/** Fallback inputs are evaluated only for a missing name. */
@@ -252,11 +267,11 @@ export class PaintTemplateEmitter extends TemplateBasis {
 		let args: ts.Expression[] = parent ? [parent, marker] : []
 		
 		if (kind) {
-			Modifier.addImport('PaintSlotContentType', 'lupos.paint')
+			Modifier.addImport('SlotContentType', 'lupos')
 			if (!parent) {
 				args.push(this.f.createNull(), this.f.createNull())
 			}
-			args.push(this.f.createPropertyAccessExpression(this.f.createIdentifier('PaintSlotContentType'), kind))
+			args.push(this.f.createPropertyAccessExpression(this.f.createIdentifier('SlotContentType'), kind))
 		}
 
 		let slot = this.construct('PaintTemplateSlot', args)
@@ -356,7 +371,7 @@ export class PaintTemplateEmitter extends TemplateBasis {
 	/** Bind a runtime constructor to the same compiled setters and events as a static tag. */
 	private dynamicElement(node: HTMLNode, parent: ts.Identifier | null, info: PaintElementInfo) {
 		let slot = this.contentSlot(parent)
-		let block = this.construct('PaintDynamicComponent', [slot])
+		let block = this.construct('PaintDynamicComponentBlock', [slot])
 		let binder = this.nested()
 		let target = this.f.createIdentifier('$node')
 		
@@ -436,7 +451,7 @@ export class PaintTemplateEmitter extends TemplateBasis {
 		let conditional = attr.name.startsWith('?')
 		let name = attr.name.slice(conditional ? 2 : 1)
 		this.retainReference(name)
-		let binding = this.construct('PaintBindingPart', [
+		let binding = this.construct('PaintPartDelegator', [
 			this.f.createIdentifier(name), target, this.f.createIdentifier('$context'),
 		])
 		this.parts.push(binding)
@@ -483,7 +498,16 @@ export class PaintTemplateEmitter extends TemplateBasis {
 			}
 		}
 
-		let update = this.call(binding, 'update', [args])
+		let params = conditional
+			? [
+				this.f.createStrictInequality(args, this.f.createNull()),
+				this.f.createSpreadElement(this.f.createBinaryExpression(
+					args, ts.SyntaxKind.QuestionQuestionToken, this.f.createArrayLiteralExpression()
+				)),
+			]
+			: [this.f.createTrue(), ...(args as ts.ArrayLiteralExpression).elements]
+
+		let update = this.call(binding, 'update', params)
 		if (start === this.inputs.length) {
 			this.init.push(update)
 		}
@@ -732,7 +756,7 @@ export class PaintTemplateEmitter extends TemplateBasis {
 	/** Hoist initialization code and leave just the current tracked inputs at the call site. */
 	output(binder = false) {
 		Modifier.addImport('PaintTemplateMaker', 'lupos.paint')
-		Modifier.addImport('PaintTemplateResult', 'lupos.paint')
+		Modifier.addImport('PaintCompiledTemplateResult', 'lupos.paint')
 
 		let f = this.f
 		let fields: ts.ObjectLiteralElementLike[] = [
@@ -758,7 +782,7 @@ export class PaintTemplateEmitter extends TemplateBasis {
 		scope.addStatements([this.declare(maker, value, ts.NodeFlags.Const)])
 
 		let inputs = this.inputs.map(output => output())
-		return f.createNewExpression(f.createIdentifier('PaintTemplateResult'), undefined, [
+		return f.createNewExpression(f.createIdentifier('PaintCompiledTemplateResult'), undefined, [
 			maker, f.createArrayLiteralExpression(inputs), f.createThis(),
 		])
 	}

@@ -175,7 +175,7 @@ export class BindingBase {
 				this.template.addRefedDeclaration(decl)
 
 				if (bindingClass
-					&& transformContext.helper.class.isImplementedOf(bindingClass, 'Part', 'lupos.html')
+					&& transformContext.helper.class.isImplementedOf(bindingClass, 'Part', 'lupos')
 				) {
 					this.implementsPart = true
 				}

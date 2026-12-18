@@ -299,7 +299,7 @@ export namespace Modifier {
 			return undefined
 		}
 
-		if (!importDecl.importClause) {
+		if (!importDecl.importClause || importDecl.importClause.isTypeOnly) {
 			return undefined
 		}
 
@@ -322,8 +322,9 @@ export namespace Modifier {
 		}
 
 		for (let specifier of namedBindings.elements) {
-			let type = transformContext.helper.symbol.resolveDeclaration(specifier, transformContext.helper.isTypeDeclaration)
-			if (type) {
+			// A specialized constructor can also have a type alias with the same name.
+			let symbol = transformContext.helper.symbol.resolveSymbol(specifier.name, true)
+			if (specifier.isTypeOnly || symbol && !(symbol.flags & ts.SymbolFlags.Value)) {
 				removeOnce(specifier)
 			}
 		}

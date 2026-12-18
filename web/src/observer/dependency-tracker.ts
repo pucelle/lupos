@@ -18,6 +18,22 @@ const trackerStack: DependencyTracker[] = []
 let currentTracker: DependencyTracker | null = null
 
 
+/** Commit dependencies only after a successful render that still belongs to its owner. */
+export function runTracked<T>(target: Updatable, render: () => T, isValid?: () => boolean): T {
+	beginTrack(target)
+	let commit = false
+
+	try {
+		let result = render()
+		commit = !isValid || isValid()
+		return result
+	}
+	finally {
+		endTrack(!commit)
+	}
+}
+
+
 /** 
  * Begin to capture dependencies.
  * `updatable.willUpdate` will be called when any dependency get changed.

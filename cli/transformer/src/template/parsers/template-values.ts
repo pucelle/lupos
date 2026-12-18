@@ -1,7 +1,7 @@
 import ts from 'typescript'
 import {Interpolator, Packer, DeclarationScopeTree, Hashing, HashKey, transformContext} from '../../core'
 import {TreeParser} from './tree'
-import {TemplatePartType} from '../../lupos-ts-module'
+import {identifyTemplateContentType, TemplatePartType} from '../../lupos-ts-module'
 import {SlotContentType} from '../../enums'
 import {MutableConfig} from '../../core/helpers/mutable-state'
 
@@ -67,28 +67,8 @@ export class TemplateValues {
 		let helper = transformContext.helper
 		let type = helper.types.getMirroredType(valueNode)
 		let checker = helper.types.getMirroredTypeChecker(valueNode)
-		let typeText = checker ? helper.types.getTypeFullText(type!, checker) : null
-		let slotContentType: number | null = null
-
-		if (typeText === 'TemplateResult') {
-			slotContentType = SlotContentType.TemplateResult
-		}
-		else if (typeText === 'TemplateResult[]') {
-			slotContentType = SlotContentType.TemplateResultList
-		}
-		else if (typeText === 'string' || typeText === 'number'
-			|| type && helper.types.isNonNullableValueType(type)
-		) {
-			slotContentType = SlotContentType.Text
-		}
-		else if (typeText && /^(?:\w*?Element|Node|Comment|Text)$/.test(typeText)) {
-			slotContentType = SlotContentType.Node
-		}
-
-		// Should not specify fixed content type for promise,
-		// which's contents are always dynamic.
-
-		return slotContentType
+		let kind = identifyTemplateContentType(helper, type, 'html', checker)
+		return kind ? SlotContentType[kind] : null
 	}
 
 	/** 

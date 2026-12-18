@@ -11,10 +11,14 @@ const {repositoryRoot, compile} = require('./compiler-test-helpers.cjs')
 
 /** Small local contract so the compiler suite runs without a sibling paint checkout. */
 const PAINT_TYPES = `
-export class PaintTemplateResult {private resultBrand}
-export type PaintResolvedContent = string | number | boolean | PaintElement | PaintTemplateResult | null | undefined | readonly PaintContent[]
-export type PaintContent = PaintResolvedContent | Promise<PaintResolvedContent>
-export function paint(strings: TemplateStringsArray, ...values: unknown[]): PaintTemplateResult
+declare class CompiledTemplateResult<M> {readonly maker: M}
+export class PaintTemplateMaker {private makerBrand}
+export const PaintCompiledTemplateResult: typeof CompiledTemplateResult<PaintTemplateMaker>
+export type PaintCompiledTemplateResult = CompiledTemplateResult<PaintTemplateMaker>
+export {PaintCompiledTemplateResult as PaintTemplateResult}
+export type PaintPrimitiveRenderResult = string | number | boolean | PaintElement | PaintCompiledTemplateResult | null | undefined | readonly PaintRenderResult[]
+export type PaintRenderResult = PaintPrimitiveRenderResult | Promise<PaintPrimitiveRenderResult>
+export function paint(strings: TemplateStringsArray, ...values: unknown[]): PaintCompiledTemplateResult
 export class PaintElement {
 	private brand
 	layout: {grow?: number}
@@ -139,7 +143,10 @@ test('paint checks narrowed branches, loop scopes and caller-owned projection', 
 	], (result, read) => {
 		assert.equal(result.status, 0, result.output)
 		let js = read()
-		assert.match(js, /\.updateBranch\(/)
+		assert.match(js, /new PaintCacheableIfBlock\(/)
+		assert.match(js, /\.updateRenderFn\(/)
+		assert.match(js, /\.updateKey\(/)
+		assert.match(js, /\.updateData\(/)
 		assert.match(js, /new PaintProjection\(/)
 		assert.match(js, /\.project\(/)
 		assert.equal((js.match(/new PaintForBlock\(/g) ?? []).length, 3)
@@ -197,9 +204,10 @@ test('paint emits retained dynamic tags and narrows each lazy switch case', () =
 	], (result, read) => {
 		assert.equal(result.status, 0, result.output)
 		let js = read()
-		assert.equal((js.match(/new PaintDynamicComponent\(/g) ?? []).length, 2)
-		assert.match(js, /\.updateKeyed\(.+, true\)/)
-		assert.match(js, /\.updateBranch\(/)
+		assert.equal((js.match(/new PaintDynamicComponentBlock\(/g) ?? []).length, 2)
+		assert.match(js, /new PaintCacheableKeyedBlock\(/)
+		assert.match(js, /new PaintCacheableSwitchBlock\(/)
+		assert.match(js, /new PaintCacheBlock\(/)
 		assert.match(js, /\$node\.width = /)
 		assert.match(js, /new PaintEventBinding\(\$node/)
 		assert.doesNotMatch(js, /lupos\.html|document\.|paint`|lu:switch/)
@@ -235,7 +243,7 @@ test('paint rejects invalid constructors, unexpected children, unsupported HTML 
 			/Expected a named paint element/, /\.property, @event/, /Duplicate paint attribute/,
 			/parameter as key/, /Unsupported attribute on <lu:keyed>/, /must be contained in/,
 			/parameter as switch expression/, /parameter as case condition/, /must be the last child/,
-			/can only contain/, /requires a single template expression/, /PaintTemplateResult/, /Unsupported paint control/,
+			/can only contain/, /requires a single template expression/, /CompiledTemplateResult<PaintTemplateMaker>/, /Unsupported paint control/,
 		]) {
 			assert.match(result.output, pattern, result.output)
 		}
@@ -245,12 +253,13 @@ test('paint rejects invalid constructors, unexpected children, unsupported HTML 
 
 test('paint specializes nullable and homogeneous slots and leaves mixed values dynamic', () => {
 	compilePaint([
-		"import {paint, Rect, PaintTemplateResult} from 'lupos.paint'",
+		"import {paint, Rect, PaintCompiledTemplateResult, PaintTemplateResult} from 'lupos.paint'",
+		'export const resultConstructor = PaintTemplateResult',
 		'const SIZE = 9',
 		'declare const value: string | null',
 		'declare const rect: Rect | undefined',
-		'declare const row: PaintTemplateResult | null',
-		'declare const rows: readonly PaintTemplateResult[]',
+		'declare const row: PaintCompiledTemplateResult | null',
+		'declare const rows: readonly PaintCompiledTemplateResult[]',
 		'declare const nodes: Rect[]',
 		'declare const mixed: (Rect | string)[]',
 		'export const view = paint`<Rect .width=${SIZE} />${value}${rect}${row}${rows}${nodes}${mixed}`',
@@ -258,9 +267,11 @@ test('paint specializes nullable and homogeneous slots and leaves mixed values d
 		assert.equal(result.status, 0, result.output)
 		let js = read()
 		for (let kind of ['Text', 'Node', 'TemplateResult', 'TemplateResultList', 'NodeList']) {
-			assert.ok(js.includes('PaintSlotContentType.' + kind + ')'), js)
+			assert.ok(js.includes('SlotContentType.' + kind + ')'), js)
 		}
-		assert.equal((js.match(/PaintSlotContentType\./g) ?? []).length, 5)
+		assert.equal((js.match(/SlotContentType\./g) ?? []).length, 5)
+		assert.match(js, /import [^\n]*\bPaintTemplateResult\b[^\n]*from ['"]lupos\.paint['"]/)
+		assert.match(js, /import [^\n]*\bSlotContentType\b[^\n]*from ['"]lupos['"]/)
 		assert.match(js, /\.width = SIZE/)
 		assert.match(js, /\$previous\[0\] !== \$values\[0\]/)
 	})
@@ -283,9 +294,9 @@ test('paint emits named outlets, lazy bindings and pending content with mapped t
 	], (result, read) => {
 		assert.equal(result.status, 0, result.output)
 		let js = read()
-		assert.match(js, /new PaintBindingPart\(custom,/)
+		assert.match(js, /new PaintPartDelegator\(custom,/)
 		assert.match(js, /maybe \? \[maybe.n\] : null/)
-		assert.match(js, /\.updateAwait\(/)
+		assert.match(js, /new PaintAwaitBlock\(/)
 		assert.match(js, /\.has\("title"\)/)
 		assert.doesNotMatch(js, /lupos\.html|HTMLElement/)
 	})
@@ -407,4 +418,23 @@ test('the public transformer and editor entry points load from ES modules', asyn
 	assert.equal(typeof transform, 'function')
 	assert.equal(transform, require('lupos/transformer').default)
 	assert.equal(typeof getPaintTemplateDiagnostics, 'function')
+})
+
+
+test('mixed templates emit distinct imports for the same block', () => {
+	compilePaint([
+		"import {paint, Rect} from 'lupos.paint'",
+		"import {html} from 'lupos.html'",
+		'export function view(show: boolean) {',
+		' return [html`<lu:if ${show} cache><div></div></lu:if>`,',
+		'  paint`<lu:if ${show} cache><Rect /></lu:if>`]',
+		'}',
+	], (result, read) => {
+		assert.equal(result.status, 0, result.output)
+		let js = read()
+		assert.match(js, /new CacheableIfBlock\(/)
+		assert.match(js, /new PaintCacheableIfBlock\(/)
+		assert.match(js, /import [^\n]*\bPaintCacheableIfBlock\b[^\n]*from ['"]lupos\.paint['"]/)
+		assert.match(js, /import [^\n]*\bCacheableIfBlock\b[^\n]*from ['"]lupos\.html['"]/)
+	})
 })

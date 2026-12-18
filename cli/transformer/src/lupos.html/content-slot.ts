@@ -1,6 +1,7 @@
 import ts from 'typescript'
 import {createHash} from 'node:crypto'
 import {defineVisitor, Modifier, transformContext} from '../core'
+import {identifyTemplateContentType} from '../lupos-ts-module'
 import {SlotContentType} from '../enums'
 
 
@@ -52,24 +53,8 @@ defineVisitor(ts.SyntaxKind.ClassDeclaration, function(node: ts.ClassDeclaration
 		return
 	}
 
-	let typeText = transformContext.helper.types.getTypeFullText(renderType)
-	let slotType: SlotContentType | null = null
-
-	// Check Slot Type.
-	if (typeText === 'TemplateResult') {
-		slotType = SlotContentType.TemplateResult
-	}
-	else if (typeText === 'TemplateResult[]') {
-		slotType = SlotContentType.TemplateResultList
-	}
-	else if (typeText === 'string' || typeText === 'number'
-		|| transformContext.helper.types.isNonNullableValueType(renderType)
-	) {
-		slotType = SlotContentType.Text
-	}
-	else if (/^(?:\w*?Element|Node|Comment|Text)$/.test(typeText)) {
-		slotType = SlotContentType.Node
-	}
+	let kind = identifyTemplateContentType(transformContext.helper, renderType, 'html')
+	let slotType = kind ? SlotContentType[kind] : null
 
 	// Add a property `static SlotContentType = SlotContentType.xxx`.
 	if (slotType !== null) {

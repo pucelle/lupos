@@ -9,6 +9,7 @@ export enum SlotContentType {
 	Text = 2,
 	Node = 3,
 	Promise = 4,
+	NodeList = 5,
 }
 
 export enum PartPositionType {

@@ -1,0 +1,123 @@
+import {describe, expect, test, vi} from 'vitest'
+import {
+	AwaitBlock, CacheableKeyedBlock, CompiledTemplateResult, ForBlock, PerFrameTransition,
+	SlotContentType, Template, updateTemplateResultList,
+} from '../../web/src'
+
+
+/** Detached instance used to observe host-independent lifetime decisions. */
+class Instance extends Template<string> {
+	update = vi.fn()
+	dispose = vi.fn()
+}
+
+
+describe('Shared template runtime', () => {
+	test('keeps emitted HTML slot numbers stable', () => {
+		expect([
+			SlotContentType.TemplateResult, SlotContentType.TemplateResultList, SlotContentType.Text,
+			SlotContentType.Node, SlotContentType.Promise, SlotContentType.NodeList,
+		]).toEqual([0, 1, 2, 3, 4, 5])
+	})
+
+	test('a failed switch preserves the old keyed instance and releases only the new one', () => {
+		let create = vi.fn((maker: string, context: unknown) => new Instance(maker, context))
+		let place = vi.fn()
+		let block = new CacheableKeyedBlock<CompiledTemplateResult<string>, Instance>({
+			makeTemplate: create,
+			updateExternalTemplate: place,
+		})
+		let a = new CompiledTemplateResult('same', [1], {})
+		let b = new CompiledTemplateResult('same', [2], {})
+
+		block.update(1, a)
+		let first = create.mock.results[0].value
+		block.update(1, null)
+		place.mockImplementationOnce(() => { throw new Error('setter') })
+		expect(() => block.update(1, b)).toThrow('setter')
+		expect(create.mock.results[1].value.dispose).toHaveBeenCalledOnce()
+
+		block.update(1, a)
+		expect(place).toHaveBeenLastCalledWith(first, a.values)
+		expect(first.dispose).not.toHaveBeenCalled()
+		block.update(1, b)
+		expect(first.dispose).toHaveBeenCalledOnce()
+		block.dispose()
+		expect(create.mock.results[2].value.dispose).toHaveBeenCalledOnce()
+	})
+
+	test('positional updates retain the array and clean up failed replacements', () => {
+		let previous = [new Instance('a', null), new Instance('b', null)]
+		let results = ['a', 'b'].map(maker => new CompiledTemplateResult(maker, [1], null))
+		let replace = vi.fn((result: CompiledTemplateResult<string>) => new Instance(result.maker, result.context))
+		let ops = {replace, remove: (instance: Instance) => instance.dispose()}
+
+		expect(updateTemplateResultList(previous, results, ops)).toBe(previous)
+		expect(replace).not.toHaveBeenCalled()
+		results.reverse()
+		replace.mockImplementationOnce(() => new Instance('b', null))
+			.mockImplementationOnce(() => { throw new Error('failed') })
+		expect(() => updateTemplateResultList(previous, results, ops)).toThrow('failed')
+		expect(replace.mock.results[0].value.dispose).toHaveBeenCalledOnce()
+		expect(previous.every(item => !item.dispose.mock.calls.length)).toBe(true)
+	})
+
+	test('loops preserve host data timing and skip edits on renderer-only changes', () => {
+		let owner = {iid: 1, willUpdate: vi.fn(), update: vi.fn()}
+		let html = new ForBlock<number, number>(owner, null, 'template')
+		let paint = new ForBlock<number, number>(owner, null, 'occurrence')
+		let items = [2]
+		for (let loop of [html, paint]) {
+			loop.updateRenderFn(item => item)
+			loop.updateData(items)
+		}
+
+		items.push(2)
+		expect(html.renderItems(() => true).results).toEqual([2])
+		paint.commit(paint.renderItems(() => true).keys)
+		paint.updateRenderFn((item, index) => item + index)
+		let rendered = paint.renderItems(() => true)
+		expect(rendered.results).toEqual([2, 3])
+		expect(paint.getEdits(rendered.keys)).toBeNull()
+		paint.updateKey(item => item)
+		expect(() => paint.renderItems(() => true)).toThrow('Duplicate key')
+	})
+
+	test('replacing A with B and back to A settles once and ignores the stale rejection', async () => {
+		let a = Promise.withResolvers<number>()
+		let b = Promise.withResolvers<number>()
+		let resolved = vi.fn()
+		let rejected = vi.fn()
+		let block = new AwaitBlock<number>(resolved, rejected)
+
+		block.update(a.promise)
+		let first = block.pending
+		block.update(b.promise)
+		block.update(a.promise)
+		expect(block.pending).not.toBe(first)
+		b.reject(new Error('obsolete'))
+		a.resolve(3)
+		await Promise.resolve()
+		expect(resolved).toHaveBeenCalledExactlyOnceWith(3)
+		expect(rejected).not.toHaveBeenCalled()
+		expect(block.update(a.promise)).toBe(false)
+		expect(block.pending).toBeUndefined()
+	})
+
+	test('manual frames honor delay, cancellation and completion', async () => {
+		let transition = new PerFrameTransition<number>({duration: 100, delay: 10, easing: 'linear'}, true)
+		let first = transition.playBetween(0, 20)
+		transition.advance(9)
+		expect(transition.playing).toBe(false)
+		transition.advance(60)
+		expect(transition.currentValue).toBe(10)
+		transition.cancel()
+		expect(await first).toBe(false)
+
+		let second = transition.playTo(30)
+		transition.advance(110)
+		expect(await second).toBe(true)
+		expect(transition.currentValue).toBe(30)
+		expect(transition.running).toBe(false)
+	})
+})
