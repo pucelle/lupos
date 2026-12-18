@@ -72,29 +72,21 @@ export class TestOptimizing extends Component {
     }
     preventMergeIfForContinued() {
         let $written_0 = false;
-        let $written_1 = false;
-        try {
-            for (let i = 0; i < 1; i++) {
-                if (1) {
-                    if (i) {
-                        continue;
-                    }
-                    this.prop = { value: 2 };
-                    $written_0 = true;
+        for (let i = 0; i < 1; i++) {
+            if (1) {
+                if (i) {
+                    continue;
                 }
-                else {
-                    this.prop = { value: 2 };
-                    $written_1 = true;
-                }
+                this.prop = { value: 2 };
+                $written_0 = true;
+            }
+            else {
+                this.prop = { value: 2 };
+                $written_0 = true;
             }
         }
-        finally {
-            if ($written_0) {
-                trackSetOne(this, "prop");
-            }
-            if ($written_1) {
-                trackSetOne(this, "prop");
-            }
+        if ($written_0) {
+            trackSetOne(this, "prop");
         }
     }
     preventMergeIfOnlyBranch() {
@@ -219,18 +211,24 @@ export class TestOptimizing extends Component {
     }
     moveForIterationContentTrackingOuter() {
         let $tracked_0 = false;
+        let $receiver_0;
+        let $previous_0;
         for (let i = 0; i < 1; i++) {
             this.prop.value;
-            $tracked_0 || (trackGetOne(this, "prop"), trackGetOne(this.prop, "value"), $tracked_0 = true);
+            $tracked_0 || (trackGetOne(this, "prop"), $tracked_0 = true);
+            $previous_0 !== ($receiver_0 = this.prop) && trackGetOne($previous_0 = $receiver_0, "value");
         }
         return 0;
     }
     moveWhileIterationContentTrackingOuter() {
         let index = 0;
         let $tracked_0 = false;
+        let $receiver_0;
+        let $previous_0;
         while (index < 1) {
             this.prop.value;
-            $tracked_0 || (trackGetOne(this, "prop"), trackGetOne(this.prop, "value"), $tracked_0 = true);
+            $tracked_0 || (trackGetOne(this, "prop"), $tracked_0 = true);
+            $previous_0 !== ($receiver_0 = this.prop) && trackGetOne($previous_0 = $receiver_0, "value");
         }
         return 0;
     }
@@ -253,8 +251,11 @@ export class TestOptimizing extends Component {
     moveArrayMapContentTrackingOuter() {
         let a = [0];
         let $tracked_0 = false;
+        let $receiver_0;
+        let $previous_0;
         a.map(v => {
-            $tracked_0 || (trackGetOne(this, "prop"), trackGetOne(this.prop, "value"), $tracked_0 = true);
+            $tracked_0 || (trackGetOne(this, "prop"), $tracked_0 = true);
+            $previous_0 !== ($receiver_0 = this.prop) && trackGetOne($previous_0 = $receiver_0, "value");
             return v + this.prop.value;
         });
         return 0;

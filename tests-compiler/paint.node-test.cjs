@@ -740,6 +740,53 @@ test('folds escaped HTML text and attributes and preserves dynamic markup and ou
 })
 
 
+test('groups only compatible component inputs in HTML and Paint', () => {
+	let fixture = path.join(repositoryRoot, 'tests/src/template/slots/grouped-inputs.ts')
+	compilePaint([
+		fs.readFileSync(fixture, 'utf8'),
+		"import {paint, Row} from 'lupos.paint'",
+		'class Card extends Row {',
+		' width = 0',
+		' set changed(n: number) {this.width = n}',
+		'}',
+		'export function draw(n: number) {',
+		' return paint`<Card .width=${n} .gap=${n} .changed=${n} /><Card .gap=${n} />`',
+		'}',
+	], (result, read) => {
+		assert.equal(result.status, 0, result.output)
+		let js = read()
+		assert.equal((js.match(/trackSet\(\$com_\d+, "width", "height"\)/g) ?? []).length, 1)
+		assert.match(js, /trackGetOne\(this, "_size"\)/)
+		assert.match(js, /trackSetOne\(this, "_size"\)/)
+		assert.doesNotMatch(js, /trackSetOne\(\$com_\d+, "size"\)/)
+		assert.match(js, /trackSetOne\(\$com_\d+, "offset"\)/)
+		assert.match(js, /trackSet\(\$paint_0, "width", "gap"\)/)
+		assert.match(js, /trackSetOne\(\$paint_1, "gap"\)/)
+		assert.doesNotMatch(js, /trackSetOne\(\$paint_0, "changed"\)/)
+	})
+})
+
+
+test('component member caches respect a tag shadowed by a local class', () => {
+	compilePaint([
+		"import {Component, html} from 'lupos.html'",
+		'class Card extends Component { width = 0; height = 0 }',
+		'export function fields(n: number) {',
+		' return html`<Card .width=${n} .height=${n} />`',
+		'}',
+		'export function accessors(n: number) {',
+		' class Card extends Component {width = 0; set height(n: number) {this.width = n} }',
+		' return html`<Card .width=${n} .height=${n} />`',
+		'}',
+	], (result, read) => {
+		assert.equal(result.status, 0, result.output)
+		let js = read()
+		assert.equal((js.match(/trackSet\(\$com_\d+, "width", "height"\)/g) ?? []).length, 1)
+		assert.match(js, /trackSetOne\(\$com_\d+, "height"\)/)
+	})
+})
+
+
 test('initializes every latest value at declaration without initializing component references', () => {
 	compilePaint([
 		"import {Component, html} from 'lupos.html'",

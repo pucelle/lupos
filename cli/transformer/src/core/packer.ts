@@ -210,7 +210,10 @@ export namespace Packer {
 		else if (ts.isBinaryExpression(parent)) {
 			if ((parent.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
 				|| parent.operatorToken.kind === ts.SyntaxKind.BarBarToken
-				|| parent.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken)
+				|| parent.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken
+				|| parent.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandEqualsToken
+				|| parent.operatorToken.kind === ts.SyntaxKind.BarBarEqualsToken
+				|| parent.operatorToken.kind === ts.SyntaxKind.QuestionQuestionEqualsToken)
 			) {
 				if (node === parent.left
 					|| node === parent.right
@@ -399,6 +402,17 @@ export namespace Packer {
 		return nodes.map(n => toStatement(n))
 	}
 
+
+	/** Type annotations and grouping have no runtime effect. */
+	export function unwrapExpression(node: ts.Expression): ts.Expression {
+		while (ts.isParenthesizedExpression(node) || ts.isAsExpression(node)
+			|| ts.isSatisfiesExpression(node) || ts.isNonNullExpression(node)
+			|| ts.isTypeAssertionExpression(node)) {
+			node = node.expression
+		}
+
+		return node
+	}
 
 	/** 
 	 * Convert code to output by combining multiple ways of describing a node to a unique way.

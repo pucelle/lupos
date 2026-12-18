@@ -9,21 +9,9 @@ export interface FixedEntry {
 }
 
 
-/** Type annotations and grouping have no runtime effect. */
-function unwrapExpression(node: ts.Expression): ts.Expression {
-	while (ts.isParenthesizedExpression(node) || ts.isAsExpression(node)
-		|| ts.isSatisfiesExpression(node) || ts.isNonNullExpression(node)
-		|| ts.isTypeAssertionExpression(node)) {
-		node = node.expression
-	}
-
-	return node
-}
-
-
 /** Keep computed, duplicate and specially ordered integer keys on the runtime path. */
 export function fixedEntries(node: ts.Expression, excluded: readonly string[] = []): FixedEntry[] | null {
-	node = unwrapExpression(node)
+	node = Packer.unwrapExpression(node)
 	if (!ts.isObjectLiteralExpression(node)) {
 		return null
 	}
@@ -58,7 +46,8 @@ export function fixedEntries(node: ts.Expression, excluded: readonly string[] = 
 
 /** A closed literal can run in a maker without reading the render scope. */
 export function isStaticLiteral(node: ts.Expression, objects = false): boolean {
-	node = unwrapExpression(node)
+	node = Packer.unwrapExpression(node)
+
 	if (ts.isStringLiteralLike(node) || ts.isNumericLiteral(node)
 		|| node.kind === ts.SyntaxKind.TrueKeyword || node.kind === ts.SyntaxKind.FalseKeyword
 		|| node.kind === ts.SyntaxKind.NullKeyword) {
@@ -92,7 +81,8 @@ export function isStaticLiteral(node: ts.Expression, objects = false): boolean {
 
 /** Reusing an expression must not consume a second call, getter, write or allocation. */
 export function canReuseValue(node: ts.Expression): boolean {
-	node = unwrapExpression(node)
+	node = Packer.unwrapExpression(node)
+
 	if (ts.isIdentifier(node) || node.kind === ts.SyntaxKind.ThisKeyword || isStaticLiteral(node)) {
 		return true
 	}
@@ -108,9 +98,10 @@ export function canReuseValue(node: ts.Expression): boolean {
 
 /** Fold closed arithmetic without evaluating user code or changing signed zero. */
 export function foldLiteral(node: ts.Expression): ts.Expression {
-	node = unwrapExpression(node)
+	node = Packer.unwrapExpression(node)
+	
 	if (ts.isConditionalExpression(node)) {
-		let test = unwrapExpression(node.condition)
+		let test = Packer.unwrapExpression(node.condition)
 		if (test.kind === ts.SyntaxKind.TrueKeyword || test.kind === ts.SyntaxKind.FalseKeyword) {
 			return foldLiteral(test.kind === ts.SyntaxKind.TrueKeyword ? node.whenTrue : node.whenFalse)
 		}

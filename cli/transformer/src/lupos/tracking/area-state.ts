@@ -1,11 +1,41 @@
 import ts from 'typescript'
 import {TrackingArea} from './area'
 import {TrackingAreaTree, TrackingAreaTypeMask} from './area-tree'
-import {transformContext} from '../../core'
+import {defineSessionState, defineSourceFilePrepass, transformContext} from '../../core'
 import {FlowInterruptionTypeMask, TrackingHelper} from './helper'
 
 
 const LIFE_METHOD_NAMES: ReadonlySet<string> = new Set(['onCreated', 'onConnected', 'onWillDisconnect'])
+
+
+/** Bare calls disable automatic tracking only in the body that executes them. */
+const MANUAL_CALLS = new Set(['trackGet', 'trackSet', 'trackGetOne', 'trackSetOne'])
+const manualFunctions = defineSessionState('ManualTracking', () => new WeakSet<ts.Node>())
+
+
+defineSourceFilePrepass({
+	kinds: [ts.SyntaxKind.CallExpression],
+	enter(node: ts.CallExpression) {
+		if (!ts.isIdentifier(node.expression)
+			|| !MANUAL_CALLS.has(node.expression.text)
+			|| !MANUAL_CALLS.has(transformContext.helper.getFullText(node.expression))
+		) {
+			return
+		}
+
+		// Match findInstantlyRunInward's function boundaries and exclude parameters.
+		for (let child: ts.Node = node, parent = node.parent; parent; child = parent, parent = parent.parent) {
+			let boundary = transformContext.helper.isFunctionLike(parent)
+			if ((boundary || ts.isSetAccessorDeclaration(parent)) && (parent as ts.FunctionLikeDeclaration).body === child) {
+				manualFunctions().add(parent)
+			}
+
+			if (boundary) {
+				break
+			}
+		}
+	},
+})
 
 
 export class TrackingAreaState {
@@ -44,6 +74,9 @@ export class TrackingAreaState {
 
 	/** A repeated part can resume in a new update cycle. */
 	isSuspendingIteration = false
+
+	/** A labeled jump can bypass the statement following this loop. */
+	hasEscapingJump = false
 
 	constructor(area: TrackingArea) {
 		this.area = area
@@ -152,21 +185,7 @@ export class TrackingAreaState {
 			return parent.state.stopAnyTracking ?? false
 		}
 
-		let body = (node as ts.FunctionLikeDeclaration).body
-		if (!body) {
-			return false
-		}
-
-		// Manual tracking only suppresses automatic tracking in its own function.
-		return !!transformContext.helper.findInstantlyRunInward(body, (descendant): descendant is ts.CallExpression => {
-			if (!ts.isCallExpression(descendant)) {
-				return false
-			}
-
-			let fnName = transformContext.helper.getFullText(descendant.expression)
-			return fnName === 'trackGet'
-				|| fnName === 'trackSet'
-		})
+		return manualFunctions().has(node)
 	}
 
 	private checkEffectDecorated(): boolean {

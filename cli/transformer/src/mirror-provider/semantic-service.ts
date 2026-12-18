@@ -11,6 +11,16 @@ export interface MirrorSemanticContext {
 	sourceFile: ts.SourceFile
 	checker: ts.TypeChecker
 	nodes: Map<string, ts.Node> | null
+	copies?: CopiedSpan[]
+}
+
+/** Equal-length copy with its original tie-break order and prefix maximum end. */
+interface CopiedSpan {
+	start: number
+	end: number
+	offset: number
+	order: number
+	maxEnd: number
 }
 
 /** A resolved node must always be queried with its owning checker. */
@@ -67,6 +77,9 @@ export class MirrorSemanticService {
 	 * while the shared mirror Program is still being constructed.
 	 */
 	private documents = new WeakMap<ts.SourceFile, MirrorDocument | null>()
+
+	/** Mapped and native results belong to this Program revision only. */
+	private resolutions = new WeakMap<ts.Node, MappedSemanticNode>()
 
 	/** Whether the builder's affected-file diagnostics queue has been drained. */
 	private diagnosticsInitialized: boolean = false
@@ -203,32 +216,71 @@ export class MirrorSemanticService {
 
 	/** Resolve a complete node span; ordinary nodes retain their original checker. */
 	resolveNode(node: ts.Node): MappedSemanticNode {
+		let cached = this.resolutions.get(node)
+		if (cached) {
+			return cached
+		}
+
 		let source = node.getSourceFile()
 		let context = source ? this.getContext(source) : null
+		let mirrored = context && this.findCopy(context, node, node.getStart(source))
+		let result: MappedSemanticNode
 
-		if (context) {
-			let start = node.getStart(source)
-			let nodes = this.getNodes(context)
+		if (context && mirrored) {
+			result = {node: mirrored, checker: context.checker}
+		}
+		else {
+			this.originalChecker ??= this.program.getTypeChecker()
+			result = {node, checker: this.originalChecker}
+		}
 
-			let mappings = context.document.mappings.filter(mapping =>
-				mapping.kind === 'copied-expression'
-				&& mapping.originalStart <= start
-				&& mapping.originalEnd >= node.end
-				&& mapping.mirrorEnd - mapping.mirrorStart === mapping.originalEnd - mapping.originalStart
-			).sort((a, b) => a.originalEnd - a.originalStart - (b.originalEnd - b.originalStart))
+		if (source && node.pos >= 0) {
+			this.resolutions.set(node, result)
+		}
 
-			for (let mapping of mappings) {
-				let offset = mapping.mirrorStart - mapping.originalStart
-				let mirrored = nodes.get(nodeKey(start + offset, node.end + offset, node.kind))
+		return result
+	}
 
-				if (mirrored) {
-					return {node: mirrored, checker: context.checker}
-				}
+	/** Prefer the shortest enclosing copy that contains an exact node of the same kind. */
+	private findCopy(context: MirrorSemanticContext, node: ts.Node, start: number) {
+		let copies = context.copies ??= indexCopies(context.document)
+		let low = 0
+		let high = copies.length
+
+		while (low < high) {
+			let mid = (low + high) >>> 1
+			if (copies[mid].start <= start) {
+				low = mid + 1
+			}
+			else {
+				high = mid
 			}
 		}
 
-		this.originalChecker ??= this.program.getTypeChecker()
-		return {node, checker: this.originalChecker}
+		let best: ts.Node | undefined
+		let width = Infinity
+		let order = Infinity
+
+		// Earlier spans may overlap or contain the current one.
+		for (let i = low - 1; i >= 0 && copies[i].maxEnd >= node.end; i--) {
+			let copy = copies[i]
+			let size = copy.end - copy.start
+
+			if (copy.end < node.end || size > width || size === width && copy.order > order) {
+				continue
+			}
+
+			let key = nodeKey(start + copy.offset, node.end + copy.offset, node.kind)
+			let match = this.getNodes(context).get(key)
+
+			if (match) {
+				best = match
+				width = size
+				order = copy.order
+			}
+		}
+
+		return best
 	}
 
 	/** Build the exact-node index only when a mapped type query needs it. */
@@ -255,6 +307,26 @@ export class MirrorSemanticService {
 		let resolved = this.resolveNode(node)
 		return {...resolved, type: resolved.checker.getTypeAtLocation(resolved.node)}
 	}
+}
+
+
+/** Index translations without reordering the mappings used by diagnostics. */
+function indexCopies(document: MirrorDocument): CopiedSpan[] {
+	let copies: CopiedSpan[] = []
+	
+	for (let mapping of document.mappings) {
+		let {originalStart: start, originalEnd: end, mirrorStart, mirrorEnd} = mapping
+		if (mapping.kind === 'copied-expression' && end - start === mirrorEnd - mirrorStart) {
+			copies.push({start, end, offset: mirrorStart - start, order: copies.length, maxEnd: end})
+		}
+	}
+
+	copies.sort((a, b) => a.start - b.start)
+	for (let i = 1; i < copies.length; i++) {
+		copies[i].maxEnd = Math.max(copies[i].end, copies[i - 1].maxEnd)
+	}
+
+	return copies
 }
 
 

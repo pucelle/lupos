@@ -1,6 +1,7 @@
 import ts from 'typescript'
 import {Interpolator, Modifier, Packer, transformContext, VisitTree} from '../../core'
-import {groupBy} from '../../utils'
+import {CapturedHashing} from './captured-hashing'
+import {TrackingReferences} from './references'
 import type {CapturedItem} from './capturer'
 
 
@@ -21,22 +22,74 @@ interface TrackingExpression {
 }
 
 
+/** Emit a grouped call after receiver normalization and optional-chain handling. */
+type TrackingCall = (type: 'get' | 'set', receiver: ts.Expression, keys: ts.Expression[]) => ts.Expression
+
+/** One receiver with unique keys in their original order. */
+interface TrackingGroup {
+	first: TrackingExpression
+	keys: Map<string | number, ts.Expression>
+}
+
+
 export namespace AccessGrouper {
 
-	/** Add a tracking import before deferred expressions are output. */
-	export function addImport(type: 'get' | 'set') {
-		Modifier.addImport(type === 'get' ? 'trackGet' : 'trackSet', 'lupos')
-	}
-
 	/** Group captured receivers and keys into tracking calls. */
-	export function makeExpressions(items: CapturedItem[], type: 'get' | 'set', atNode?: ts.Node): ts.Expression[] {
-		let expressions = items.map(item => makeTrackingExpression(item, atNode))
-		let grouped = groupExpressions(expressions)
-		return grouped.map(group => createGroupedExpression(group, type))
+	export function makeExpressions(
+		items: CapturedItem[],
+		type: 'get' | 'set',
+		atNode?: ts.Node,
+		call: TrackingCall = createCall
+	): ts.Expression[] {
+		if (!items.length) {
+			return []
+		}
+
+		if (items.length === 1) {
+			let entry = makeTrackingExpression(items[0], type, atNode)
+			return [createGroupedExpression(entry, [entry.key], type, call)]
+		}
+
+		let groups = new Map<number | string, TrackingGroup>()
+
+		for (let item of items) {
+			let entry = makeTrackingExpression(item, type, atNode)
+			let hash = CapturedHashing.hash(item)
+			let flags = Number(entry.optional) * 2 + Number(entry.guarded)
+
+			// Replaced references can have different temporaries for identical source expressions.
+			let receiver = item.referencedAtInternal && TrackingReferences.hasInternalReferenced(item.exp)
+				? flags + ':' + transformContext.helper.getFullText(entry.exp).trim()
+				: hash.expHashKey * 4 + flags
+
+			let group = groups.get(receiver)
+			if (!group) {
+				group = {first: entry, keys: new Map()}
+				groups.set(receiver, group)
+			}
+
+			if (group.keys.has('')) {
+				continue
+			}
+
+			let key = ts.isStringLiteral(entry.key) && entry.key.text === '' ? ''
+				: typeof item.key === 'object' && item.referencedAtInternal && TrackingReferences.hasInternalReferenced(item.key)
+					? transformContext.helper.getFullText(entry.key)
+				: hash.keyHashKey!
+
+			if (key === '') {
+				group.keys.clear()
+			}
+			if (!group.keys.has(key)) {
+				group.keys.set(key, entry.key)
+			}
+		}
+
+		return Array.from(groups.values(), group => createGroupedExpression(group.first, [...group.keys.values()], type, call))
 	}
 
 	/** Output references and normalize the receiver and key independently. */
-	function makeTrackingExpression(item: CapturedItem, atNode?: ts.Node): TrackingExpression {
+	function makeTrackingExpression(item: CapturedItem, type: 'get' | 'set', atNode?: ts.Node): TrackingExpression {
 		let exp = Interpolator.outputReplaceableChildren(item.exp) as ts.Expression
 		let key: ts.Expression
 
@@ -53,7 +106,7 @@ export namespace AccessGrouper {
 		return {
 			exp: Packer.normalize(simplify(exp), true) as ts.Expression,
 			key: Packer.normalize(simplify(key), true) as ts.Expression,
-			optional: item.optional,
+			optional: item.optional && (type === 'set' || typeof item.key === 'object'),
 			guarded: isReceiverGuardedAt(item.node, atNode),
 		}
 	}
@@ -104,41 +157,22 @@ export namespace AccessGrouper {
 		return ts.visitEachChild(node, simplify as ts.Visitor, transformContext.transformationContext)
 	}
 
-	/** Group receivers with the same expression and optional state. */
-	function groupExpressions(items: TrackingExpression[]): TrackingExpression[][] {
-		let grouped = groupBy(items, item => {
-			let key = transformContext.helper.getFullText(item.exp).trim()
-
-			if (item.optional) {
-				key += '?.'
-			}
-
-			if (item.guarded) {
-				key += ':guarded'
-			}
-
-			return [key, item]
-		})
-
-		return [...grouped.values()]
-	}
-
 	/** Create a tracking call and preserve its optional-chain guard. */
-	function createGroupedExpression(items: TrackingExpression[], type: 'get' | 'set'): ts.Expression {
-		let item = items[0]
+	function createGroupedExpression(
+		item: TrackingExpression,
+		keys: ts.Expression[],
+		type: 'get' | 'set',
+		call: TrackingCall
+	): ts.Expression {
 		let optionalExp: ts.Expression | null = !item.guarded && item.optional ? item.exp : null
 
-		if (!item.guarded && !optionalExp && transformContext.helper.access.isAccess(item.exp)) {
+		let needsGuard = type === 'set' || keys.some(key => !ts.isLiteralExpression(key))
+		if (needsGuard && !item.guarded && !optionalExp && transformContext.helper.access.isAccess(item.exp)) {
 			optionalExp = transformContext.helper.access.getOptionalChainingExp(item.exp)
 		}
 
-		let parameters = createParameters(items, item.guarded || !!optionalExp)
-
-		let tracking = transformContext.factory.createCallExpression(
-			transformContext.factory.createIdentifier(type === 'get' ? 'trackGet' : 'trackSet'),
-			undefined,
-			parameters
-		)
+		let exp = item.guarded || optionalExp ? removeGuardedOptionalChain(item.exp) : item.exp
+		let tracking = call(type, Packer.removeAccessComments(exp), keys.map(key => Packer.removeAccessComments(key)))
 
 		if (optionalExp) {
 			return transformContext.factory.createBinaryExpression(
@@ -152,25 +186,17 @@ export namespace AccessGrouper {
 		}
 	}
 
-	/** Deduplicate keys and let a whole-object dependency cover all other keys. */
-	function createParameters(items: TrackingExpression[], guarded: boolean): ts.Expression[] {
-		let grouped = groupBy(items, item => [getKeyText(item.key), item])
-		let keys = [...grouped.values()].map(group => group[0].key)
-		let emptyKey = keys.find(key => ts.isStringLiteral(key) && key.text === '')
-
-		if (emptyKey) {
-			keys = [emptyKey]
+	/** Select the fixed-arity helper only after the final keys are known. */
+	export function createCall(type: 'get' | 'set', receiver: ts.Expression, keys: ts.Expression[]) {
+		let name = type === 'get' ? 'trackGet' : 'trackSet'
+		if (keys.length === 1) {
+			name += 'One'
 		}
 
-		let exp = items[0].exp
-		if (guarded) {
-			exp = removeGuardedOptionalChain(exp)
-		}
+		Modifier.addImport(name, 'lupos')
+		let f = transformContext.factory
 
-		return [
-			Packer.removeAccessComments(exp),
-			...keys.map(key => Packer.removeAccessComments(key)),
-		]
+		return f.createCallExpression(f.createIdentifier(name), undefined, [receiver, ...keys])
 	}
 
 	/** Remove receiver-chain guards already satisfied outside the call, leaving computed keys untouched. */
@@ -194,12 +220,4 @@ export namespace AccessGrouper {
 		}
 	}
 
-	/** Compare literal keys independently of their source quote style. */
-	function getKeyText(key: ts.Expression): string {
-		if (ts.isStringLiteral(key)) {
-			return JSON.stringify(key.text)
-		}
-
-		return transformContext.helper.getFullText(key)
-	}
 }

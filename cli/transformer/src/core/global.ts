@@ -1,7 +1,7 @@
 import ts from 'typescript'
 import {CompilerDiagnosticModifier, TransformerExtras} from '../../../compiler/out/patch'
 import {helperOfContext, TemplateSlotPlaceholder, setFingerPrintSalt} from '../lupos-ts-module'
-import {TransformSession} from './transform-session'
+import {createTransformSessionStateKey, TransformSession} from './transform-session'
 import {createTemplateTypeQuery} from '../mirror-provider/template-type-query'
 
 
@@ -32,6 +32,13 @@ export class TransformContext {
 
 export let transformContext: TransformContext
 export let transformSession: TransformSession
+
+
+/** Define a lazy state accessor whose contents belong to the active source file. */
+export function defineSessionState<T>(name: string, create: () => T) {
+	let key = createTransformSessionStateKey<T>(name)
+	return () => transformSession.getState(key, create)
+}
 
 
 /** After enter the transformer. */

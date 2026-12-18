@@ -2,7 +2,7 @@ import ts from 'typescript'
 import {DeclarationScopeTree, InterpolationPosition, Packer, transformContext, VisitTree} from '../../core'
 import {TrackingArea} from './area'
 import {TrackingRange, TrackingRanges} from './ranges'
-import {ListMap} from '../../lupos-ts-module'
+import {getTrackingTraversal, TrackingTraversal} from './traversal'
 import {TrackingPatch} from './patch'
 import {TrackingHelper} from './helper'
 
@@ -107,235 +107,248 @@ export interface TrackingAreaTargetPosition{
 
 export namespace TrackingAreaTree {
 
-	let stack: (TrackingArea | null)[] = []
-	
-	export let current: TrackingArea | null = null
-
-	/** Visit index -> area list. */
-	const AreaMap: ListMap<ts.Node, TrackingArea> = new ListMap()
-
-	/** Visit index -> area list. */
-	const SpecifiedAdditionalAreaType: Map<ts.Node, 0 | TrackingAreaTypeMask> = new Map()
-
-
-	/** Initialize before visiting a new source file. */
-	export function init() {
-		stack = []
-		current = null
-		AreaMap.clear()
-		SpecifiedAdditionalAreaType.clear()
-	}
-
-	/** Specifies additional type for a node. */
+	/** Add a template-specific area type without allocating a map in ordinary files. */
 	export function specifyType(node: ts.Node, additionalType: TrackingAreaTypeMask | 0) {
-		SpecifiedAdditionalAreaType.set(node, additionalType)
+		let state = getTrackingTraversal()
+		state.additionalTypes ??= new Map()
+		state.additionalTypes.set(node, additionalType)
 	}
 
+	/** Start enclosing ranges before the node's own area. */
+	export function enterNode(node: ts.Node): boolean {
+		let state = getTrackingTraversal()
+		let ranges = state.rangesByStart?.get(node)
 
-	/** Check tracking area type of a node. */
-	export function checkType(node: ts.Node): TrackingAreaTypeMask | 0 {
-		let parent = node.parent
-		let type = 0
-
-		// Source file
-		if (ts.isSourceFile(node)) {
-			type |= TrackingAreaTypeMask.SourceFile
-		}
-
-		// Class
-		else if (ts.isClassLike(node)) {
-			type |= TrackingAreaTypeMask.Class
-		}
-
-		// Function like
-		else if (transformContext.helper.isFunctionLike(node)) {
-			type |= TrackingAreaTypeMask.FunctionLike
-
-			if (transformContext.helper.isInstantlyRunFunction(node) || TrackingPatch.isForceInstantlyRun(node)) {
-				type |= TrackingAreaTypeMask.InstantlyRunFunction
+		if (ranges) {
+			for (let range of ranges) {
+				TrackingAreaTree.createArea(range.areaType, node, range, state)
 			}
 		}
 
-		// For `if...else if...`
-		else if (ts.isIfStatement(node)) {
-			type |= TrackingAreaTypeMask.Conditional
+		let type = checkType(node, state)
+		if (type) {
+			TrackingAreaTree.createArea(type, node, null, state)
 		}
 
-		// `a ? b : c`
-		else if (ts.isConditionalExpression(node)) {
-			type |= TrackingAreaTypeMask.Conditional
+		return !!type
+	}
+
+	/** Combine the node's own role with the role assigned by its parent and template. */
+	function checkType(node: ts.Node, state: TrackingTraversal): TrackingAreaTypeMask | 0 {
+		let type = ownType(node) | (state.additionalTypes?.get(node) ?? 0)
+		if (node.parent) {
+			type |= childType(node)
 		}
 
-		//  `a && b`, `a || b`, `a ?? b`
-		else if (ts.isBinaryExpression(node)
-			&& (
-				node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
-				|| node.operatorToken.kind === ts.SyntaxKind.BarBarToken
-				|| node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken
-			)
-		) {
-			type |= TrackingAreaTypeMask.Conditional
-		}
-
-		// `switch(...) {...}`
-		else if (ts.isSwitchStatement(node)) {
-			type |= TrackingAreaTypeMask.Switch
-		}
-
-		// `case ...`, `default ...`.
-		else if (ts.isCaseOrDefaultClause(node)) {
-			type |= TrackingAreaTypeMask.CaseDefault
-		}
-
-		// Iteration
-		else if (ts.isForOfStatement(node)
-			|| ts.isForInStatement(node)
-			|| ts.isForStatement(node)
-			|| ts.isWhileStatement(node)
-			|| ts.isDoStatement(node)
-		) {
-			type |= TrackingAreaTypeMask.Iteration
-		}
-
-		// Flow stop, and has content.
-		// `break` and `continue` contains no expressions, so should not be a area type.
-		// Or default-returned content of arrow function `() => content`
-		if (TrackingHelper.getFlowInterruptionType(node) > 0) {
+		if (TrackingHelper.getFlowInterruptionType(node)) {
 			type |= TrackingAreaTypeMask.FlowInterruption
 		}
-
-
-		if (!parent) {
-			return type
-		}
-
-		// `if (...) ...`
-		if (ts.isIfStatement(parent)) {
-			if (node === parent.expression) {
-				type |= TrackingAreaTypeMask.ConditionalCondition
-			}
-			else if (node === parent.thenStatement || node === parent.elseStatement) {
-				type |= TrackingAreaTypeMask.ConditionalContent
-			}
-		}
-
-		// `a ? b : c`
-		else if (ts.isConditionalExpression(parent)) {
-			if (node === parent.condition) {
-				type |= TrackingAreaTypeMask.ConditionalCondition
-			}
-			else if (node === parent.whenTrue || node === parent.whenFalse) {
-				type |= TrackingAreaTypeMask.ConditionalContent
-			}
-		}
-
-		// `a && b`, `a || b`, `a ?? b`.
-		else if (ts.isBinaryExpression(parent)) {
-			if ((parent.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
-				|| parent.operatorToken.kind === ts.SyntaxKind.BarBarToken
-				|| parent.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken)
-			) {
-				if (node === parent.left) {
-					type |= TrackingAreaTypeMask.ConditionalCondition
-				}
-				else if (node === parent.right) {
-					type |= TrackingAreaTypeMask.ConditionalContent
-				}
-			}
-		}
-
-		// `for (;;) ...`
-		else if (ts.isForStatement(parent)) {
-			if (node === parent.initializer) {
-				type |= TrackingAreaTypeMask.IterationInitializer
-			}
-			else if (node === parent.condition) {
-				type |= TrackingAreaTypeMask.IterationCondition
-			}
-			else if (node === parent.incrementor) {
-				type |= TrackingAreaTypeMask.IterationIncreasement
-			}
-			else if (node === parent.statement) {
-				type |= TrackingAreaTypeMask.IterationContent
-			}
-		}
-
-		// `for ... in`, `for ... of`
-		else if (ts.isForOfStatement(parent)
-			|| ts.isForInStatement(parent)
-		) {
-			if (node === parent.initializer) {
-				type |= TrackingAreaTypeMask.IterationInitializer
-			}
-			else if (node === parent.expression) {
-				type |= TrackingAreaTypeMask.IterationExpression
-			}
-			else if (node === parent.statement) {
-				type |= TrackingAreaTypeMask.IterationContent
-			}
-		}
-
-		// `while ...`, `do ...`
-		else if (ts.isWhileStatement(parent)
-			|| ts.isDoStatement(parent)
-		) {
-			if (node === parent.expression) {
-				type |= TrackingAreaTypeMask.IterationExpression
-			}
-			else if (node === parent.statement) {
-				type |= TrackingAreaTypeMask.IterationContent
-			}
-		}
-
-		// `switch (...) ...`
-		else if (ts.isSwitchStatement(parent)) {
-			if (node === parent.expression) {
-				type |= TrackingAreaTypeMask.SwitchCondition
-			}
-		}
-
-		// `case (...) ...`
-		else if (ts.isCaseClause(parent)) {
-			if (node === parent.expression) {
-				type |= TrackingAreaTypeMask.CaseCondition
-			}
-		}
-
-		// `${...}`
-		else if (ts.isTemplateSpan(parent)) {
-			if (node === parent.expression) {
-				type |= TrackingAreaTypeMask.TemplateExpression
-			}
-		}
-
-		// Optional chains arguments or parameters like:
-		// `a?.b[c]`
-		// `a?.b(c)`
-		// `a?.b(...c)`
-		if (ts.isCallChain(parent)
-				&& parent.arguments.includes(node as ts.Expression)
-				&& !ts.isSpreadElement(node)
-			|| ts.isSpreadElement(parent)
-				&& ts.isCallChain(parent.parent)
-				&& parent.expression === node
-			|| ts.isElementAccessChain(parent)
-				&& parent.argumentExpression === node
-		) {
-			type |= TrackingAreaTypeMask.ConditionalContent
-		}
-
-		// Add specified type.
-		type |= (SpecifiedAdditionalAreaType.get(node) || 0)
 
 		return type
 	}
 
-	/** Create an area from node and push to stack. */
-	export function createArea(type: TrackingAreaTypeMask, node: ts.Node, range: TrackingRange | null = null): TrackingArea {
-		let area = new TrackingArea(type, node, current, range)
+	/** Classify only the syntax kinds that establish tracking areas. */
+	function ownType(node: ts.Node) {
+		switch (node.kind) {
+			case ts.SyntaxKind.SourceFile:
+				return TrackingAreaTypeMask.SourceFile
 
-		AreaMap.add(node, area)
-		stack.push(current)
+			case ts.SyntaxKind.ClassDeclaration:
+			case ts.SyntaxKind.ClassExpression:
+				return TrackingAreaTypeMask.Class
+
+			case ts.SyntaxKind.SetAccessor:
+				return TrackingAreaTypeMask.FunctionLike
+
+			case ts.SyntaxKind.MethodDeclaration:
+			case ts.SyntaxKind.MethodSignature:
+			case ts.SyntaxKind.FunctionDeclaration:
+			case ts.SyntaxKind.FunctionExpression:
+			case ts.SyntaxKind.GetAccessor:
+			case ts.SyntaxKind.Constructor:
+			case ts.SyntaxKind.ArrowFunction:
+				if (transformContext.helper.isInstantlyRunFunction(node as ts.FunctionLikeDeclaration)
+					|| TrackingPatch.isForceInstantlyRun(node)
+				) {
+					return TrackingAreaTypeMask.FunctionLike | TrackingAreaTypeMask.InstantlyRunFunction
+				}
+				return TrackingAreaTypeMask.FunctionLike
+
+			case ts.SyntaxKind.IfStatement:
+			case ts.SyntaxKind.ConditionalExpression:
+				return TrackingAreaTypeMask.Conditional
+
+			case ts.SyntaxKind.BinaryExpression:
+				return isShortCircuit((node as ts.BinaryExpression).operatorToken.kind) ? TrackingAreaTypeMask.Conditional : 0
+
+			case ts.SyntaxKind.SwitchStatement:
+				return TrackingAreaTypeMask.Switch
+
+			case ts.SyntaxKind.CaseClause:
+			case ts.SyntaxKind.DefaultClause:
+				return TrackingAreaTypeMask.CaseDefault
+
+			case ts.SyntaxKind.ForOfStatement:
+			case ts.SyntaxKind.ForInStatement:
+			case ts.SyntaxKind.ForStatement:
+			case ts.SyntaxKind.WhileStatement:
+			case ts.SyntaxKind.DoStatement:
+				return TrackingAreaTypeMask.Iteration
+		}
+
+		return 0
+	}
+
+	/** These operators evaluate the right operand conditionally. */
+	function isShortCircuit(kind: ts.SyntaxKind) {
+		return kind === ts.SyntaxKind.AmpersandAmpersandToken
+			|| kind === ts.SyntaxKind.BarBarToken
+			|| kind === ts.SyntaxKind.QuestionQuestionToken
+	}
+
+	/** A child can have a separate execution boundary from its enclosing expression. */
+	function childType(node: ts.Node) {
+		switch (node.parent.kind) {
+			case ts.SyntaxKind.IfStatement: {
+				let parent = node.parent as ts.IfStatement
+				if (node === parent.expression) {
+					return TrackingAreaTypeMask.ConditionalCondition
+				}
+				else if (node === parent.thenStatement || node === parent.elseStatement) {
+					return TrackingAreaTypeMask.ConditionalContent
+				}
+				break
+			}
+
+			case ts.SyntaxKind.ConditionalExpression: {
+				let parent = node.parent as ts.ConditionalExpression
+				if (node === parent.condition) {
+					return TrackingAreaTypeMask.ConditionalCondition
+				}
+				else if (node === parent.whenTrue || node === parent.whenFalse) {
+					return TrackingAreaTypeMask.ConditionalContent
+				}
+				break
+			}
+
+			case ts.SyntaxKind.BinaryExpression: {
+				let parent = node.parent as ts.BinaryExpression
+				if (isShortCircuit(parent.operatorToken.kind)
+					|| parent.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandEqualsToken
+					|| parent.operatorToken.kind === ts.SyntaxKind.BarBarEqualsToken
+					|| parent.operatorToken.kind === ts.SyntaxKind.QuestionQuestionEqualsToken
+				) {
+					if (node === parent.left && parent.operatorToken.kind < ts.SyntaxKind.FirstAssignment) {
+						return TrackingAreaTypeMask.ConditionalCondition
+					}
+					else if (node === parent.right) {
+						return TrackingAreaTypeMask.ConditionalContent
+					}
+				}
+				break
+			}
+
+			case ts.SyntaxKind.ForStatement: {
+				let parent = node.parent as ts.ForStatement
+				if (node === parent.initializer) {
+					return TrackingAreaTypeMask.IterationInitializer
+				}
+				else if (node === parent.condition) {
+					return TrackingAreaTypeMask.IterationCondition
+				}
+				else if (node === parent.incrementor) {
+					return TrackingAreaTypeMask.IterationIncreasement
+				}
+				else if (node === parent.statement) {
+					return TrackingAreaTypeMask.IterationContent
+				}
+				break
+			}
+
+			case ts.SyntaxKind.ForOfStatement:
+			case ts.SyntaxKind.ForInStatement: {
+				let parent = node.parent as ts.ForOfStatement | ts.ForInStatement
+				if (node === parent.initializer) {
+					return TrackingAreaTypeMask.IterationInitializer
+				}
+				else if (node === parent.expression) {
+					return TrackingAreaTypeMask.IterationExpression
+				}
+				else if (node === parent.statement) {
+					return TrackingAreaTypeMask.IterationContent
+				}
+				break
+			}
+
+			case ts.SyntaxKind.WhileStatement:
+			case ts.SyntaxKind.DoStatement: {
+				let parent = node.parent as ts.WhileStatement | ts.DoStatement
+				if (node === parent.expression) {
+					return TrackingAreaTypeMask.IterationExpression
+				}
+				else if (node === parent.statement) {
+					return TrackingAreaTypeMask.IterationContent
+				}
+				break
+			}
+
+			case ts.SyntaxKind.SwitchStatement: {
+				let parent = node.parent as ts.SwitchStatement
+				if (node === parent.expression) {
+					return TrackingAreaTypeMask.SwitchCondition
+				}
+				break
+			}
+
+			case ts.SyntaxKind.CaseClause: {
+				let parent = node.parent as ts.CaseClause
+				if (node === parent.expression) {
+					return TrackingAreaTypeMask.CaseCondition
+				}
+				break
+			}
+
+			case ts.SyntaxKind.TemplateSpan: {
+				let parent = node.parent as ts.TemplateSpan
+				if (node === parent.expression) {
+					return TrackingAreaTypeMask.TemplateExpression
+				}
+				break
+			}
+
+			case ts.SyntaxKind.CallExpression:
+				if (ts.isCallChain(node.parent) && !ts.isSpreadElement(node)
+					&& node.parent.arguments.includes(node as ts.Expression)
+				) {
+					return TrackingAreaTypeMask.ConditionalContent
+				}
+				break
+
+			case ts.SyntaxKind.SpreadElement:
+				if (ts.isCallChain(node.parent.parent) && (node.parent as ts.SpreadElement).expression === node) {
+					return TrackingAreaTypeMask.ConditionalContent
+				}
+				break
+
+			case ts.SyntaxKind.ElementAccessExpression:
+				if (ts.isElementAccessChain(node.parent) && node.parent.argumentExpression === node) {
+					return TrackingAreaTypeMask.ConditionalContent
+				}
+				break
+		}
+
+		return 0
+	}
+
+	/** Enter an area with the current area as its parent. */
+	export function createArea(
+		type: TrackingAreaTypeMask,
+		node: ts.Node,
+		range: TrackingRange | null = null,
+		state = getTrackingTraversal()
+	): TrackingArea {
+		let area = new TrackingArea(type, node, state.current, range)
+		state.areas.add(node, area)
 
 		if (range) {
 			TrackingRanges.setAreaByRangeId(range.id, area)
@@ -354,26 +367,32 @@ export namespace TrackingAreaTree {
 			}
 		}
 
-		return current = area
+		state.current = area
+		return area
 	}
 
-	/** Pop area. */
-	export function pop() {
-		current!.beforeExit()
-		current = stack.pop()!
-	}
+	/** Close the node first, then every enclosing range that ends here. */
+	export function leaveNode(node: ts.Node, hasOwnArea: boolean) {
+		let state = getTrackingTraversal()
+		let custom = state.customCaptured && TrackingPatch.getCustomTrackingItemsByNode(node, state.customCaptured)
 
-	/** 
-	 * Visit area node and each descendant node within current area.
-	 * Recently all child areas have been visited.
-	 */
-	export function visitNode(node: ts.Node) {
-		if (current) {
-			current.visitNode(node)
+		state.current?.visitNode(node, custom)
+
+		if (hasOwnArea) {
+			pop(state)
+		}
+
+		while (state.current?.range?.endNode === node) {
+			pop(state)
 		}
 	}
 
-
+	/** Finalize the current area and return to its parent. */
+	function pop(state: TrackingTraversal) {
+		let current = state.current!
+		current.beforeExit()
+		state.current = current.parent
+	}
 
 	/** Returns whether area with type may run or not run. */
 	export function mayRunOrNot(type: TrackingAreaTypeMask): boolean {
@@ -382,59 +401,60 @@ export namespace TrackingAreaTree {
 			| TrackingAreaTypeMask.IterationIncreasement
 			| TrackingAreaTypeMask.IterationContent
 			| TrackingAreaTypeMask.CaseDefaultContent
+			| TrackingAreaTypeMask.CaseCondition
+			| TrackingAreaTypeMask.InstantlyRunFunction
 		)) > 0
 	}
 
 	/** Get area by node. */
 	export function get(node: ts.Node): TrackingArea | undefined {
-		let areas = AreaMap.get(node)
+		let areas = getTrackingTraversal().areas.get(node)
 		return areas?.at(-1)
 	}
 
-	/** Find closest area contains or equals node. */
-	export function findClosest(node: ts.Node, test?: (area: TrackingArea) => boolean): TrackingArea | undefined {
-		let areas = AreaMap.get(node)
+	/** Walk accepted children in source order before their parent. */
+	export function walkInwardChildFirst(area: TrackingArea, filter?: (area: TrackingArea) => boolean) {
+		return walkInward(area, true, filter)
+	}
 
-		while (!areas) {
-			node = node.parent!
-			areas = AreaMap.get(node)
+	/** Walk each accepted area before its children. */
+	export function walkInwardSelfFirst(area: TrackingArea, filter?: (area: TrackingArea) => boolean) {
+		return walkInward(area, false, filter)
+	}
 
-			if (areas && test) {
-				areas = areas.filter(test)
+	/** Resume each parent at its next child without a generator frame per nesting level. */
+	function* walkInward(root: TrackingArea, childFirst: boolean, filter?: (area: TrackingArea) => boolean) {
+		let path = [root]
+		let positions = [-1]
 
-				if (areas.length === 0) {
-					areas = undefined
+		while (path.length) {
+			let depth = path.length - 1
+			let area = path[depth]
+
+			if (positions[depth] < 0) {
+				if (filter && !filter(area)) {
+					path.pop()
+					positions.pop()
+					continue
+				}
+
+				positions[depth] = 0
+				
+				if (!childFirst) {
+					yield area
 				}
 			}
-		}
 
-		return areas?.at(-1)
-	}
-
-	/** 
-	 * Walk area itself and descendants.
-	 * Always walk descendants before self.
-	 */
-	export function* walkInwardChildFirst(area: TrackingArea, filter?: (area: TrackingArea) => boolean): Iterable<TrackingArea> {
-		if (!filter || filter(area)) {
-			for (let child of area.children) {
-				yield* walkInwardChildFirst(child, filter)
+			if (positions[depth] < area.children.length) {
+				path.push(area.children[positions[depth]++])
+				positions.push(-1)
 			}
-	
-			yield area
-		}
-	}
-
-	/** 
-	 * Walk area itself and descendants.
-	 * Always walk descendants after self.
-	 */
-	export function* walkInwardSelfFirst(area: TrackingArea, filter?: (area: TrackingArea) => boolean): Iterable<TrackingArea> {
-		if (!filter || filter(area)) {
-			yield area
-		
-			for (let child of area.children) {
-				yield* walkInwardSelfFirst(child, filter)
+			else {
+				path.pop()
+				positions.pop()
+				if (childFirst) {
+					yield area
+				}
 			}
 		}
 	}
@@ -547,6 +567,8 @@ export namespace TrackingAreaTree {
 	function preventsMovingCapturedOutward(area: TrackingArea): boolean {
 		let preventedByType = area.type & (
 			TrackingAreaTypeMask.ConditionalContent
+			| TrackingAreaTypeMask.CaseCondition
+			| TrackingAreaTypeMask.CaseDefaultContent
 			| TrackingAreaTypeMask.IterationCondition
 			| TrackingAreaTypeMask.IterationIncreasement
 			| TrackingAreaTypeMask.IterationExpression

@@ -126,11 +126,11 @@ export class Execution implements Observed {
 		this.list.forEach(n => this.a = n)
 	}
 
-	/** Completed writes still notify on an exceptional exit. */
-	fail() {
+	/** A break skips later writes and reaches the single trailing notification. */
+	stop() {
 		for (let n of this.list) {
 			if (!n) {
-				throw new Error('stop')
+				break
 			}
 			this.a = n
 		}
@@ -179,5 +179,41 @@ export class Execution implements Observed {
 	/** An ordinary assignment is still a notification even for an equal value. */
 	same() {
 		this.a = this.a
+	}
+
+	/** Select a different nested receiver on each iteration. */
+	private choose(item: {sub: {x: number}}) {
+		this.item = item
+	}
+
+	/** Both forms must subscribe to each selected receiver. */
+	changing(rows: {sub: {x: number}}[], mapped: boolean) {
+		if (mapped) {
+			return rows.map(row => {
+				this.choose(row)
+				return this.item!.sub.x
+			})
+		}
+
+		let values: number[] = []
+		for (let row of rows) {
+			this.choose(row)
+			values.push(this.item!.sub.x)
+		}
+
+		return values
+	}
+
+	/** Both labeled jumps skip the inner loop's trailing notification. */
+	jump(again: boolean) {
+		outer: for (let n of this.list) {
+			for (let value of [n]) {
+				this.a = value
+				if (again) {
+					continue outer
+				}
+				break outer
+			}
+		}
 	}
 }

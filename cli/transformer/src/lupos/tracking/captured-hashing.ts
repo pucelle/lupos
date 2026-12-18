@@ -1,9 +1,17 @@
 import {DeclarationScope, Hashing, HashKey, Packer} from '../../core'
-import {ListMap} from '../../lupos-ts-module'
 import {CapturedItem, TrackingCapturer} from './capturer'
 
 
+// Nonnegative indices are structural key pairs. The two negative indices represent wildcards.
+const WHOLE_READ = -2
+const WHOLE_WRITE = -1
+
+
+/** Identity of a captured access within one transformation. */
 export interface CapturedHash {
+
+	/** Even indices are reads, followed by the corresponding write. */
+	index: number
 
 	/** Captured item. */
 	item: CapturedItem
@@ -59,140 +67,114 @@ export class CapturedHashMap {
 
 	/** Make a hash map from union of several capturers. */
 	static fromCapturersUnion(capturers: TrackingCapturer[]): CapturedHashMap {
-		let map = new CapturedHashMap()
-			
-		for (let i = 0; i < capturers.length; i++) {
-			let mapI = CapturedHashMap.fromCapturedItems(capturers[i].iterateNotReferencedImmediateRunAndAlwaysRunCapturedItems())
-			map.union(mapI)
-		}
-
-		return map
+		return CapturedHashMap.fromCapturedItems(capturers.flatMap(capturer => {
+			return [...capturer.iterateNotReferencedImmediateRunAndAlwaysRunCapturedItems()]
+		}))
 	}
 
 
-	/** `expHash` -> `CapturerHashItem`. */
-	private map: ListMap<HashKey, CapturedHash> = new ListMap();
+	/** Keep insertion order by receiver, then by property and access type. */
+	private map = new Map<HashKey, Map<number, CapturedHash>>();
 
-	/** Get all captured items. */
+	/** Iterate in source order without materializing the keys. */
 	*items(): Iterable<CapturedItem> {
-		for (let hash of this.map.values()) {
-			yield hash.item
+		for (let bucket of this.map.values()) {
+			for (let hash of bucket.values()) {
+				yield hash.item
+			}
 		}
 	}
 
-	/** 
-	 * Test whether existing hash items can cover target captured item.
-	 * E.g., `a['']` covers `a.b`.
-	 */
-	covers(hash: CapturedHash) {
-		let existingItems = this.map.get(hash.expHashKey)
-		if (!existingItems) {
+	/** A write covers a read of the same property, including whole-object writes. */
+	covers(hash: CapturedHash): boolean {
+		let bucket = this.map.get(hash.expHashKey)
+		if (!bucket) {
 			return false
 		}
 
-		for (let ei of existingItems) {
-
-			// Key equals, or '' key exists.
-			let keyMatch = ei.keyHashKey === null || ei.keyHashKey === hash.keyHashKey
-			if (!keyMatch) {
-				continue
-			}
-
-			// Capture type equals, or 'set' type exists.
-			let typeMatch = ei.item.type === hash.item.type || ei.item.type === 'set'
-			if (!typeMatch) {
-				continue
-			}
-
-			return true
-		}
-
-		return false
+		return bucket.has(hash.index) || bucket.has(WHOLE_WRITE)
+			|| hash.item.type === 'get' && (bucket.has(hash.index + 1) || bucket.has(WHOLE_READ))
 	}
 
-	/** Test whether have existing hash items that nearly equals hash. */
-	hasSame(hash: CapturedHash) {
-		let existingItems = this.map.get(hash.expHashKey)
-		if (!existingItems) {
-			return false
-		}
+	/** Identify the surviving capture after a later wildcard replaced individual keys. */
+	has(hash: CapturedHash): boolean {
+		return this.map.get(hash.expHashKey)?.get(hash.index)?.item === hash.item
+	}
 
-		for (let ei of existingItems) {
-			if (ei.keyHashKey === hash.keyHashKey && ei.item.type === hash.item.type) {
-				return true
+	/** Add an uncovered dependency, preserving explicit writes when adding a wildcard read. */
+	add(hash: CapturedHash) {
+		let bucket = this.map.get(hash.expHashKey)
+		if (!bucket) {
+			bucket = new Map()
+			this.map.set(hash.expHashKey, bucket)
+		}
+		else if (hash.index === WHOLE_WRITE) {
+			bucket.clear()
+		}
+		else if (hash.index === WHOLE_READ) {
+			for (let [index, entry] of bucket) {
+				if (entry.item.type === 'get') {
+					bucket.delete(index)
+				}
 			}
 		}
 
-		return false
+		bucket.set(hash.index, hash)
 	}
 
-	/** Test whether has specified hash by compare their `item` value. */
-	has(hash: CapturedHash) {
-		let existingItems = this.map.get(hash.expHashKey)
-		if (!existingItems) {
-			return false
-		}
-
-		return existingItems.find(v => v.item === hash.item)
-	}
-
-	/** 
-	 * Add a captured item hash result.
-	 * Most have tested `cover(item)` and ensure it is `false`.
-	 */
-	add(item: CapturedHash) {
-
-		// Delete all others if have empty key captured.
-		if (item.keyHashKey === null) {
-			this.map.deleteOf(item.expHashKey)
-		}
-
-		this.map.add(item.expHashKey, item)
-	}
-
-	/** Intersect with another captured hash map. */
+	/** Intersections require an exact key and access type on every path. */
 	intersect(map: CapturedHashMap) {
-		for (let item of [...this.map.values()]) {
-			if (!map.hasSame(item)) {
-				this.map.delete(item.expHashKey, item)
+		for (let [receiver, bucket] of this.map) {
+			let other = map.map.get(receiver)
+			if (other) {
+				for (let index of bucket.keys()) {
+					if (!other.has(index)) {
+						bucket.delete(index)
+					}
+				}
+			}
+
+			if (!other || !bucket.size) {
+				this.map.delete(receiver)
 			}
 		}
 	}
 
-	/** Union with another captured hash map. */
-	union(map: CapturedHashMap) {
-		for (let item of map.map.values()) {
-			this.add(item)
-		}
-	}
-
-	/** Replace all hash items to a different object. */
+	/** Hoisted items need their own identity so the branch copies can be eliminated. */
 	replaceItems() {
-		for (let hash of this.map.values()) {
-			hash.item = {...hash.item}
+		for (let bucket of this.map.values()) {
+			for (let [index, hash] of bucket) {
+				bucket.set(index, {...hash, item: {...hash.item}})
+			}
 		}
 	}
 
-	/** Clone hash map. */
+	/** Copy only on the first branch-local addition. */
 	clone() {
-		let newMap = new CapturedHashMap()
-		newMap.map = this.map.clone()
+		let copy = new CapturedHashMap()
 
-		return newMap
-	}
+		for (let [key, bucket] of this.map) {
+			copy.map.set(key, new Map(bucket))
+		}
 
-	/** Clear hash map. */
-	clear() {
-		this.map.clear()
+		return copy
 	}
 }
 
 
 /** It helps to hash all captured item. */
 export namespace CapturedHashing {
+
+	/** Each captured item belongs to one source traversal and can be visited by several parents. */
+	const CACHE = new WeakMap<CapturedItem, CapturedHash>()
 	
 	/** Hash the receiver, dependency key, and declaration scopes used by a capture. */
 	export function hash(item: CapturedItem): CapturedHash {
+		let cached = CACHE.get(item)
+		if (cached) {
+			return cached
+		}
+
 		let expHash = Hashing.hashMayNewNode(item.exp, item.node)
 		let keyHashKey: HashKey | null = null
 		let usedScopes = expHash.usedScopes
@@ -207,11 +189,17 @@ export namespace CapturedHashing {
 			usedScopes = [...usedScopes, ...keyHash.usedScopes]
 		}
 
-		return {
+		let index = keyHashKey === null ? WHOLE_READ : keyHashKey * 2
+
+		let hash = {
+			index: item.type === 'get' ? index : index + 1,
 			item,
 			expHashKey: expHash.key,
 			keyHashKey,
 			usedScopes,
 		}
+
+		CACHE.set(item, hash)
+		return hash
 	}
 }

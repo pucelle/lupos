@@ -106,29 +106,42 @@ function createMirrorProgramSetup(
 		documentList.map(document => [canonicalizeFileName(document.fileName, realHost), document])
 	)
 
+	// Limit negative lookups to this synchronous build so new files remain visible in watch mode.
+	let existence: Map<string, boolean> | undefined = new Map()
+
 	let host: ts.CompilerHost = {
 		...realHost,
 
 		fileExists(fileName) {
 
-			// Only a non-null cache entry represents a virtual mirrored file. Original
-			// and physical sources retain the base host's existence behavior.
-			return !!documentsByFile.get(canonicalizeFileName(fileName, realHost))
+			let cached = existence?.get(fileName)
+			if (cached !== undefined) {
+				return cached
+			}
+
+			let found = !!documentsByFile.get(canonicalizeFileName(fileName, realHost))
 				|| !!realProgram.getSourceFile(fileName)
 				|| realHost.fileExists(fileName)
+
+			existence?.set(fileName, found)
+			return found
 		},
 
 		readFile(fileName) {
-			let document = getDocument(fileName)
+			let original = realProgram.getSourceFile(fileName)
+			let document = getDocument(fileName, original)
+
 			if (document) {
 				return document.mirrorText
 			}
 
-			return realProgram.getSourceFile(fileName)?.text ?? realHost.readFile(fileName)
+			return original?.text ?? realHost.readFile(fileName)
 		},
 
 		getSourceFile(fileName, languageVersion, onError, shouldCreateNewSourceFile) {
-			let document = getDocument(fileName)
+			let original = realProgram.getSourceFile(fileName)
+			let document = getDocument(fileName, original)
+
 			if (document) {
 
 				// Reusing the old SourceFile preserves its parsed AST and the builder's
@@ -150,7 +163,7 @@ function createMirrorProgramSetup(
 
 			// Files without mirrors keep the SourceFile owned by the original Program,
 			// avoiding a second parse of ordinary TypeScript and declaration files.
-			let sourceFile = realProgram.getSourceFile(fileName)
+			let sourceFile = original
 				?? realHost.getSourceFile(fileName, languageVersion, onError, shouldCreateNewSourceFile)
 
 			if (requireSourceVersions && sourceFile) {
@@ -164,17 +177,16 @@ function createMirrorProgramSetup(
 	/**
 	 * Build and cache a mirror at the point where TypeScript loads its source.
 	 *
-	 * `has` is intentional: Map.get() cannot distinguish an unseen file from a
-	 * cached `null` result. A provider is therefore called at most once per
-	 * canonical file for this mirror Program revision.
+	 * A cached null means the provider has already ruled this file out.
 	 */
-	function getDocument(fileName: string): MirrorDocument | null {
+	function getDocument(fileName: string, sourceFile: ts.SourceFile | undefined): MirrorDocument | null {
 		let canonicalName = canonicalizeFileName(fileName, realHost)
-		if (documentsByFile.has(canonicalName)) {
-			return documentsByFile.get(canonicalName)!
+		let cached = documentsByFile.get(canonicalName)
+		
+		if (cached !== undefined) {
+			return cached
 		}
 
-		let sourceFile = realProgram.getSourceFile(fileName)
 		let document = sourceFile && provider && isMirrorableSourceFile(realProgram, sourceFile)
 			? provider(sourceFile)
 			: null
@@ -194,6 +206,7 @@ function createMirrorProgramSetup(
 		// prevents watch revisions from forming a chain of mirror Programs.
 		releaseOldProgram() {
 			oldProgram = undefined
+			existence = undefined
 		},
 	}
 }

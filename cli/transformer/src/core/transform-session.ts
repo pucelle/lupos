@@ -25,11 +25,13 @@ export class TransformSession {
 
 	/** Get source-local state, creating it on first use. */
 	getState<T>(key: TransformSessionStateKey<T>, create: () => T): T {
-		if (!this.state.has(key)) {
-			this.state.set(key, create())
+		let value = this.state.get(key)
+		if (value === undefined && !this.state.has(key)) {
+			value = create()
+			this.state.set(key, value)
 		}
 
-		return this.state.get(key) as T
+		return value as T
 	}
 
 	/** 

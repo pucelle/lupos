@@ -55,6 +55,48 @@ test('tracking follows evaluated expressions and completed writes', async t => {
 		}
 	})
 
+	await t.test('repeated reads follow changing receivers', () => {
+		let state = new Execution()
+		let rows = [{sub: {x: 1}}, {sub: {x: 2}}]
+		for (let mapped of [false, true]) {
+			let deps = capture(() => assert.deepEqual(state.changing(rows, mapped), [1, 2]))
+			for (let row of rows) {
+				assert.ok(deps.has(row, 'sub'))
+				assert.ok(deps.has(row.sub, 'x'))
+			}
+		}
+	})
+
+	await t.test('a stable parent can expose different children on successive visits', () => {
+		for (let mapped of [false, true]) {
+			let state = new Execution()
+			let first = {x: 1}
+			let second = {x: 2}
+			let row = {sub: first}
+			let rows = [row, row]
+			Object.defineProperty(rows, 1, {
+				get() {
+					row.sub = second
+					return row
+				},
+			})
+
+			let deps = capture(() => assert.deepEqual(state.changing(rows, mapped), [1, 2]))
+			assert.ok(deps.has(first, 'x'))
+			assert.ok(deps.has(second, 'x'))
+		}
+	})
+
+	await t.test('labeled break and continue notify before leaving the inner loop', () => {
+		let state = new Execution()
+		let seen = observe(state, 'a')
+		state.list = [2, 3]
+		state.jump(false)
+		assert.deepEqual(seen, [2])
+		state.jump(true)
+		assert.deepEqual(seen, [2, 2, 3])
+	})
+
 	await t.test('getter evaluation and optional computed keys remain lazy', () => {
 		let state = new Execution()
 		let calls = 0
@@ -135,9 +177,9 @@ test('tracking follows evaluated expressions and completed writes', async t => {
 		assert.deepEqual(seen, [4, 2, 3, 3])
 
 		state.list = [0]
-		assert.throws(() => state.fail(), /stop/)
-		state.list = [5, 0]
-		assert.throws(() => state.fail(), /stop/)
+		state.stop()
+		state.list = [2, 5, 0, 6]
+		state.stop()
 		assert.deepEqual(seen, [4, 2, 3, 3, 5])
 	})
 

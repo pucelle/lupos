@@ -1,4 +1,5 @@
 export * from './visitor'
+export * from './access-grouper'
 export * from './patch'
 export * from './observed-checker'
 export * from './area-tree'

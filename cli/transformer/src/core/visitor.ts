@@ -11,7 +11,10 @@ import {TransformerExtras} from '../../../compiler/out/patch'
  * can either return a function, which will be called after visited all children,
  * or return void to do nothing more.
  */
-type VisitFunction<T extends ts.Node = any> = (node: T) => (() => void) | void
+type VisitFunction<T extends ts.Node = any> = (node: T) => LeaveVisitor | void
+
+/** Passing the visited node lets common visitors reuse their leave hooks. */
+type LeaveVisitor = (node: ts.Node) => void
 
 interface VisitorRegistration {
 	visitor: VisitFunction
@@ -24,6 +27,9 @@ const GenericVisitors: VisitorRegistration[] = []
 
 /** Visitors indexed by the only node kinds they can handle. */
 const VisitorsByKind: Map<ts.SyntaxKind, VisitorRegistration[]> = new Map()
+
+/** Registration order is fixed across all nodes of the same kind. */
+const DispatchByKind = new Map<ts.SyntaxKind, VisitorRegistration[]>()
 
 let visitorOrder: number = 0
 
@@ -39,6 +45,7 @@ export function defineVisitor(
 	kindsOrVisitor: ts.SyntaxKind | readonly ts.SyntaxKind[] | VisitFunction,
 	visitor?: VisitFunction
 ) {
+	DispatchByKind.clear()
 	let registration: VisitorRegistration = {
 		visitor: visitor ?? kindsOrVisitor as VisitFunction,
 		order: visitorOrder++,
@@ -62,41 +69,45 @@ export function defineVisitor(
 }
 
 
-/** 
- * Apply defined visitors to a node.
- * Returns a function, which will be called after visited all children.
- */
-function applyVisitors(node: ts.Node): () => void {
-	let doMoreAfterVisitedChildren: (() => void)[] = []
-	let kindVisitors = VisitorsByKind.get(node.kind) ?? []
-	let genericIndex = 0
-	let kindIndex = 0
+/** Merge generic and specific registrations once per syntax kind. */
+function getVisitors(kind: ts.SyntaxKind) {
+	let visitors = DispatchByKind.get(kind)
+	if (!visitors) {
+		let specific = VisitorsByKind.get(kind)
+		visitors = specific ? GenericVisitors.concat(specific).sort((a, b) => a.order - b.order) : GenericVisitors
+		DispatchByKind.set(kind, visitors)
+	}
 
-	// Both lists are registration ordered; merge them to preserve the original
-	// visitor order without invoking visitors registered for unrelated kinds.
-	while (genericIndex < GenericVisitors.length || kindIndex < kindVisitors.length) {
-		let generic = GenericVisitors[genericIndex]
-		let specific = kindVisitors[kindIndex]
-		let registration: VisitorRegistration
+	return visitors
+}
 
-		if (!specific || generic && generic.order < specific.order) {
-			registration = GenericVisitors[genericIndex++]
+
+/** Most nodes only need the tracking visitor's completion callback. */
+function applyVisitors(node: ts.Node) {
+	let visitors = getVisitors(node.kind)
+	if (visitors.length === 1) {
+		return visitors[0].visitor(node)
+	}
+
+	let first: LeaveVisitor | undefined
+	let callbacks: LeaveVisitor[] | undefined
+
+	for (let registration of visitors) {
+		let callback = registration.visitor(node)
+		if (!callback) {
+			continue
+		}
+
+		if (first) {
+			callbacks ??= [first]
+			callbacks.push(callback)
 		}
 		else {
-			registration = kindVisitors[kindIndex++]
-		}
-
-		let more = registration.visitor(node)
-		if (more) {
-			doMoreAfterVisitedChildren.push(more)
+			first = callback
 		}
 	}
 
-	return () => {
-		for (let fn of doMoreAfterVisitedChildren) {
-			fn()
-		}
-	}
+	return callbacks ?? first
 }
 
 
@@ -114,9 +125,17 @@ export function transformer(context: ts.TransformationContext, extras: Transform
 		runSourceFilePrepass(sourceFile)
 
 		function visitor(node: ts.Node): ts.Node {
-			let doMoreAfterVisitedChildren = applyVisitors(node)
+			let after = applyVisitors(node)
 			ts.visitEachChild(node, visitor, context)
-			doMoreAfterVisitedChildren()
+
+			if (Array.isArray(after)) {
+				for (let callback of after) {
+					callback(node)
+				}
+			}
+			else {
+				after?.(node)
+			}
 
 			return node
 		}

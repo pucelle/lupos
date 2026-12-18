@@ -1,9 +1,7 @@
 import ts from 'typescript'
-import {ListMap} from '../lupos-ts-module'
-import {transformSession, transformContext} from './global'
+import {defineSessionState, transformContext} from './global'
 import {VisitTree} from './visit-tree'
 import {Packer} from './packer'
-import {createTransformSessionStateKey} from './transform-session'
 
 
 export interface InterpolationItem {
@@ -79,6 +77,10 @@ export interface OutputOptions {
 }
 
 
+/** Each position has its own insertion order and deferred callbacks. */
+type InterpolationGroup = Partial<Record<InterpolationPosition, InterpolationItem[]>>
+
+
 /** 
  * It attaches to each context.
  * Remember where to interpolate expressions,
@@ -86,18 +88,15 @@ export interface OutputOptions {
  */
 export namespace Interpolator {
 
-	const StateKey = createTransformSessionStateKey<ListMap<ts.Node, InterpolationItem>>('Interpolator')
-
-	/** Interpolated expressions for the current source file. */
-	function getInterpolations() {
-		return transformSession.getState(StateKey, () => new ListMap())
-	}
+	/** Ancestors are marked separately so editing a node need not revisit its children. */
+	const getState = defineSessionState('Interpolator', () => ({
+		groups: new Map<ts.Node, InterpolationGroup>(),
+		ancestors: new Set<ts.Node>(),
+	}))
 
 
 	/** Add an interpolation item. */
 	export function add(toNode: ts.Node, item: InterpolationItem) {
-		// console.log(helper.getFullText(toNode), item)
-		
 		// Not fully replace it.
 		if (item.position === InterpolationPosition.Prepend) {
 			let siblings = getPendingSiblings(toNode)
@@ -122,7 +121,21 @@ export namespace Interpolator {
 			}
 		}
 
-		getInterpolations().add(toNode, item)
+		let {groups, ancestors} = getState()
+		let group = groups.get(toNode)
+		
+		if (!group) {
+			group = {}
+			groups.set(toNode, group)
+
+			// Mark the final insertion target after redirecting sibling edits.
+			for (let node = toNode.parent; node && !ancestors.has(node); node = node.parent) {
+				ancestors.add(node)
+			}
+		}
+
+		let items = group[item.position] ??= []
+		items.push(item)
 	}
 
 	/** Get sibling nodes array for prepending and appending. */
@@ -304,6 +317,13 @@ export namespace Interpolator {
 	 * bot not replace self or inserts neighbor nodes.
 	 */
 	export function outputChildren(atNode: ts.Node): ts.Node {
+		let {groups, ancestors} = getState()
+
+		// Synthetic wrappers can embed edited originals without updating their parents.
+		if (!groups.size || !ancestors.has(atNode) && VisitTree.hasNode(atNode)) {
+			return atNode
+		}
+
 		return ts.visitEachChild(atNode, (child: ts.Node) => {
 			return outputSelf(child)
 		}, transformContext.transformationContext)
@@ -315,18 +335,14 @@ export namespace Interpolator {
 	 * and may replace self, but will not be removed or inserts neighbor nodes.
 	 */
 	export function outputReplaceableChildren(atNode: ts.Node): ts.Node {
-		let items = getOrderedItems(atNode)
-		if (!items) {
+		let group = getState().groups.get(atNode)
+		if (!group) {
 			return outputChildren(atNode)
 		}
 
-		let replace = items.filter(item => item.position === InterpolationPosition.Replace)
-		if (replace.length > 1) {
-			throw new Error(`Only one replace is allowed, happen at "${transformContext.helper.getFullText(atNode)}"!`)
-		}
-
-		if (replace.length > 0) {
-			let replaced = replace[0].replace!()
+		let replace = getReplacement(atNode, group)
+		if (replace) {
+			let replaced = replace()
 			return Array.isArray(replaced) ? replaced[0] : replaced
 		}
 
@@ -340,8 +356,8 @@ export namespace Interpolator {
 	 * If `addNeighbors` is `true`, will output all neighbor nodes.
 	 */
 	export function outputSelf(atNode: ts.Node, options: OutputOptions = {}): ts.Node | ts.Node[] | undefined {
-		let items = getOrderedItems(atNode)
-		if (!items) {
+		let group = getState().groups.get(atNode)
+		if (!group) {
 			return outputChildren(atNode)
 		}
 
@@ -349,25 +365,17 @@ export namespace Interpolator {
 		let canRemove = options.canRemove ?? true
 		let canReplace = options.canReplace ?? true
 
-		let prependNodes = items.filter(item => item.position === InterpolationPosition.Prepend)
-			.map(item => item.exps!()).flat()
-
-		let appendNodes = items.filter(item => item.position === InterpolationPosition.Append)
-			.map(item => item.exps!()).flat()
-
-		let replace = items.filter(item => item.position === InterpolationPosition.Replace)
-		if (canReplace && replace.length > 1) {
-			throw new Error(`Only one replace is allowed, happen at "${transformContext.helper.getFullText(atNode)}"!`)
-		}
-
-		let remove = items.find(item => item.position === InterpolationPosition.Remove)
+		let prependNodes = outputItems(group[InterpolationPosition.Prepend])
+		let appendNodes = outputItems(group[InterpolationPosition.Append])
+		let replace = canReplace && getReplacement(atNode, group)
+		let remove = group[InterpolationPosition.Remove]
 		let node: ts.Node | ts.Node[] | undefined
 
 		if (canRemove && remove) {
 			node = undefined
 		}
-		else if (canReplace && replace.length > 0) {
-			node = replace[0].replace!()
+		else if (replace) {
+			node = replace()
 
 			if (prependNodes.length > 0 || appendNodes.length > 0) {
 				let childNodes = [...prependNodes, ...appendNodes]
@@ -383,20 +391,13 @@ export namespace Interpolator {
 		}
 
 		if (canInsert) {
-			let beforeNodes = items.filter(item => item.position === InterpolationPosition.Before)
-				.map(item => item.exps!()).flat()
-
-			let afterNodes = items.filter(item => item.position === InterpolationPosition.After)
-				.map(item => item.exps!()).flat()
+			let beforeNodes = outputItems(group[InterpolationPosition.Before])
+			let afterNodes = outputItems(group[InterpolationPosition.After])
 
 			if (beforeNodes.length > 0 || afterNodes.length > 0) {
 				node = replaceToAddNeighborNodes(atNode, node, beforeNodes, afterNodes)
 			}
 		}
-
-		// console.log('-------------------------------------')
-		// console.log('FROM', helper.getText(VisitTree.getNode(index)))
-		// console.log('TO', Array.isArray(node) ? node.map(n => helper.getText(n)) : node ? helper.getText((node)) : 'NONE')
 
 		return node && Array.isArray(node) && node.length === 1 ? node[0] : node
 	}
@@ -423,26 +424,33 @@ export namespace Interpolator {
 		return node
 	}
 
-	/** Get ordered interpolation items.*/
-	function getOrderedItems(atNode: ts.Node) {
-		let items = getInterpolations().get(atNode)
-		if (!items) {
-			return undefined
+	/** Only validate replacements when the caller enables them. */
+	function getReplacement(node: ts.Node, group: InterpolationGroup) {
+		let items = group[InterpolationPosition.Replace]
+		if (items && items.length > 1) {
+			throw new Error(`Only one replace is allowed, happen at "${transformContext.helper.getFullText(node)}"!`)
 		}
 
-		// Sort by order.
+		return items?.[0].replace
+	}
+
+	/** Evaluate a position only when its output is needed. */
+	function outputItems(items?: InterpolationItem[]): ts.Node[] {
+		if (!items) {
+			return []
+		}
+
+		if (items.length === 1) {
+			let nodes = items[0].exps!()
+			return Array.isArray(nodes) ? nodes : [nodes]
+		}
+
+		// Keep explicit order within each content type, then registration order for ties.
 		items.sort((a, b) => {
-			if (a.order === undefined || b.order === undefined) {
-				return 0
-			}
-
-			return a.order - b.order
+			let type = a.contentType - b.contentType
+			return type || (a.order === undefined || b.order === undefined ? 0 : a.order - b.order)
 		})
-
-		// Sort by content type.
-		items.sort((a, b) => a.contentType - b.contentType)
-
-		return items
+		return items.flatMap(item => item.exps!())
 	}
 
 
@@ -454,6 +462,11 @@ export namespace Interpolator {
 		afterNodes: ts.Node[]
 	): ts.Node | ts.Node[] {
 		let rawParent = atNode.parent
+
+		// A case label is an expression even though its parent also contains statements.
+		if (ts.isCaseClause(rawParent) && rawParent.expression === atNode) {
+			return Packer.parenthesizeExpressions(...arrangeNeighborNodes(node, beforeNodes, afterNodes, true))
+		}
 
 		// Insert statements.
 		if (Packer.canPutStatements(rawParent)) {

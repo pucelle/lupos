@@ -26,16 +26,12 @@ export class SuspendedWrites {
     /** The iterator source is awaited once before the synchronous loop. */
     async awaitSource() {
         let $written_0 = false;
-        try {
-            for (let value of await Promise.resolve([1, 2])) {
-                this.value = value;
-                $written_0 = true;
-            }
+        for (let value of await Promise.resolve([1, 2])) {
+            this.value = value;
+            $written_0 = true;
         }
-        finally {
-            if ($written_0) {
-                trackSetOne(this, "value");
-            }
+        if ($written_0) {
+            trackSetOne(this, "value");
         }
     }
     /** A single-statement body still runs after each iterator advance. */
@@ -164,19 +160,15 @@ export class SuspendedWrites {
     /** A nested autonomous function must not inhibit synchronous batching. */
     sync() {
         let $written_0 = false;
-        try {
-            for (let i = 1; i <= 2; i++) {
-                this.value = i;
-                $written_0 = true;
-                void (async () => {
-                    await Promise.resolve();
-                })();
-            }
+        for (let i = 1; i <= 2; i++) {
+            this.value = i;
+            $written_0 = true;
+            void (async () => {
+                await Promise.resolve();
+            })();
         }
-        finally {
-            if ($written_0) {
-                trackSetOne(this, "value");
-            }
+        if ($written_0) {
+            trackSetOne(this, "value");
         }
     }
 }

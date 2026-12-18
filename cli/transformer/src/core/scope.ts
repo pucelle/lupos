@@ -29,7 +29,7 @@ export class DeclarationScope extends Scope {
 
 	/** Whether declared local variable as const. */
 	isLocalVariableConstLike(name: string): boolean {
-		if (!this.variables.has(name)) {
+		if (!this.hasLocalVariable(name)) {
 			return false
 		}
 		

@@ -1,7 +1,9 @@
-import {InterpolationContentType, Interpolator, Modifier, VisitTree, DeclarationScopeTree, InterpolationPosition, transformContext} from '../../core'
+import {defineSessionState, InterpolationContentType, Interpolator, Modifier, Packer, VisitTree, DeclarationScopeTree, InterpolationPosition, transformContext} from '../../core'
 import ts from 'typescript'
 import {TrackingAreaTree} from './area-tree'
 import {TrackingArea} from './area'
+import type {CapturedItem} from './capturer'
+import {AccessGrouper} from './access-grouper'
 
 
 /** 
@@ -10,18 +12,12 @@ import {TrackingArea} from './area'
  */
 export namespace TrackingReferences {
 
-	/** Nodes have been referenced. */
-	const ReferencedNodes: Set<ts.Node> = new Set()
-
-	/** Cached results of whether a node contains any referenced node. */
-	const InternalReferencedCache: Map<ts.Node, boolean> = new Map()
-
-
-	/** Initialize after enter a new source file. */
-	export function init() {
-		ReferencedNodes.clear()
-		InternalReferencedCache.clear()
-	}
+	/** State shared by TrackingReferences operations within one source file. */
+	const getState = defineSessionState('TrackingReferences', () => ({
+		referencedNodes: new Set<ts.Node>(),
+		inlineReads: new Map<ts.Node, ts.Expression[]>(),
+		internalReferencedCache: new Map<ts.Node, boolean>(),
+	}))
 
 
 	/** 
@@ -30,25 +26,110 @@ export namespace TrackingReferences {
 	 * but it gets prepared only after tracking nodes captured.
 	 */
 	export function hasInternalReferenced(node: ts.Node): boolean {
-		let cached = InternalReferencedCache.get(node)
+		let cached = getState().internalReferencedCache.get(node)
 		if (cached !== undefined) {
 			return cached
 		}
 
-		let hasReferenced = ReferencedNodes.has(node)
+		let hasReferenced = getState().referencedNodes.has(node)
 		if (!hasReferenced) {
 			let childNodes = VisitTree.getChildNodes(node)
 			hasReferenced = !!childNodes?.some(n => hasInternalReferenced(n))
 		}
 
-		InternalReferencedCache.set(node, hasReferenced)
+		getState().internalReferencedCache.set(node, hasReferenced)
 		return hasReferenced
 	}
 
 
+	/** Keep a getter behind preceding operands and inside its original short-circuit branch. */
+	export function referenceGetter(item: CapturedItem): boolean {
+		if (item.type !== 'get' || typeof item.key === 'object' && !ts.isElementAccessChain(item.node)) {
+			return false
+		}
+
+		let node = Packer.unwrapExpression(item.exp)
+		if (getState().referencedNodes.has(node)) {
+			return true
+		}
+
+		if (transformContext.helper.access.isAccess(node) && !ts.isOptionalChain(node)
+			&& transformContext.helper.isRaw(node) && shouldReferenceForSelf(node)
+		) {
+			let scope = DeclarationScopeTree.findClosest(node).findClosestToAddStatements()
+			let name = scope.makeUniqueVariable('$ref_')
+			scope.addVariable(name)
+			let f = transformContext.factory
+			let ref = f.createIdentifier(name)
+			let reads: ts.Expression[] = []
+			getState().inlineReads.set(node, reads)
+			markReferenced(node)
+
+			Interpolator.replace(node, InterpolationContentType.Reference, () => {
+				let value = Interpolator.outputChildren(node) as ts.Expression
+				return Packer.parenthesizeExpressions(f.createAssignment(ref, value), ...reads, ref)
+			})
+			return true
+		}
+
+		return !!findInlineReads(item.exp)
+	}
+
+	/** Descendant fields can share the captured getter result without breaking an optional chain. */
+	function findInlineReads(node: ts.Expression): ts.Expression[] | undefined {
+		node = Packer.unwrapExpression(node)
+
+		while (transformContext.helper.access.isAccess(node)) {
+			let reads = getState().inlineReads.get(node)
+			if (reads) {
+				return reads
+			}
+
+			if (ts.isElementAccessExpression(node) && !ts.isLiteralExpression(node.argumentExpression)) {
+				break
+			}
+
+			node = Packer.unwrapExpression(node.expression)
+		}
+
+		return undefined
+	}
+
+	/** Computed keys retain their own guarded evaluation position. */
+	export function emitInlineRead(item: CapturedItem): boolean {
+		if (item.type !== 'get' || typeof item.key === 'object') {
+			return false
+		}
+
+		let reads = findInlineReads(item.exp)
+		if (!reads) {
+			return false
+		}
+
+		reads.push(...AccessGrouper.makeExpressions([item], 'get'))
+		return true
+	}
+
+	/** Find the innermost guarded key needed to construct a continued receiver. */
+	export function getGuardedIndex(node: ts.Expression): ts.Expression | undefined {
+		while (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
+			if (ts.isElementAccessChain(node) && hasInternalReferenced(node.argumentExpression)) {
+				return node.argumentExpression
+			}
+
+			node = node.expression
+		}
+
+		return undefined
+	}
+
 	/** Mark a node as referenced and invalidate cached ancestral results. */
 	function markReferenced(node: ts.Node) {
-		ReferencedNodes.add(node)
+		getState().referencedNodes.add(node)
+		
+		for (let current: ts.Node | undefined = node; current; current = current.parent) {
+			getState().internalReferencedCache.delete(current)
+		}
 	}
 
 	/** 
@@ -70,12 +151,12 @@ export namespace TrackingReferences {
 	 * and the output statement in the following of assignment statement,
 	 */
 	function shouldReference(node: ts.Node, toNode: ts.Node): boolean {
-		if (ReferencedNodes.has(node)) {
+		if (getState().referencedNodes.has(node)) {
 			return false
 		}
 
 		for (let descendant of transformContext.helper.walkInward(node)) {
-			if (ReferencedNodes.has(descendant)) {
+			if (getState().referencedNodes.has(descendant)) {
 				continue
 			}
 
@@ -97,7 +178,7 @@ export namespace TrackingReferences {
 				}
 
 				// Although it will be assigned, but has been referenced.
-				if (ReferencedNodes.has(assignableNode)) {
+				if (getState().referencedNodes.has(assignableNode)) {
 					continue
 				}
 
@@ -131,8 +212,14 @@ export namespace TrackingReferences {
 			return true
 		}
 
-		// `a.b()`
-		else if (ts.isCallExpression(node)) {
+		// An accessor can return a different receiver on each evaluation.
+		else if (transformContext.helper.access.isAccess(node)) {
+			let property = transformContext.helper.access.getPropertyNode(node)
+			return !!transformContext.helper.symbol.resolveDeclaration(property, ts.isGetAccessorDeclaration)
+		}
+
+		// Calls and constructors allocate or select a receiver.
+		else if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
 			return true
 		}
 

@@ -210,16 +210,12 @@ export class TestAwaitStatement extends Component {
     }
     async testForOfAwait() {
         let $written_0 = false;
-        try {
-            for (let item of await this.asyncGetProps(this.prop1)) {
-                this.prop2 = item;
-                $written_0 = true;
-            }
+        for (let item of await this.asyncGetProps(this.prop1)) {
+            this.prop2 = item;
+            $written_0 = true;
         }
-        finally {
-            if ($written_0) {
-                trackSetOne(this, "prop2");
-            }
+        if ($written_0) {
+            trackSetOne(this, "prop2");
         }
         return 0;
     }

@@ -60,8 +60,8 @@ function compileComputedDecorator(
 	let overwrittenMethodName = '$compute_' + propName
 	let resetMethodName = '$reset_' + propName
 
-	Modifier.addImport('trackGet', 'lupos')
-	Modifier.addImport('trackSet', 'lupos')
+	Modifier.addImport('trackGetOne', 'lupos')
+	Modifier.addImport('trackSetOne', 'lupos')
 
 	return () => {
 		let newBody = Interpolator.outputChildren(decl.body!) as ts.Block
@@ -80,7 +80,7 @@ function compileComputedDecorator(
 			newBody
 		)
 
-		// `trackGet(this, 'prop')`
+		// `trackGetOne(this, 'prop')`
 		// `return this.$prop_computer.get()`
 		let getter = transformContext.factory.createGetAccessorDeclaration(
 			undefined,
@@ -90,7 +90,7 @@ function compileComputedDecorator(
 			transformContext.factory.createBlock(
 				[
 					transformContext.factory.createExpressionStatement(transformContext.factory.createCallExpression(
-						transformContext.factory.createIdentifier('trackGet'),
+						transformContext.factory.createIdentifier('trackGetOne'),
 						undefined,
 						[
 							transformContext.factory.createThis(),
@@ -123,7 +123,7 @@ function compileComputedDecorator(
 			undefined,
 			transformContext.factory.createBlock(
 				[transformContext.factory.createExpressionStatement(transformContext.factory.createCallExpression(
-					transformContext.factory.createIdentifier('trackSet'),
+					transformContext.factory.createIdentifier('trackSetOne'),
 					undefined,
 					[
 						transformContext.factory.createThis(),
@@ -181,8 +181,8 @@ function compileAsyncComputedDecorator(
 	let overwrittenMethodName = '$compute_' + propName
 	let resetMethodName = '$reset_' + propName
 
-	Modifier.addImport('trackGet', 'lupos')
-	Modifier.addImport('trackSet', 'lupos')
+	Modifier.addImport('trackGetOne', 'lupos')
+	Modifier.addImport('trackSetOne', 'lupos')
 
 	let computer: ts.FunctionDeclaration | ts.FunctionExpression | undefined
 	
@@ -242,7 +242,7 @@ function compileAsyncComputedDecorator(
 			)
 		}
 
-		// `trackGet(this, 'prop')`
+		// `trackGetOne(this, 'prop')`
 		// `return this.$prop_computer.get()`
 		let getter = transformContext.factory.createGetAccessorDeclaration(
 			undefined,
@@ -252,7 +252,7 @@ function compileAsyncComputedDecorator(
 			transformContext.factory.createBlock(
 				[
 					transformContext.factory.createExpressionStatement(transformContext.factory.createCallExpression(
-						transformContext.factory.createIdentifier('trackGet'),
+						transformContext.factory.createIdentifier('trackGetOne'),
 						undefined,
 						[
 							transformContext.factory.createThis(),
@@ -275,7 +275,7 @@ function compileAsyncComputedDecorator(
 			undefined,
 			transformContext.factory.createBlock(
 				[transformContext.factory.createExpressionStatement(transformContext.factory.createCallExpression(
-					transformContext.factory.createIdentifier('trackSet'),
+					transformContext.factory.createIdentifier('trackSetOne'),
 					undefined,
 					[
 						transformContext.factory.createThis(),

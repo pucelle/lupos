@@ -1,7 +1,8 @@
 import ts from 'typescript'
 import {SlotParserBase} from './base'
 import {canReuseValue} from '../../expression'
-import {Hashing, Modifier, Packer, transformContext} from '../../../core'
+import {componentDeclarations, componentMember, isPlainInput, notifyInputs, tracksBackingField} from '../../component-input'
+import {Hashing, Packer, transformContext} from '../../../core'
 import {TemplateSlotPlaceholder} from '../../../lupos-ts-module'
 
 
@@ -10,22 +11,26 @@ export class PropertySlotParser extends SlotParserBase {
 	/** Property Name. */
 	declare name: string
 
-	/** For `..comProperty`. */
-	private forceComponentTargetType: boolean = false
-
 	/** $latest_0 */
 	private latestVariableNames: (string | null)[] | null = null
 
 	/** Indicates whether attach to target component or element. */
-	private targetType: 'component' | 'element' = 'element'
+	private targetType?: 'component' | 'element' | 'field' | 'accessor'
 
-	/** Adjacent native writes sharing the same render input and comparison. */
+	/** Adjacent writes sharing the same render input and comparison. */
 	private additionalNames: string[] = []
 
-	/** Keep component notifications and dynamic constructor invalidation independent. */
+	/** Only ordinary fields on a known component can share a notification. */
 	appendProperty(next: PropertySlotParser): boolean {
 		if (this.node !== next.node || this.strings || next.strings || !this.latestVariableNames
-			|| this.onDynamicComponent || TemplateSlotPlaceholder.isComponent(this.node.tagName!)) {
+			|| this.onDynamicComponent || this.additionalNames.includes(next.name) || this.name === next.name
+		) {
+			return false
+		}
+
+		if (TemplateSlotPlaceholder.isComponent(this.node.tagName!)
+			&& (this.targetType !== 'field' || next.checkTargetType() !== 'field')
+		) {
 			return false
 		}
 
@@ -41,48 +46,39 @@ export class PropertySlotParser extends SlotParserBase {
 	}
 
 	override preInit() {
-		if (this.prefix === '..') {
-			this.forceComponentTargetType = TemplateSlotPlaceholder.isComponent(this.node.tagName!)
-		}
-
 		if (this.isAnyValueCantTransfer()) {
 			this.latestVariableNames = this.makeGroupOfLatestNames()
 		}
 
-		this.targetType = this.checkTargetType()
-
-		if (this.targetType === 'component') {
+		if (this.checkTargetType() !== 'element') {
 			this.refAsComponent()
 		}
 	}
 
-	private checkTargetType(): 'component' | 'element' {
-		if (this.forceComponentTargetType) {
-			return 'component'
+	/** Resolve once, including when the preceding slot checks this input before preInit. */
+	private checkTargetType() {
+		if (this.targetType) {
+			return this.targetType
 		}
 
-		let classDeclarations = [...this.template.resolveComponentDeclarations(this.node.tagName!)]
-		if (classDeclarations.length === 0) {
-			return 'element'
+		let tag = this.node.tagName!
+		let declarations = componentDeclarations(this.template, tag)
+		let members = declarations.map(decl => componentMember(decl, this.name))
+
+		if (!members.some(Boolean) && !(this.prefix === '..' && TemplateSlotPlaceholder.isComponent(tag))) {
+			this.targetType = 'element'
+		}
+		else if (!this.onDynamicComponent && members.length === 1 && isPlainInput(members[0])) {
+			this.targetType = 'field'
+		}
+		else if (!this.onDynamicComponent && members.length === 1 && tracksBackingField(members[0])) {
+			this.targetType = 'accessor'
+		}
+		else {
+			this.targetType = 'component'
 		}
 
-		for (let classDecl of classDeclarations) {
-			let interfaceAndClassDecls = transformContext.helper.symbol.resolveChainedObjectLike(classDecl)
-
-			for (let decl of interfaceAndClassDecls) {
-				for (let member of decl.members) {
-					if (!member.name) {
-						continue
-					}
-
-					if (transformContext.helper.getFullText(member.name) === this.name) {
-						return 'component'
-					}
-				}
-			}
-		}
-
-		return 'element'
+		return this.targetType
 	}
 
 	/** Invalidate the previous instance's comparison when a dynamic constructor changes. */
@@ -107,7 +103,7 @@ export class PropertySlotParser extends SlotParserBase {
 		let comVariableName = this.getRefedComponentName()!
 
 		// $com_0
-		if (this.targetType === 'component') {
+		if (this.targetType !== 'element') {
 			target = transformContext.factory.createIdentifier(comVariableName)
 		}
 
@@ -118,23 +114,11 @@ export class PropertySlotParser extends SlotParserBase {
 
 		// $values[0]
 		let value = this.outputValue()
-		let shouldTrackSet = this.targetType === 'component' && this.shouldUpdateDynamically()
-
-		if (shouldTrackSet) {
-			Modifier.addImport('trackSet', 'lupos')
-		}
-
-		// trackSet($com_0, property)
-		let setTracking = shouldTrackSet
-			? [transformContext.factory.createCallExpression(
-				transformContext.factory.createIdentifier("trackSet"),
-				undefined,
-				[
-					transformContext.factory.createIdentifier(this.getRefedComponentName()!),
-					transformContext.factory.createStringLiteral(this.name),
-				]
-			)]
-			: []
+		let names = [this.name, ...this.additionalNames]
+		
+		let shouldTrackSet = (this.targetType === 'component' || this.targetType === 'field')
+			&& this.shouldUpdateDynamically()
+		let setTracking = shouldTrackSet ? [notifyInputs(target, names)] : []
 
 		// if ($latest_0 !== $values[0]) {
 		//   target[propertyName] = $values[0]
@@ -145,7 +129,7 @@ export class PropertySlotParser extends SlotParserBase {
 				this.outputLatestComparison(this.latestVariableNames, value.valueNodes),
 				transformContext.factory.createBlock(
 					[
-						...[this.name, ...this.additionalNames].map(name => {
+						...names.map(name => {
 							let f = transformContext.factory
 							let property = f.createPropertyAccessExpression(target, name)
 							return f.createExpressionStatement(f.createAssignment(property, value.joint))
@@ -173,18 +157,6 @@ export class PropertySlotParser extends SlotParserBase {
 			return setTracking.length > 0
 				? Packer.bundleBinaryExpressions([assignment, ...setTracking], ts.SyntaxKind.CommaToken)
 				: assignment
-		}
-	}
-
-	outputSetTracking(): {name: string, property: string}[] {
-		if (this.targetType === 'component') {
-			return [{
-				name: this.getRefedComponentName()!,
-				property: this.name,
-			}]
-		}
-		else {
-			return []
 		}
 	}
 }

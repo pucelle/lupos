@@ -1,6 +1,6 @@
 import ts from 'typescript'
 import {AccessNode} from '../../lupos-ts-module'
-import {createTransformSessionStateKey, transformContext, transformSession} from '../../core'
+import {defineSessionState, transformContext} from '../../core'
 import {GenericType} from 'typescript'
 import {TrackingPatch} from './patch'
 import {ObservedStateMask} from '../decorators/types'
@@ -15,16 +15,13 @@ interface ObservedCheckerState {
 	declarations: WeakMap<ts.Declaration, ObservedState>
 }
 
-const StateKey = createTransformSessionStateKey<ObservedCheckerState>('ObservedChecker')
-
-function getState(): ObservedCheckerState {
-	return transformSession.getState(StateKey, () => ({
-		self: new WeakMap(),
-		elements: new WeakMap(),
-		iteratedElements: new WeakMap(),
-		declarations: new WeakMap(),
-	}))
-}
+/** Keep recursive observation caches local to one transformed file. */
+const getState = defineSessionState<ObservedCheckerState>('ObservedChecker', () => ({
+	self: new WeakMap(),
+	elements: new WeakMap(),
+	iteratedElements: new WeakMap(),
+	declarations: new WeakMap(),
+}))
 
 const SHALLOW_ARRAY_COPY_METHOD_NAMES = new Set([
 	'filter',
@@ -68,6 +65,22 @@ export namespace ObservedChecker {
 		return observed
 	}
 
+	/** Null excludes the access. Unresolved declarations still permit receiver-based inference. */
+	function getObservableDeclarations(rawNode: AccessNode) {
+		let helper = transformContext.helper
+		if (helper.access.getPropertyText(rawNode).startsWith('$')) {
+			return null
+		}
+
+		let declarations = helper.symbol.resolveDeclarations(rawNode)
+		let decl = declarations?.[0]
+		if (decl && (helper.isMethodLike(decl) || helper.symbol.isOfTypescriptLib(rawNode, decl))) {
+			return null
+		}
+
+		return declarations
+	}
+
 	function computeSelfObserved(rawNode: ts.Node): boolean | null {
 
 		// Must be access node.
@@ -80,34 +93,12 @@ export namespace ObservedChecker {
 			return true
 		}
 
-		// `a.b`
-		// `(a ? b : c).d`
-		// `(a ?? b).b`
-		// Declared in Typescript lib, like `Date.getTime`
-		if (transformContext.helper.symbol.isOfTypescriptLib(rawNode)) {
+		let declarations = getObservableDeclarations(rawNode)
+		if (declarations === null) {
 			return false
 		}
 
-		// Will not observe properties for those starts with '$' like `a.$b`, `a.$b.c`.
-		if (transformContext.helper.access.getPropertyText(rawNode).startsWith('$')) {
-			return false
-		}
-
-
-		// As readonly property, not mutable.
-		let readonly = transformContext.helper.types.isReadonly(rawNode)
-		if (readonly) {
-			return false
-		}
-
-
-		// Test declaration.
-		let decl = transformContext.helper.symbol.resolveDeclaration(rawNode)
-
-		// Method declarations will always not mutable.
-		if (decl && transformContext.helper.isMethodLike(decl)) {
-			return false
-		}
+		let decl = declarations?.[0]
 
 		// Ignores get and set accessors, because getter or setter
 		// include tracking logics in access body.
@@ -119,8 +110,12 @@ export namespace ObservedChecker {
 				return false
 			}
 		}
-		
-		
+
+		// Receiver readonly state can differ between accesses to the same declaration.
+		if (transformContext.helper.types.isReadonly(rawNode, declarations)) {
+			return false
+		}
+
 		// Take `node = string[0]` as example, exp is `string`.
 		let exp = rawNode.expression
 		let expType = transformContext.helper.types.typeChecker.getTypeAtLocation(exp)
@@ -842,31 +837,13 @@ export namespace ObservedChecker {
 	function getAccessObserved(rawNode: AccessNode): boolean | null {
 		let result: boolean | null
 
-		// Declared in Typescript lib, like `Date.getTime`
-		if (transformContext.helper.symbol.isOfTypescriptLib(rawNode)) {
+		let declarations = getObservableDeclarations(rawNode)
+		if (declarations === null || transformContext.helper.types.isElementsReadonly(rawNode)) {
 			return false
 		}
 
-		// Will not observe sub properties for those starts with '$' like `a.$b`, `a.$b.c`.
-		if (transformContext.helper.access.getPropertyText(rawNode).startsWith('$')) {
-			return false
-		}
-
-		// Readonly elements are not observed.
-		let elementsReadonly = transformContext.helper.types.isElementsReadonly(rawNode)
-		if (elementsReadonly) {
-			return false
-		}
-
-
-		// Test declaration.
-		let decl = transformContext.helper.symbol.resolveDeclaration(rawNode)
+		let decl = declarations?.[0]
 		if (decl) {
-
-			// Always not observe method, it works like a value type.
-			if (transformContext.helper.isMethodLike(decl)) {
-				return false
-			}
 
 			// Property declaration has specified as observed type or initializer is observed.
 			result = getDeclarationObserved(decl)

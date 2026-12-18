@@ -1,10 +1,11 @@
 import ts from 'typescript'
+import {getTrackingTraversal} from './traversal'
 import {ObservedChecker} from './observed-checker'
 import {AccessGrouper} from './access-grouper'
 import {ObservedStateMask} from '../decorators/types'
 import {CapturedItem} from './capturer'
 import {ListMap} from '../../lupos-ts-module'
-import {transformContext} from '../../core'
+import {defineSessionState, transformContext} from '../../core'
 
 
 /** 
@@ -13,19 +14,13 @@ import {transformContext} from '../../core'
  */
 export namespace TrackingPatch {
 
-	const Ignored: Set<ts.Node> = new Set()
-	const ForceTrackedTypeMask: Map<ts.Node, number> = new Map()
-	const ForceInstantlyRun: Set<ts.Node> = new Set()
-	const CustomCaptured: ListMap<ts.Expression, CapturedItem> = new ListMap()
-
-
-	/** Initialize after each time source file updated. */
-	export function init() {
-		Ignored.clear()
-		ForceTrackedTypeMask.clear()
-		ForceInstantlyRun.clear()
-		CustomCaptured.clear()
-	}
+	/** State shared by TrackingPatch operations within one source file. */
+	const getState = defineSessionState('TrackingPatch', () => ({
+		ignored: new Set<ts.Node>(),
+		forceTrackedTypeMask: new Map<ts.Node, number>(),
+		forceInstantlyRun: new Set<ts.Node>(),
+		customByClass: new ListMap<ts.ClassLikeDeclaration, CapturedItem>(),
+	}))
 
 
 	/** 
@@ -33,12 +28,12 @@ export namespace TrackingPatch {
 	 * Note it ignores outputting, not prevent observe checking.
 	 */
 	export function ignore(rawNode: ts.Node) {
-		Ignored.add(rawNode)
+		getState().ignored.add(rawNode)
 	}
 
 	/** Check whether have ignored outputting. */
 	export function hasIgnored(rawNode: ts.Node): boolean {
-		return Ignored.has(rawNode)
+		return getState().ignored.has(rawNode)
 	}
 
 
@@ -47,10 +42,11 @@ export namespace TrackingPatch {
 	 * `node` can either be an expression or declaration
 	 */
 	export function forceTrackType(rawNode: ts.Expression | ts.Declaration, type: ObservedStateMask) {
-		let currentType = ForceTrackedTypeMask.get(rawNode) ?? 0
+		let currentType = getState().forceTrackedTypeMask.get(rawNode) ?? 0
 		let nextType = currentType | type
+
 		if (nextType !== currentType) {
-			ForceTrackedTypeMask.set(rawNode, nextType)
+			getState().forceTrackedTypeMask.set(rawNode, nextType)
 		}
 	}
 
@@ -61,7 +57,7 @@ export namespace TrackingPatch {
 	 * to determine whether elements should be observed.
 	 */
 	export function isForceTrackedAs(rawNode: ts.Node, type: ObservedStateMask): boolean {
-		return ((ForceTrackedTypeMask.get(rawNode) ?? 0) & type) > 0
+		return ((getState().forceTrackedTypeMask.get(rawNode) ?? 0) & type) > 0
 	}
 
 
@@ -94,17 +90,28 @@ export namespace TrackingPatch {
 			referencedAtInternal: false,
 		}
 
-		CustomCaptured.add(rawNode, item)
+		let state = getState()
+		let traversal = getTrackingTraversal()
+		
+		traversal.customCaptured ??= new ListMap()
+		traversal.customCaptured.add(rawNode, item)
+
+		// Nested classes can access private fields of an enclosing class.
+		for (let parent: ts.Node | undefined = rawNode.parent; parent; parent = parent.parent) {
+			if (ts.isClassLike(parent)) {
+				state.customByClass.add(parent, item)
+			}
+		}
 	}
 
 	/** Get custom tracking items by node. */
-	export function getCustomTrackingItemsByNode(rawNode: ts.Expression): CapturedItem[] | undefined {
-		return CustomCaptured.get(rawNode)
+	export function getCustomTrackingItemsByNode(rawNode: ts.Node, items = getTrackingTraversal().customCaptured) {
+		return items?.get(rawNode)
 	}
 
-	/** Walk for all custom tracking items. */
-	export function walkCustomTrackingItems(): Iterable<CapturedItem> {
-		return CustomCaptured.values()
+	/** Include ignored placeholders such as the write represented by a template ref. */
+	export function getClassTrackingItems(node: ts.ClassLikeDeclaration) {
+		return getState().customByClass.get(node)
 	}
 
 
@@ -115,8 +122,6 @@ export namespace TrackingPatch {
 		) {
 			return []
 		}
-
-		AccessGrouper.addImport(type)
 
 		let item: CapturedItem = {
 			node: rawNode,
@@ -134,11 +139,11 @@ export namespace TrackingPatch {
 	 * so should optimize it to move some tracking codes outer.
 	 */
 	export function forceInstantlyRun(rawNode: ts.FunctionLikeDeclaration) {
-		ForceInstantlyRun.add(rawNode)
+		getState().forceInstantlyRun.add(rawNode)
 	}
 
 	/** Check whether a node as a function should be forced to instantly run. */
 	export function isForceInstantlyRun(node: ts.Node): boolean {
-		return ForceInstantlyRun.has(node)
+		return getState().forceInstantlyRun.has(node)
 	}
 }

@@ -260,7 +260,7 @@ function compileWatchGetters(deco: ts.Decorator, decoName: string): () => ts.Exp
 	}
 
 	if (decoArgs.some(arg => ts.isStringLiteral(arg))) {
-		Modifier.addImport('trackGet', 'lupos')
+		Modifier.addImport('trackGetOne', 'lupos')
 	}
 
 	return () => {
@@ -269,7 +269,7 @@ function compileWatchGetters(deco: ts.Decorator, decoName: string): () => ts.Exp
 		for (let arg of decoArgs) {
 			if (ts.isStringLiteral(arg)) {
 
-				// function(){trackGet(this, 'prop'); return this.prop}
+				// function(){trackGetOne(this, 'prop'); return this.prop}
 				getters.push(transformContext.factory.createFunctionExpression(
 					undefined,
 					undefined,
@@ -280,7 +280,7 @@ function compileWatchGetters(deco: ts.Decorator, decoName: string): () => ts.Exp
 					transformContext.factory.createBlock(
 						[
 							transformContext.factory.createExpressionStatement(transformContext.factory.createCallExpression(
-								transformContext.factory.createIdentifier('trackGet'),
+								transformContext.factory.createIdentifier('trackGetOne'),
 								undefined,
 								[
 									transformContext.factory.createThis(),

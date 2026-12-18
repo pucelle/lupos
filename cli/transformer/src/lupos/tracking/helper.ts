@@ -34,29 +34,25 @@ export namespace TrackingHelper {
 	 * it represents whether flow was interrupted be `return` with content,
 	 * `yield`, `await`, or arrow function with implicit returning.
 	 */
-	export function getFlowInterruptionType(node: ts.Node): FlowInterruptionTypeMask {
-		let type = 0
-
-		if (ts.isReturnStatement(node)
-			|| node.parent
-				&& ts.isArrowFunction(node.parent)
-				&& node === node.parent.body && !ts.isBlock(node)
+	export function getFlowInterruptionType(node: ts.Node): FlowInterruptionTypeMask | 0 {
+		if (node.parent?.kind === ts.SyntaxKind.ArrowFunction
+			&& node === (node.parent as ts.ArrowFunction).body && !ts.isBlock(node)
 		) {
-			type |= FlowInterruptionTypeMask.Return
-		}
-		
-		else if (ts.isBreakOrContinueStatement(node)) {
-			type |= FlowInterruptionTypeMask.BreakLike
-		}
-		
-		else if (ts.isYieldExpression(node)) {
-			type |= FlowInterruptionTypeMask.Yield
+			return FlowInterruptionTypeMask.Return
 		}
 
-		else if (ts.isAwaitExpression(node)) {
-			type |= FlowInterruptionTypeMask.Await
+		switch (node.kind) {
+			case ts.SyntaxKind.ReturnStatement:
+				return FlowInterruptionTypeMask.Return
+			case ts.SyntaxKind.BreakStatement:
+			case ts.SyntaxKind.ContinueStatement:
+				return FlowInterruptionTypeMask.BreakLike
+			case ts.SyntaxKind.YieldExpression:
+				return FlowInterruptionTypeMask.Yield
+			case ts.SyntaxKind.AwaitExpression:
+				return FlowInterruptionTypeMask.Await
+			default:
+				return 0
 		}
-
-		return type
 	}
 }

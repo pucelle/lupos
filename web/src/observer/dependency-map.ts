@@ -52,14 +52,9 @@ export class DependencyMap {
 		}
 	}
 
-	/** Get all Updatable by associated dependency and key. */
-	getUpdatable(dep: object, prop: PropertyKey): Iterable<Updatable> | undefined {
-		return this.updatableMap.get(dep, prop)
-	}
-
-	/** Get all Updatable by associated dependency. */
-	getAllUpdatable(dep: object): Iterable<Updatable> | undefined {
-		return this.updatableMap.secondValuesOf(dep)
+	/** Resolve the receiver once, including for multi-key notifications. */
+	getSubscriptions(dep: object) {
+		return this.updatableMap.getSecond(dep)
 	}
 
 	/** Get all dependencies by associated Updatable. */

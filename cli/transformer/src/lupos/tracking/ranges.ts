@@ -1,5 +1,6 @@
 import type ts from 'typescript'
-import {VisitTree} from '../../core'
+import {defineSessionState, VisitTree} from '../../core'
+import {getTrackingTraversal} from './traversal'
 import {TrackingArea} from './area'
 import {ListMap} from '../../lupos-ts-module'
 import {TrackingAreaTypeMask} from './area-tree'
@@ -20,20 +21,11 @@ export interface TrackingRange {
 
 export namespace TrackingRanges {
 
-	let rangeIdSeed = 0
-
-	/** All ranges, group by start node. */
-	const RangesByStartNode: ListMap<ts.Node, TrackingRange> = new ListMap()
-
-	/** Range id -> area. */
-	const AreaByRangeIdMap: Map<number, TrackingArea> = new Map()
-
-
-	/** Initialize before visiting a new source file. */
-	export function init() {
-		RangesByStartNode.clear()
-		AreaByRangeIdMap.clear()
-	}
+	/** State shared by TrackingRanges operations within one source file. */
+	const getState = defineSessionState('TrackingRanges', () => ({
+		rangeIdSeed: 0,
+		areasById: new Map<number, TrackingArea>(),
+	}))
 
 
 	/** 
@@ -47,7 +39,9 @@ export namespace TrackingRanges {
 		endNode: ts.Node,
 		areaType: 0 | TrackingAreaTypeMask
 	): number {
-		let existed = RangesByStartNode.get(startNode)
+		let traversal = getTrackingTraversal()
+		let rangesByStart = traversal.rangesByStart ??= new ListMap()
+		let existed = rangesByStart.get(startNode)
 
 		let sameRange = existed?.find(r => r.startNode === startNode && r.endNode === endNode)
 		if (sameRange) {
@@ -55,9 +49,9 @@ export namespace TrackingRanges {
 			return sameRange.id
 		}
 
-		let id = ++rangeIdSeed
+		let id = ++getState().rangeIdSeed
 
-		RangesByStartNode.add(startNode, {
+		rangesByStart.add(startNode, {
 			id,
 			container,
 			startNode,
@@ -66,8 +60,7 @@ export namespace TrackingRanges {
 		})
 
 		if (existed) {
-			let ranges = RangesByStartNode.get(startNode)!
-			ranges.sort((a, b) => {
+			existed.sort((a, b) => {
 
 				// Order by wider -> narrower.
 				return VisitTree.isPrecedingOfInChildFirstOrder(a.endNode, b.endNode) ? 1 : -1
@@ -77,15 +70,14 @@ export namespace TrackingRanges {
 		return id
 	}
 
-	/** Get content ranges by start node. */
-	export function getRangesByStartNode(startNode: ts.Node): TrackingRange[] | undefined {
-		let ranges = RangesByStartNode.get(startNode)
-		return ranges
-	}
-
 	/** Whether a node belongs to an already marked range of the given kind. */
 	export function isInsideRange(node: ts.Node, type: TrackingAreaTypeMask): boolean {
-		for (let range of RangesByStartNode.values()) {
+		let ranges = getTrackingTraversal().rangesByStart
+		if (!ranges) {
+			return false
+		}
+
+		for (let range of ranges.values()) {
 			if (range.areaType & type && node.pos >= range.startNode.pos && node.end <= range.endNode.end) {
 				return true
 			}
@@ -95,11 +87,11 @@ export namespace TrackingRanges {
 
 	/** Get tracking area by range id. */
 	export function setAreaByRangeId(id: number, area: TrackingArea) {
-		return AreaByRangeIdMap.set(id, area)
+		return getState().areasById.set(id, area)
 	}
 
 	/** Set tracking area by range id. */
 	export function getAreaByRangeId(id: number): TrackingArea | undefined {
-		return AreaByRangeIdMap.get(id)
+		return getState().areasById.get(id)
 	}
 }

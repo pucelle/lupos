@@ -1,4 +1,4 @@
-import {beginTrack, endTrack, trackGet, trackGetOne, trackSet, trackSetOne} from '../../web/src'
+import {beginTrack, endTrack, trackGet, trackGetOne, trackSet, trackSetOne, runTracked, untrack} from '../../web/src'
 import { describe, it, expect, vi} from 'vitest'
 
 
@@ -25,7 +25,61 @@ describe('Test DependencyTracker', () => {
 		trackGet(obj, 'a', 'b')
 		endTrack()
 		trackSetOne(obj, '')
+		expect(observer.willUpdate).toHaveBeenCalledTimes(3)
+	})
+
+	it('notifies overlapping exact, symbolic and wildcard keys once per operation', () => {
+		let obj = {}
+		let key = Symbol()
+		let observer = {iid: 0, willUpdate: vi.fn(), update: vi.fn()}
+		let other = {iid: 1, willUpdate: vi.fn(), update: vi.fn()}
+		runTracked(observer, () => trackGet(obj, 'x', key, ''))
+		runTracked(other, () => trackGet(obj, key, 'y'))
+
+		trackSetOne(obj, 'x')
+		expect(observer.willUpdate).toHaveBeenCalledTimes(1)
+		expect(other.willUpdate).not.toHaveBeenCalled()
+		trackSet(obj, 'x', key, key, 'y')
+		trackSet(obj, 'y', '', key)
+		trackSetOne(obj, '')
 		expect(observer.willUpdate).toHaveBeenCalledTimes(4)
+		expect(other.willUpdate).toHaveBeenCalledTimes(3)
+	})
+
+	it('isolates nested writes and snapshots the current grouped notification', () => {
+		let obj = {}
+		let order: number[] = []
+		let first = {iid: 0, willUpdate() {
+			order.push(1)
+			untrack(second)
+			trackSetOne(obj, 'nested')
+		}, update() {}}
+		let second = {iid: 1, willUpdate() { order.push(2) }, update() {}}
+		let nested = {iid: 2, willUpdate() { order.push(3) }, update() {}}
+		runTracked(first, () => trackGet(obj, 'x', 'y'))
+		runTracked(second, () => trackGet(obj, 'x', 'y'))
+		runTracked(nested, () => trackGetOne(obj, 'nested'))
+
+		trackSet(obj, 'x', 'y')
+		trackSet(obj, 'x', 'y')
+		expect(order).toEqual([1, 3, 2, 1, 3])
+	})
+
+	it('does not revisit a single-key subscriber reattached during notification', () => {
+		let obj = {}
+		let calls = 0
+		let first = {iid: 1, update() {}, willUpdate() {
+			if (++calls === 1) {
+				untrack(first)
+				runTracked(first, () => trackGetOne(obj, 'x'))
+			}
+		}}
+		let second = {iid: 2, update() {}, willUpdate: vi.fn()}
+		runTracked(first, () => trackGetOne(obj, 'x'))
+		runTracked(second, () => trackGetOne(obj, 'x'))
+		trackSetOne(obj, 'x')
+		expect(calls).toBe(1)
+		expect(second.willUpdate).toHaveBeenCalledTimes(1)
 	})
 
 	it('Test DependencyTracker APIs', () => {

@@ -1,9 +1,8 @@
 import ts from 'typescript'
 import {VisitTree} from './visit-tree'
 import {DeclarationScope} from './scope'
-import {transformSession, transformContext} from './global'
+import {defineSessionState, transformContext} from './global'
 import {DeclarationScopeTree} from './scope-tree'
-import {createTransformSessionStateKey} from './transform-session'
 
 
 /** Collision-free structural identity within one transformed source file. */
@@ -25,6 +24,9 @@ interface HashingState {
 	rawCache: WeakMap<ts.Node, HashItem>
 	syntheticCache: WeakMap<ts.Node, WeakMap<ts.Node, HashItem>>
 	signatureToKey: Map<string, HashKey>
+
+	/** Receiver identity and named property, partitioned by optional-chain state. */
+	properties: Map<HashKey, Map<string, HashKey>>
 	keySeed: number
 }
 
@@ -39,18 +41,13 @@ const VALID_PROPERTY_NAME_PATTERN = /^[a-z_$][\w$_]*$/i
 
 export namespace Hashing {
 
-	const StateKey = createTransformSessionStateKey<HashingState>('Hashing')
-
-	function getState(): HashingState {
-		return transformSession.getState(StateKey, () => ({
-			rawCache: new WeakMap(),
-			syntheticCache: new WeakMap(),
-			signatureToKey: new Map(),
-			keySeed: 0,
-			legacyToStructural: new Map(),
-			structuralToLegacy: new Map(),
-		}))
-	}
+	const getState = defineSessionState<HashingState>('Hashing', () => ({
+		rawCache: new WeakMap(),
+		syntheticCache: new WeakMap(),
+		signatureToKey: new Map(),
+		properties: new Map(),
+		keySeed: 0,
+	}))
 
 	/** Get structural hash result of a raw node. */
 	export function hashNode(rawNode: ts.Node): HashItem {
@@ -60,7 +57,24 @@ export namespace Hashing {
 			return cached
 		}
 
-		let hashed = doStructuralHashing(rawNode, rawNode)
+		let hashed: HashItem
+		let property = staticProperty(rawNode)
+		if (property !== undefined) {
+
+			// Named access adds no dependencies of its own. Reuse the entire receiver prefix.
+			let access = rawNode as ts.PropertyAccessExpression | ts.ElementAccessExpression
+			let receiver = hashNode(access.expression)
+
+			hashed = {
+				key: internProperty(state, receiver.key, property, rawNode.flags),
+				usedScopes: receiver.usedScopes,
+				usedDeclarations: receiver.usedDeclarations,
+			}
+		}
+		else {
+			hashed = doStructuralHashing(rawNode, rawNode)
+		}
+
 		state.rawCache.set(rawNode, hashed)
 
 		return hashed
@@ -125,16 +139,11 @@ export namespace Hashing {
 			return hashNodeStructurally(node.expression, rawContext, collector)
 		}
 
-		// `a['prop']` and `a.prop` have the same normalized identity.
-		if (ts.isElementAccessExpression(node)
-			&& ts.isStringLiteral(node.argumentExpression)
-			&& VALID_PROPERTY_NAME_PATTERN.test(node.argumentExpression.text)
-		) {
-			let expressionKey = hashNodeStructurally(node.expression, rawContext, collector)
-			let nameKey = intern('node', `${ts.SyntaxKind.Identifier}:0:${node.argumentExpression.text}`, [])
-			let optional = node.flags & ts.NodeFlags.OptionalChain ? '1:' : '0:'
-
-			return intern('node', `${ts.SyntaxKind.PropertyAccessExpression}:${optional}`, [expressionKey, nameKey])
+		let property = staticProperty(node)
+		if (property !== undefined) {
+			let access = node as ts.PropertyAccessExpression | ts.ElementAccessExpression
+			let receiver = hashNodeStructurally(access.expression, rawContext, collector)
+			return internProperty(getState(), receiver, property, node.flags)
 		}
 
 		if (transformContext.helper.isVariableIdentifier(node)) {
@@ -178,6 +187,39 @@ export namespace Hashing {
 		)
 
 		return intern('node', `${node.kind}:${getNodePayload(node)}`, childKeys)
+	}
+
+	/** Normalize dot access and equivalent literal keys, leaving computed expressions intact. */
+	function staticProperty(node: ts.Node): string | undefined {
+		if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.name)) {
+			return node.name.text
+		}
+		else if (ts.isElementAccessExpression(node) && ts.isStringLiteral(node.argumentExpression)
+			&& VALID_PROPERTY_NAME_PATTERN.test(node.argumentExpression.text)
+		) {
+			return node.argumentExpression.text
+		}
+
+		return undefined
+	}
+
+	/** Negative receiver indices distinguish optional access without allocating a signature. */
+	function internProperty(state: HashingState, receiver: HashKey, name: string, flags: ts.NodeFlags) {
+		let index = flags & ts.NodeFlags.OptionalChain ? -receiver - 1 : receiver
+		let names = state.properties.get(index)
+		
+		if (!names) {
+			names = new Map()
+			state.properties.set(index, names)
+		}
+
+		let key = names.get(name)
+		if (key === undefined) {
+			key = state.keySeed++
+			names.set(name, key)
+		}
+
+		return key
 	}
 
 	/** The node data different with others. */

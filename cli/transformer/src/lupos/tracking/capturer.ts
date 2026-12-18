@@ -1,14 +1,13 @@
 import ts from 'typescript'
-import {InterpolationContentType, Interpolator, InterpolationPosition, VisitTree, Packer, transformSession, Hashing, transformContext} from '../../core'
+import {InterpolationPosition, VisitTree, Packer, transformSession, transformContext} from '../../core'
 import {TrackingArea} from './area'
-import {TrackingAreaTargetPosition, TrackingAreaTree, TrackingAreaTypeMask} from './area-tree'
-import {AccessGrouper} from './access-grouper'
+import {TrackingAreaTree, TrackingAreaTypeMask} from './area-tree'
+import {TrackingEmitter} from './emitter'
 import {TrackingReferences} from './references'
 import {Optimizer} from './optimizer'
 import {TrackingAreaState} from './area-state'
 import {TrackingCapturerOperator} from './capturer-operator'
-import {TrackingPatch} from './patch'
-import {CapturedHashing} from './captured-hashing'
+import {LogicalAssignment} from './logical-assignment'
 import {FlowInterruptionTypeMask} from './helper'
 
 
@@ -66,15 +65,20 @@ export function isDirectAccessCaptured(item: CapturedItem): boolean {
  * Captures get and set expressions, and remember reference variables.
  */
 export class TrackingCapturer {
-	/** Captured items grouped by their final interpolation position. */
-	private static pendingOutput: Map<ts.Node, Map<InterpolationPosition, CapturedItem[]>> = new Map()
-
 	readonly area: TrackingArea
 	readonly operator: TrackingCapturerOperator
 
 	/** These properties can only be visited outside by `TrackingCapturerOperator`. */
-	captured: CapturedGroup[]
-	latestCaptured!: CapturedGroup
+	captured: CapturedGroup[] = []
+
+	/** Descendant captures may later move to this area. */
+	active = false
+
+	/** Empty leaves need no group until a capture or control-flow boundary occurs. */
+	get latestCaptured(): CapturedGroup {
+		return this.captured.at(-1) ?? this.startGroup()
+	}
+
 	captureType: 'get' | 'set' | 'both' | 'none' | 'not-determined' = 'not-determined'
 
 	/** 
@@ -84,30 +88,27 @@ export class TrackingCapturer {
 	preventGettingAfterAwait: boolean = false
 
 	constructor(area: TrackingArea, state: TrackingAreaState) {
-		if (!area.parent) {
-			TrackingCapturer.pendingOutput.clear()
-		}
-
 		this.area = area
 		this.operator = new TrackingCapturerOperator(this)
 
-		this.resetLatestCaptured()
-		this.captured = [this.latestCaptured]
 		this.initCaptureType(state)
 
 		// Broadcast `preventGettingAfterAwait` to child capturers, but not to function.
-		if (area.parent && area.parent.capturer.preventGettingAfterAwait && !transformContext.helper.isFunctionLike(area.node)) {
+		if (area.parent && area.parent.capturer.preventGettingAfterAwait && !(area.type & TrackingAreaTypeMask.FunctionLike)) {
 			this.preventGettingAfterAwait = true
 		}
 	}
 
-	private resetLatestCaptured() {
-		this.latestCaptured = {
+	/** Preserve boundaries even when an earlier group was empty. */
+	private startGroup() {
+		let group: CapturedGroup = {
 			position: InterpolationPosition.Before,
 			items: [],
 			toNode: transformSession.sourceFile,
 			breakByAsync: false,
 		}
+		this.captured.push(group)
+		return group
 	}
 
 	/** Transfer from some captured properties to child. */
@@ -205,6 +206,7 @@ export class TrackingCapturer {
 		keys: (string | number | ts.Expression)[],
 		optional: boolean
 	) {
+		this.active = true
 		this.addCaptureType(type)
 
 		for (let i = 0; i < keys.length; i++) {
@@ -272,27 +274,32 @@ export class TrackingCapturer {
 		
 		this.latestCaptured.breakByAsync = (flowInterruptedBy & FlowInterruptionTypeMask.Suspension) > 0
 
-		this.resetLatestCaptured()
-		this.captured.push(this.latestCaptured)
+		this.startGroup()
 
 		this.preventGettingAfterAwait = this.preventGettingAfterAwait || (flowInterruptedBy & FlowInterruptionTypeMask.Await) > 0
 	}
 
 	/** Before each area will exit. */
 	beforeExit() {
-		this.endCapture()
+		if (this.active || this.captured.length) {
+			this.endCapture()
+		}
+
+		if (!this.active) {
+			return
+		}
+		if (this.area.parent) {
+			this.area.parent.capturer.active = true
+		}
 
 		if (this.area.type & TrackingAreaTypeMask.SourceFile) {
 
 			// Do reference and optimization, ensure child-first then self.
-			for (let descent of TrackingAreaTree.walkInwardChildFirst(this.area)) {
+			for (let descent of TrackingAreaTree.walkInwardChildFirst(this.area, area => area.capturer.active)) {
 				descent.capturer.preProcessCaptured()
 			}
 
-			// Do output, either child-first or self-first should be OK.
-			for (let descent of TrackingAreaTree.walkInwardSelfFirst(this.area)) {
-				descent.capturer.postProcessCaptured()
-			}
+			new TrackingEmitter().emit(this.area)
 		}
 	}
 
@@ -358,36 +365,12 @@ export class TrackingCapturer {
 	}
 
 	/** 
-	 * Iterate captured items than runs immediately.
-	 * If meets `await` or `yield`, stop iteration.
-	 * Ignores those which will be referenced.
-	 */
-	*iterateNotReferencedImmediateCapturedItems(): Iterable<CapturedItem> {
-		for (let group of this.captured) {
-			for (let item of [...group.items]) {
-
-				// Has been referenced, will be replaced.
-				if (item.referencedAtInternal) {
-					continue
-				}
-
-				yield item
-			}
-
-			// Break here after meets like 'await'.
-			if (group.breakByAsync) {
-				return
-			}
-		}
-	}
-
-	/** 
 	 * Iterate captured items than runs immediately and always run.
 	 * If meets any conditions, or `await` or `yield`, stop iteration.
 	 * Ignores those which will be referenced.
 	 */
 	*iterateNotReferencedImmediateRunAndAlwaysRunCapturedItems(): Iterable<CapturedItem> {
-		for (let item of [...this.captured[0].items]) {
+		for (let item of this.captured[0]?.items.slice() ?? []) {
 
 			// Has been referenced, will be replaced.
 			if (item.referencedAtInternal) {
@@ -410,19 +393,18 @@ export class TrackingCapturer {
 		Optimizer.optimize(this.area)
 	}
 
-	/** 
-	 * Process current captured, step 2.
-	 * Previous step may move captured forward or backward.
-	 */
-	private postProcessCaptured() {
-		this.outputCaptured()
-	}
-	
 	/** Check captured and reference if needs. */
 	private checkReferences() {
 		for (let group of this.captured) {
 			for (let item of group.items) {
-				TrackingReferences.mayReferenceExp(item.exp, group.toNode, this.area)
+				if (LogicalAssignment.matches(item)) {
+					item.referencedAtInternal = true
+					continue
+				}
+
+				if (!TrackingReferences.referenceGetter(item)) {
+					TrackingReferences.mayReferenceExp(item.exp, group.toNode, this.area)
+				}
 
 				if (typeof item.key === 'object') {
 					TrackingReferences.mayReferenceExp(item.key, group.toNode, this.area)
@@ -435,166 +417,5 @@ export class TrackingCapturer {
 				}
 			}
 		}
-	}
-
-	/** Add `captured` as interpolation items. */
-	private outputCaptured() {
-		for (let group of this.captured) {
-			if (group.items.length === 0) {
-				continue
-			}
-
-			this.outputCapturedGroup(group)
-		}
-	}
-
-	/** Add each `captured` group. */
-	private outputCapturedGroup(group: CapturedGroup) {
-		let oldToNode = group.toNode
-		let newPosition = this.findBetterInsertPosition(oldToNode, group.position)
-		let itemsInsertToOldPosition: CapturedItem[] = []
-		let itemsInsertToNewPosition: CapturedItem[] = []
-
-		let items = group.items.filter(item => {
-			return !TrackingPatch.hasIgnored(item.node)
-				&& !TrackingPatch.hasIgnored(item.exp)
-		})
-
-		// Save set type will covers get type.
-		if (this.captureType === 'both') {
-			items = this.coversSameGetTypeBySet(items)
-		}
-
-		if (newPosition !== null) {
-			for (let item of items) {
-				let hashed = Hashing.hashMayNewNode(item.exp, item.node)
-				let usedDeclarations = hashed.usedDeclarations
-
-				if (typeof item.key === 'object') {
-					let keyHash = Hashing.hashMayNewNode(item.key, item.node)
-					usedDeclarations = [...usedDeclarations, ...keyHash.usedDeclarations]
-				}
-
-				// Only when all used nodes in the preceding of new index.
-				let canMove = usedDeclarations.every(usedIndex => VisitTree.isPrecedingOf(usedIndex, newPosition.toNode))
-
-				if (canMove) {
-					itemsInsertToNewPosition.push(item)
-				}
-				else {
-					itemsInsertToOldPosition.push(item)
-				}
-			}
-		}
-		else {
-			itemsInsertToOldPosition = items
-		}
-
-		if (itemsInsertToNewPosition.length > 0) {
-			this.addPendingOutput(
-				newPosition!.toNode,
-				newPosition!.position,
-				itemsInsertToNewPosition
-			)
-		}
-
-		if (itemsInsertToOldPosition.length > 0) {
-			this.addPendingOutput(oldToNode, group.position, itemsInsertToOldPosition)
-		}
-
-		if (items.some(index => index.type === 'get')) {
-			AccessGrouper.addImport('get')
-		}
-
-		if (items.some(index => index.type === 'set')) {
-			AccessGrouper.addImport('set')
-		}
-	}
-
-	/** 
-	 * Batch captured items that will be emitted at the same position.
-	 * E.g., all `${...}` should be inserted before the first.
-	 */
-	private addPendingOutput(
-		toNode: ts.Node,
-		position: InterpolationPosition,
-		items: CapturedItem[]
-	) {
-		let positionMap = TrackingCapturer.pendingOutput.get(toNode)
-		if (!positionMap) {
-			positionMap = new Map()
-			TrackingCapturer.pendingOutput.set(toNode, positionMap)
-		}
-
-		let pendingItems = positionMap.get(position)
-		if (pendingItems) {
-			pendingItems.push(...items)
-			return
-		}
-
-		pendingItems = [...items]
-		positionMap.set(position, pendingItems)
-
-		Interpolator.add(toNode, {
-			position,
-			contentType: InterpolationContentType.Tracking,
-			exps: () => this.makeCapturedExps(pendingItems!, toNode),
-		})
-	}
-
-	/** Try to find a better position to insert captured, normally the closest statement container. */
-	private findBetterInsertPosition(toNode: ts.Node, position: InterpolationPosition): TrackingAreaTargetPosition | null {
-		let newPosition = TrackingAreaTree.findClosestPositionToAddStatements(toNode, position, this.area, true)
-		if (!newPosition) {
-			return null
-		}
-
-		// Same position.
-		if (newPosition.toNode === toNode) {
-			return null
-		}
-
-		return newPosition
-	}
-
-	/** 
-	 * For `@effect` and tracks both get and set type of same expression, will ignores get type.
-	 * E.g., `a++`, will removes `trackGet(a)`.
-	 */
-	private coversSameGetTypeBySet(items: CapturedItem[]) {
-		let hashStrings: string[] = []
-		let hashTrackTypeMap: Map<string, 'get' | 'set'> = new Map()
-
-		for (let item of items) {
-			let hash = CapturedHashing.hash(item)
-			let hashString = hash.expHashKey + '[' + (hash.keyHashKey ?? '*') + ']'
-
-			hashStrings.push(hashString)
-
-			// get can be reset to set, or set can't.
-			let existingType = hashTrackTypeMap.get(hashString)
-			if (existingType !== 'set' || item.type === 'set') {
-				hashTrackTypeMap.set(hashString, item.type)
-			}
-		}
-
-		// Filter out get types.
-		items = items.filter((item, index) => {
-			let hashString = hashStrings[index]
-			return hashTrackTypeMap.get(hashString) === item.type
-		})
-
-		return items
-	}
-
-	/** Transfer specified captured items to specified position. */
-	private makeCapturedExps(items: CapturedItem[], atNode: ts.Node): ts.Expression[] {
-		let getItems = items.filter(index => index.type === 'get')
-		let setItems = items.filter(index => index.type === 'set')
-
-		return [
-			...AccessGrouper.makeExpressions(getItems, 'get', atNode),
-			...AccessGrouper.makeExpressions(setItems, 'set', atNode),
-		]
 	}
 }

@@ -97,6 +97,22 @@ export function trackGet(obj: object | null | undefined, ...properties: Property
 }
 
 
+/** Record one dependency without allocating a property list. */
+export function trackGetOne(obj: object | null | undefined, property: PropertyKey) {
+	if (obj == null) {
+		return
+	}
+
+	if (IN_DEV) {
+		debug_on_track_get(obj)
+	}
+
+	if (currentTracker) {
+		currentTracker.dependencies.add(obj, property)
+	}
+}
+
+
 /** 
  * When need to track all properties and descendant properties recursively
  * of an object as dependencies, e.g., when uses `JSON.stringify(...)`.
@@ -150,37 +166,110 @@ export function trackSet(obj: object, ...properties: PropertyKey[]) {
 		debug_on_track_set(obj, properties)
 	}
 
-	for (let prop of properties) {
-		if (prop === '') {
-			let updatableList = DepMap.getAllUpdatable(obj)
-			if (updatableList) {
-				for (let updatable of updatableList) {
-					updatable.willUpdate()
-				}
-			}
+	let subscriptions = DepMap.getSubscriptions(obj)
+	if (subscriptions) {
+		if (properties.length === 1) {
+			notifyOne(subscriptions, properties[0])
 		}
 		else {
-			let updatableList = DepMap.getUpdatable(obj, prop)
-			if (updatableList) {
-				for (let updatable of updatableList) {
-					updatable.willUpdate()
-				}
-			}
-		}	
-	}
-
-	// Should also calls elements updatable, low frequency.
-	if (!properties.includes('')) {
-		let elementsUpdatableList = DepMap.getUpdatable(obj, '')
-		if (elementsUpdatableList) {
-			for (let updatable of elementsUpdatableList) {
-				updatable.willUpdate()
-			}
+			notifySeveral(subscriptions, properties)
 		}
 	}
 
-	// Upgrade elements dependency version if it exists,
-	// which means it had generated snapshot.
+	advanceSnapshot(obj)
+}
+
+
+/** Notify one key, including observers of the entire receiver. */
+export function trackSetOne(obj: object, property: PropertyKey) {
+	if (IN_DEV) {
+		debug_on_track_set(obj, [property])
+	}
+
+	let subscriptions = DepMap.getSubscriptions(obj)
+	if (subscriptions) {
+		notifyOne(subscriptions, property)
+	}
+
+	advanceSnapshot(obj)
+}
+
+
+/** The usual single-key path walks one subscription set without creating a collection. */
+function notifyOne(subscriptions: InternalSetMap<PropertyKey, Updatable>, property: PropertyKey) {
+	if (property === '') {
+		notifySeveral(subscriptions)
+		return
+	}
+
+	let direct = subscriptions.get(property)
+	let wildcard = subscriptions.get('')
+
+	if (direct && wildcard) {
+		notifySeveral(subscriptions, [property])
+		return
+	}
+
+	let targets = direct ?? wildcard
+	if (!targets) {
+		return
+	}
+
+	// A callback can remove and re-add itself while other observers keep the set alive.
+	if (targets.size === 1) {
+		for (let target of targets) {
+			target.willUpdate()
+			return
+		}
+	}
+	else {
+		for (let target of [...targets]) {
+			target.willUpdate()
+		}
+	}
+}
+
+
+/** Collect before callbacks can change dependencies or start a nested write. */
+function notifySeveral(subscriptions: InternalSetMap<PropertyKey, Updatable>, properties?: PropertyKey[]) {
+	let first: Updatable | undefined
+	let rest: Set<Updatable> | undefined
+
+	// Visit wildcard subscriptions last unless an explicit whole-object write covers them.
+	for (let i = 0; i <= (properties?.length ?? 0); i++) {
+		let property = properties?.[i]
+		let whole = !properties || property === ''
+		let targets = whole ? subscriptions.values() : subscriptions.get(property ?? '')
+
+		if (targets) {
+			for (let target of targets) {
+				if (!first) {
+					first = target
+				}
+				else if (target !== first) {
+					rest ??= new Set()
+					rest.add(target)
+				}
+			}
+		}
+
+		if (whole) {
+			break
+		}
+	}
+
+	first?.willUpdate()
+	
+	if (rest) {
+		for (let target of rest) {
+			target.willUpdate()
+		}
+	}
+}
+
+
+/** Each write operation invalidates an existing element snapshot once. */
+function advanceSnapshot(obj: object) {
 	let version = ElementsDepVersionMap.get(obj)
 	if (version !== undefined) {
 		ElementsDepVersionMap.set(obj, version + 1)

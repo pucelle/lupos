@@ -3,6 +3,7 @@ import {InterpolationPosition, Modifier, transformContext} from '../../core'
 import {TrackingArea} from './area'
 import {TrackingAreaTree, TrackingAreaTypeMask} from './area-tree'
 import {CapturedHashMap} from './captured-hashing'
+import type {CapturedItem} from './capturer'
 import {TrackingPatch} from './patch'
 
 
@@ -48,10 +49,8 @@ export namespace Optimizer {
 			eliminateRepetitiveFromContentByCondition(area)
 		}
 
-		// `case a.b: ... case a.b + 1: ...` -> `track(a.b); ...`
-		// `if (a.b) ...`-> `track(a.b); if ...`
+		// A later case label may never be evaluated.
 		if (area.type & TrackingAreaTypeMask.Switch) {
-			moveCaseConditionCapturedBranchesOutward(area)
 			mergeCaseContentCapturedBranches(area)
 		}
 
@@ -60,29 +59,11 @@ export namespace Optimizer {
 			moveIterationInitializerCapturedOutward(area)
 		}
 
-		// `for (let c = 0; c < a.b; )` -> `track(a.b); for...`
-		// `for (let a = xx; a.b; )` -> `for (...) {track(a.b); ...}`
-		if (area.type & TrackingAreaTypeMask.IterationCondition
-			|| area.type & TrackingAreaTypeMask.IterationIncreasement
-			|| area.type & TrackingAreaTypeMask.IterationExpression
+		// Only the iterable and the first precondition are guaranteed to run.
+		if (area.type & (TrackingAreaTypeMask.IterationCondition | TrackingAreaTypeMask.IterationExpression)
+			&& !ts.isDoStatement(area.parent!.node)
 		) {
-			moveIterationConditionIncreasementCapturedOutward(area)
-			moveIterationConditionIncreasementCapturedToIterationContent(area)
-		}
-
-		// This optimizing has low risk, loop codes may not run when do 0 loop.
-		// Must after `moveIterationConditionIncreasementCapturedToIterationContent` step.
-		// `for (...) {a.b}` -> `track(a.b); for ...
-		// `for (let i; ...) {a[i]}` -> `for (...) {}; track(a, '');`
-		if (area.type & TrackingAreaTypeMask.IterationContent) {
-			moveIterationContentCapturedOutward(area)
-			moveIterationContentDynamicIndexCapturedOutward(area)
-		}
-
-		// This optimizing has low risk, array methods may not run when have no items.
-		// `[].map(i => {i + a.b})` -> `track(a.b); [].map...`
-		if (area.type & TrackingAreaTypeMask.InstantlyRunFunction) {
-			moveInstantlyRunFunctionCapturedOutward(area)
+			area.capturer.operator.safelyMoveCapturedOutwardTo(area.parent!.parent!.capturer)
 		}
 
 		// Eliminate repetitive.
@@ -109,7 +90,7 @@ export namespace Optimizer {
 		}
 
 		// Can't across conditional content.
-		if (area.type & TrackingAreaTypeMask.ConditionalContent) {
+		if (TrackingAreaTree.mayRunOrNot(area.type)) {
 			return
 		}
 
@@ -170,47 +151,60 @@ export namespace Optimizer {
 		let condition = conditional.children.find(s => s.type & TrackingAreaTypeMask.ConditionalCondition)
 		let content = area
 
-		if (!condition || !content) {
+		// Without a tracked condition the enclosing function already covers this pass.
+		if (!condition?.capturer.active) {
 			return
 		}
 	
-		let mustRunParts = [...walkForMustRunParts(condition)]
-		if (mustRunParts.length === 0) {
+		let node = conditional.node
+		let outcome: boolean
+		if (ts.isIfStatement(node)) {
+			outcome = node.thenStatement === content.node
+		}
+		else if (ts.isConditionalExpression(node)) {
+			outcome = node.whenTrue === content.node
+		}
+		else if (ts.isBinaryExpression(node) && node.operatorToken.kind !== ts.SyntaxKind.QuestionQuestionToken) {
+			outcome = node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
+		}
+		else {
 			return
 		}
 
-		let conditionCapturers = [
-			...mustRunParts.map(part => part.capturer),
-		]
-		let conditionHashMap = CapturedHashMap.fromCapturersUnion(conditionCapturers)
-
-		content.capturer.operator.eliminateRepetitiveRecursively(conditionHashMap)
+		let parts = [...walkForMustRunParts(condition, outcome)]
+		let guaranteed = CapturedHashMap.fromCapturersUnion(parts.map(part => part.capturer))
+		content.capturer.operator.eliminateRepetitiveRecursively(guaranteed)
 	}
 
-	/** Walk for partial areas that must run. */
-	function *walkForMustRunParts(area: TrackingArea): Iterable<TrackingArea> {
-		if (area.type & TrackingAreaTypeMask.CaseDefaultContent) {
-			return
-		}
-
+	/** A true conjunction and a false disjunction both require their right operand. */
+	function *walkForMustRunParts(area: TrackingArea, outcome: boolean): Iterable<TrackingArea> {
 		yield area
 
-		if (area.type & TrackingAreaTypeMask.Conditional) {
-
-			// Both parts of `a && b`.
-			if (ts.isBinaryExpression(area.node)
-				&& area.node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
-			) {
-				for (let child of area.children) {
-					yield* walkForMustRunParts(child)
-				}
+		let node = area.node
+		while (ts.isParenthesizedExpression(node)
+			|| ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.ExclamationToken
+		) {
+			if (ts.isPrefixUnaryExpression(node)) {
+				outcome = !outcome
+				node = node.operand
 			}
-
-			// Left parts of `a && b`, or `a ? b : c`.
 			else {
-				let condition = area.children.find(s => s.type & TrackingAreaTypeMask.ConditionalCondition)
-				if (condition) {
-					yield *walkForMustRunParts(condition)
+				node = node.expression
+			}
+		}
+
+		if (node !== area.node) {
+			let nested = area.children.find(child => child.node === node)
+			if (nested) {
+				yield* walkForMustRunParts(nested, outcome)
+			}
+		}
+		else if (ts.isBinaryExpression(node)
+			&& node.operatorToken.kind === (outcome ? ts.SyntaxKind.AmpersandAmpersandToken : ts.SyntaxKind.BarBarToken)
+		) {
+			for (let child of area.children) {
+				if (child.node === node.left || child.node === node.right) {
+					yield* walkForMustRunParts(child, outcome)
 				}
 			}
 		}
@@ -252,28 +246,17 @@ export namespace Optimizer {
 
 
 	/** 
-	 * Move all case condition captured to outward.
-	 * `case a.b: ... case a.c: ...` -> `track(a.b, a.c); ...`
-	 */
-	function moveCaseConditionCapturedBranchesOutward(area: TrackingArea) {
-		let caseConditionChildren = area.children.map(child => child.children).flat().filter(child => {
-			return child.type & TrackingAreaTypeMask.CaseCondition
-		})
-
-		let capturers = caseConditionChildren.map(c => c.capturer)
-		let targetArea = area.parent!
-
-		for (let capturer of capturers) {
-			capturer.operator.safelyMoveCapturedOutwardTo(targetArea.capturer)
-		}
-	}
-
-
-	/** 
 	 * Merge all case content captured and move outward.
 	 * `case xxx: a.b; case xxx: a.b` -> `track(a.b); ...`
 	 */
 	function mergeCaseContentCapturedBranches(area: TrackingArea) {
+		let clauses = (area.node as ts.SwitchStatement).caseBlock.clauses
+
+		// Without default there is an implicit empty branch. Empty clauses can also exit directly.
+		if (!clauses.some(ts.isDefaultClause) || clauses.some(clause => clause.statements.length === 0)) {
+			return
+		}
+
 		let caseContentChildren = area.children.map(child => child.children).flat().filter(child => {
 			return child.type & TrackingAreaTypeMask.CaseDefaultContent
 		})
@@ -311,84 +294,6 @@ export namespace Optimizer {
 	}
 
 
-	/** Move iteration condition or increasement or expression captured outward. */
-	function moveIterationConditionIncreasementCapturedOutward(area: TrackingArea) {
-		if (!area.capturer.hasCaptured()) {
-			return
-		}
-
-		// parent of iteration.
-		let targetArea = area.parent!.parent!
-
-		area.capturer.operator.safelyMoveCapturedOutwardTo(targetArea.capturer)
-	}
-
-
-	/** 
-	 * Move iteration condition or increasement or expression captured inward to iteration content.
-	 * `for (let a = xx; a.b; )` -> `for (...) {track(a.b); ...}`
-	 */
-	function moveIterationConditionIncreasementCapturedToIterationContent(area: TrackingArea) {
-		if (!area.capturer.hasCaptured()) {
-			return
-		}
-
-		// Iteration Content.
-		let targetArea = area.parent!.children.find(c => c.type & TrackingAreaTypeMask.IterationContent)
-		if (targetArea) {
-			area.capturer.operator.moveCapturedTo(targetArea.capturer)
-		}
-	}
-
-
-	/** 
-	 * Move iteration captured outward.
-	 * `for (...) {a.b}` -> `for (...) {}; track(a.b);`
-	 */
-	function moveIterationContentCapturedOutward(area: TrackingArea) {
-		if (!area.capturer.hasCaptured()) {
-			return
-		}
-
-		// parent of iteration.
-		let targetArea = area.parent!.parent!
-
-		area.capturer.operator.safelyMoveCapturedOutwardTo(targetArea.capturer)
-	}
-
-
-	/** 
-	 * Move iteration captured which uses dynamic index declared in for statement outward.
-	 * `for (let i; ...) {a[i]}` -> `for (...) {}; track(a, '');`
-	 */
-	function moveIterationContentDynamicIndexCapturedOutward(area: TrackingArea) {
-		if (!area.capturer.hasCaptured()) {
-			return
-		}
-
-		// parent of iteration.
-		let targetArea = area.parent!.parent!
-
-		area.capturer.operator.moveDynamicIndexedCapturedOutward(targetArea.capturer)
-	}
-
-
-	/** 
-	 * Move instantly run function like array methods captured outward.
-	 * `[].map(i => {i + a.b})` -> `track(a.b); [].map...`
-	 */
-	function moveInstantlyRunFunctionCapturedOutward(area: TrackingArea) {
-		if (!area.capturer.hasCaptured()) {
-			return
-		}
-
-		// parent of array method.
-		let targetArea = area.parent!
-
-		area.capturer.operator.safelyMoveCapturedOutwardTo(targetArea.capturer)
-	}
-
-
 	/** 
 	 * Eliminate repetitive captured items that repeat itself or with it's descendants.
 	 * `track(a.b); if (...) {track(a.b)}` -> `track(a.b); if (...) {}`
@@ -409,19 +314,29 @@ export namespace Optimizer {
 		}
 
 		let classNode = area.node as ts.ClassLikeDeclaration
+		if (!classNode.members.some(member => ts.canHaveModifiers(member)
+			&& ts.getModifiers(member)?.some(modifier => modifier.kind === ts.SyntaxKind.PrivateKeyword)
+		)) {
+			return
+		}
+
 		let keyMap: Map<string, {nodes: ts.Node[], typeMask: TypeMask | 0}> = new Map()
 
-		// All captured items, include those within current area, and force tracked.
-		let allCapturedItems = [...area.capturer.walkCapturedRecursively()].filter(item => !TrackingPatch.hasIgnored(item.node))
+		for (let item of area.capturer.walkCapturedRecursively()) {
+			if (!TrackingPatch.hasIgnored(item.node)) {
+				collect(item)
+			}
+		}
 
-		// Custom items should be do filtering by `hasIgnored`, see `ref`.
-		allCapturedItems.push(...TrackingPatch.walkCustomTrackingItems())
+		for (let item of TrackingPatch.getClassTrackingItems(classNode) ?? []) {
+			collect(item)
+		}
 
-		// Group captured by property name.
-		for (let capturedItem of allCapturedItems) {
+		/** Accumulate reads and writes without copying each class's captured subtree. */
+		function collect(capturedItem: CapturedItem) {
 			let privateItem = area.capturer.operator.getPrivatePropertyCaptured(capturedItem, classNode)
 			if (!privateItem) {
-				continue
+				return
 			}
 
 			let {key, node, type} = privateItem
@@ -434,7 +349,7 @@ export namespace Optimizer {
 
 				keyMap.set(key, item)
 			}
-                                                                                                                                                                                                                                                                                                                                                                                                                                                     
+
 			item.nodes.push(node)
 			item.typeMask |= (type === 'get' ? TypeMask.Get : TypeMask.Set)
 		}
@@ -474,6 +389,8 @@ export namespace Optimizer {
 			}
 		}
 
-		area.capturer.operator.removeAccessCapturedRecursively(removeNodes)
+		if (removeNodes.size) {
+			area.capturer.operator.removeAccessCapturedRecursively(removeNodes)
+		}
 	}
 }

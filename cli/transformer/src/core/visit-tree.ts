@@ -1,204 +1,73 @@
 import ts from 'typescript'
-import {ListMap} from '../lupos-ts-module'
-import {transformSession, transformContext} from './global'
-import {createTransformSessionStateKey} from './transform-session'
+import {defineSessionState, transformContext} from './global'
 import {defineSourceFilePrepass} from './source-file-prepass'
 
 
-interface VisitItem {
-	node: ts.Node
-	index: number
-}
-
-interface VisitTreeState {
-	stack: VisitItem[]
-	current: VisitItem | null
-	indexSeed: number
-	childMap: ListMap<ts.Node, ts.Node>
-	parentMap: Map<ts.Node, ts.Node>
-	nodeMap: Map<number, ts.Node>
-
-	/** Index in siblings. */
-	siblingIndexMap: Map<ts.Node, number>
-
-	/** Index of visit order. */
-	startIndexMap: Map<ts.Node, number>
-
-	/** 
-	 * Index of last child visit order.
-	 * Thus can easily test containing.
-	 */
-	endIndexMap: Map<ts.Node, number>
-}
-
-
-/** 
- * Indicate node global visit index when visiting.
- * It applies an unique index to each node,
- * and use this index to do operations,
- * which can avoid confusing with raw node and made node.
- */
+/** Index the original tree once for containment and execution-order checks. */
 export namespace VisitTree {
 
-	const StateKey = createTransformSessionStateKey<VisitTreeState>('VisitTree')
+	/** Only materialize child lists requested by later passes. */
+	const getState = defineSessionState('VisitTree', () => ({
+		indices: new Map<ts.Node, number>(),
+		ends: [] as number[],
+		children: new Map<ts.Node, ts.Node[]>(),
+	}))
 
-	function getState(): VisitTreeState {
-		return transformSession.getState(StateKey, () => ({
-			stack: [],
-			current: null,
-			indexSeed: -1,
-			childMap: new ListMap(),
-			parentMap: new Map(),
-			nodeMap: new Map(),
-			siblingIndexMap: new Map(),
-			startIndexMap: new Map(),
-			endIndexMap: new Map(),
-		}))
+	/** Reserve one slot per node in preorder. */
+	export function toChild(node: ts.Node, index: number) {
+		let {indices, ends} = getState()
+		indices.set(node, index)
+		ends.push(index)
 	}
 
-	export function visitSourceFile(sourceFile: ts.SourceFile) {
-		// In the first visiting initialize visit and scope tree.
-		function visitor(node: ts.Node) {
-			VisitTree.toChild(node)
-			ts.forEachChild(node, visitor)
-			VisitTree.toParent()
-		}
-
-		visitor(sourceFile)
-	}
-	
-	
-	/** Before entering child nodes. */
-	export function toChild(node: ts.Node) {
-		let state = getState()
-		let index = ++state.indexSeed
-		let parent = state.current
-
-		state.current = {node, index}
-
-		if (parent) {
-			state.stack.push(parent)
-			state.siblingIndexMap.set(node, state.childMap.get(parent.node)?.length ?? 0)
-			state.childMap.add(parent.node, node)
-			state.parentMap.set(node, parent.node)
-		}
-
-		state.nodeMap.set(index, node)
-		state.startIndexMap.set(node, index)
+	/** Close the inclusive interval when the last descendant has been visited. */
+	export function toParent(index: number) {
+		let {ends} = getState()
+		ends[index] = ends.length - 1
 	}
 
-	/** Exit self and enter parent node. */
-	export function toParent() {
-		let state = getState()
-		if (state.current) {
-			state.endIndexMap.set(state.current.node, state.indexSeed)
-		}
-		state.current = state.stack.pop() ?? null
-	}
-
-
-	/** Get child, by parent and child sibling index. */
-	export function getChild(rawParent: ts.Node, siblingIndex: number): ts.Node | undefined {
-		let childNodes = getChildNodes(rawParent)
-		return childNodes ? childNodes[siblingIndex] : undefined
-	}
-
-	/** Get first child by parent. */
+	/** Return the first original child without collecting its siblings. */
 	export function getFirstChild(rawParent: ts.Node): ts.Node | undefined {
-		let childNodes = getChildNodes(rawParent)
-		return childNodes ? childNodes[0] : undefined
+		return hasNode(rawParent) ? ts.forEachChild(rawParent, child => child) : undefined
 	}
 
-	/** Get last child by parent. */
-	export function getLastChild(rawParent: ts.Node): ts.Node | undefined {
-		let childNodes = getChildNodes(rawParent)
-		return childNodes ? childNodes[childNodes.length - 1] : undefined
-	}
-
-	/** Get count of child items. */
-	export function getChildCount(rawParent: ts.Node): number {
-		let childNodes = getChildNodes(rawParent)
-		return childNodes ? childNodes.length : 0
-	}
-
-	/** Get all child nodes. */
+	/** Collect direct children in the same order as the prepass. */
 	export function getChildNodes(rawParent: ts.Node): ts.Node[] | undefined {
-		return getState().childMap.get(rawParent)
-	}
+		let {indices, children} = getState()
+		let list = children.get(rawParent)
+		
+		if (!list) {
+			if (!indices.has(rawParent)) {
+				return undefined
+			}
 
-	/** 
-	 * Get parent visit index by child visit index.
-	 * Equals `node.parent`.
-	 */
-	export function getParent(rawNode: ts.Node): ts.Node | undefined {
-		return getState().parentMap.get(rawNode)
-	}
-
-	/** Get previous node by sibling node. */
-	export function getPrevious(rawSiblingNode: ts.Node): ts.Node | undefined {
-		let parent = getParent(rawSiblingNode)
-		if (parent === undefined) {
-			return undefined
+			list = []
+			ts.forEachChild(rawParent, child => {
+				list!.push(child)
+			})
+			children.set(rawParent, list)
 		}
 
-		let state = getState()
-		let siblings = state.childMap.get(parent)!
-		let index = state.siblingIndexMap.get(rawSiblingNode)
-
-		if (index !== undefined && index > 0) {
-			return siblings[index - 1]
-		}
-
-		return undefined
+		return list.length ? list : undefined
 	}
 
-	/** Get next node by sibling node. */
-	export function getNext(rawSiblingNode: ts.Node): ts.Node | undefined {
-		let parent = getParent(rawSiblingNode)
-		if (parent === undefined) {
-			return undefined
-		}
-
-		let state = getState()
-		let siblings = state.childMap.get(parent)!
-		let index = state.siblingIndexMap.get(rawSiblingNode)
-
-		if (index !== undefined && index < siblings.length - 1) {
-			return siblings[index + 1]
-		}
-
-		return undefined
-	}
-
-	/** Test whether have raw node. */
+	/** Test whether the prepass visited this exact node. */
 	export function hasNode(anyNode: ts.Node): boolean {
-		return getState().startIndexMap.has(anyNode)
-	}
-
-	/** Get raw node by visit index. */
-	export function getNode(index: number): ts.Node {
-		return getState().nodeMap.get(index)!
+		return getState().indices.has(anyNode)
 	}
 
 	/** Get visit index by a raw node. */
 	export function getIndex(rawNode: ts.Node): number {
-		return getState().startIndexMap.get(rawNode)!
+		return getState().indices.get(rawNode)!
 	}
 
-	/** Get the final preorder index included in a raw node's subtree. */
-	function getEndIndex(rawNode: ts.Node): number {
-		return getState().endIndexMap.get(rawNode)!
-	}
-
-
-	/** Returns whether `node1` is ancestor of `node2`. */
+	/** Test strict ancestry using the first node's preorder interval. */
 	export function isAncestorOf(rawNode1: ts.Node, rawNode2: ts.Node): boolean {
-		let start1 = getIndex(rawNode1)
-		let start2 = getIndex(rawNode2)
-		let end1 = getEndIndex(rawNode1)
-		let end2 = getEndIndex(rawNode2)
+		let {indices, ends} = getState()
+		let start1 = indices.get(rawNode1)!
+		let start2 = indices.get(rawNode2)!
 
-		return start1 < start2 && end2 <= end1
+		return start1 < start2 && start2 <= ends[start1]
 	}
 
 	/** Returns whether `node1` is ancestor of `node2`, or equals `node2`. */
@@ -309,6 +178,6 @@ export namespace VisitTree {
 }
 
 defineSourceFilePrepass({
-	enter: node => VisitTree.toChild(node),
-	leave: () => VisitTree.toParent(),
+	enter: VisitTree.toChild,
+	leave: (_, index) => VisitTree.toParent(index),
 })

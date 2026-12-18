@@ -1,10 +1,9 @@
 import ts from 'typescript'
 import {VisitTree, DeclarationScopeTree, transformContext} from '../../core'
-import {removeFromList} from '../../utils'
 import {CapturedItem, isDirectAccessCaptured, TrackingCapturer} from './capturer'
 import {TrackingArea} from './area'
 import {TrackingAreaTree, TrackingAreaTypeMask} from './area-tree'
-import {CapturedHash, CapturedHashing, CapturedHashMap} from './captured-hashing'
+import {CapturedHashing, CapturedHashMap} from './captured-hashing'
 import {FlowInterruptionTypeMask} from './helper'
 
 
@@ -22,25 +21,13 @@ export class TrackingCapturerOperator {
 		this.area = capturer.area
 	}
 
-	/** Normally move captured items to an sibling capturer. */
-	moveCapturedTo(toCapturer: TrackingCapturer) {
-		let items = this.capturer.captured[0].items
-		if (items.length === 0) {
-			return
-		}
-
-		let group = this.capturer.latestCaptured
-		toCapturer.captured[0].items.push(...group.items)
-		group.items = []
-	}
-
 	/** 
 	 * Move captured items to an ancestral, target capturer.
 	 * If a node with captured index use local variables and can't be moved, leave it.
 	 */
 	safelyMoveCapturedOutwardTo(toCapturer: TrackingCapturer) {
-		let items = this.capturer.captured[0].items
-		if (items.length === 0) {
+		let items = this.capturer.captured[0]?.items
+		if (!items?.length) {
 			return
 		}
 
@@ -55,7 +42,12 @@ export class TrackingCapturerOperator {
 	 */
 	safelyMoveCapturedItemsOutwardTo(items: Iterable<CapturedItem>, toCapturer: TrackingCapturer): CapturedItem[] {
 		for (let area: TrackingArea | null = this.area; area && area !== toCapturer.area; area = area.parent) {
-			if (area.type & TrackingAreaTypeMask.TemplateFor) return [...items]
+			if (area.type & (TrackingAreaTypeMask.TemplateFor | TrackingAreaTypeMask.IterationContent
+				| TrackingAreaTypeMask.IterationIncreasement | TrackingAreaTypeMask.InstantlyRunFunction
+				| TrackingAreaTypeMask.CaseCondition)
+			) {
+				return [...items]
+			}
 		}
 
 		// Note these are declaration scopes, not tracking scopes.
@@ -116,83 +108,40 @@ export class TrackingCapturerOperator {
 		return residualItems
 	}
 
-	/** 
-	 * Move iteration captured which uses dynamic index declared in for statement outward.
-	 * `for (let i; ...) {a[i]}` -> `for (...) {}; track(a, '');`
-	 */
-	moveDynamicIndexedCapturedOutward(toCapturer: TrackingCapturer) {
-		let items = this.capturer.captured[0].items
-		if (items.length === 0) {
-			return
-		}
-
-		let dynamicIndexed: CapturedItem[] = []
-
-		for (let item of items) {
-
-			// Skip static key, only handle dynamic.
-			if (typeof item.key !== 'object') {
-				continue
-			}
-
-			if (!ts.isElementAccessExpression(item.node)) {
-				continue
-			}
-
-			let index = item.node.argumentExpression
-			let isDynamicIndex = !ts.isStringLiteral(index) && !ts.isNumericLiteral(index)
-			if (!isDynamicIndex) {
-				continue
-			}
-
-			dynamicIndexed.push({
-				node: item.node,
-				type: item.type,
-				exp: item.exp,
-				key: '',
-				optional: item.optional,
-				referencedAtInternal: false
-			})
-		}
-
-		// No need to delete dynamic indexed, will be removed by following repetitive elimination.
-		this.safelyMoveCapturedItemsOutwardTo(dynamicIndexed, toCapturer)
-	}
-
 	/** Eliminate repetitive captured with an outer hash, and return the resulting hash map. */
 	eliminateRepetitiveRecursively(hashMap: CapturedHashMap) {
 
 		// A write before the loop cannot cover the same property on a later iteration.
 		let ownHashMap = this.area.type & TrackingAreaTypeMask.TemplateFor || this.area.state.isSuspendingIteration
 			? new CapturedHashMap()
-			: hashMap.clone()
+			: hashMap
 
 		let startChildIndex = 0
 
 		for (let group of this.capturer.captured) {
-			let hashes: CapturedHash[] = []
-
+			let count = 0
+			let wildcard = false
 			for (let item of group.items) {
+				if (!item.referencedAtInternal) {
+					let hash = CapturedHashing.hash(item)
+					if (ownHashMap.covers(hash)) {
+						continue
+					}
 
-				// Has been referenced, will be replaced.
-				if (item.referencedAtInternal) {
-					continue
+					if (ownHashMap === hashMap) {
+						ownHashMap = hashMap.clone()
+					}
+
+					ownHashMap.add(hash)
+					wildcard ||= hash.keyHashKey === null
 				}
 
-				let hashed = CapturedHashing.hash(item)
-
-				if (!ownHashMap.covers(hashed)) {
-					ownHashMap.add(hashed)
-				}
-
-				hashes.push(hashed)
+				group.items[count++] = item
 			}
 
-			// Remove items than have been covered.
-			for (let hash of hashes) {
-				if (!ownHashMap.has(hash)) {
-					removeFromList(group.items, hash.item)
-				}
+			group.items.length = count
+			if (wildcard) {
+				group.items = group.items.filter(item => item.referencedAtInternal || ownHashMap.has(CapturedHashing.hash(item)))
 			}
 
 			// Every time after updated hash map,
@@ -210,7 +159,7 @@ export class TrackingCapturerOperator {
 			
 			// Break by yield or await, clear hash map.
 			if (group.breakByAsync) {
-				ownHashMap.clear()
+				ownHashMap = new CapturedHashMap()
 			}
 		}
 
@@ -232,9 +181,17 @@ export class TrackingCapturerOperator {
 
 	/** Only a template expression that always runs can cover later reads. */
 	private eliminateChild(child: TrackingArea, previous: CapturedHashMap): CapturedHashMap {
+		// An always-run template expression may reset the map at a suspension even when empty.
+		let propagates = (child.type & TrackingAreaTypeMask.TemplateExpression) !== 0
+			&& !TrackingAreaTree.mayRunOrNot(child.type)
+			
+		if (!child.capturer.active && !propagates) {
+			return previous
+		}
+
 		let next = child.capturer.operator.eliminateRepetitiveRecursively(previous)
 
-		if (child.type & TrackingAreaTypeMask.TemplateExpression && !TrackingAreaTree.mayRunOrNot(child.type)) {
+		if (propagates) {
 			return next
 		}
 

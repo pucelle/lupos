@@ -26,40 +26,43 @@ class ExtendedScopeTree extends ScopeTree<DeclarationScope> {
 	private nodeMutableMaskCache: WeakMap<ts.Node, MutableState> = new WeakMap()
 
 	/** Cache assign to hash name -> assignment expression. */
-	private assignmentMap: ListMap<HashKey, AssignmentNode> = new ListMap()
+	private assignmentMap?: ListMap<HashKey, AssignmentNode>
 
 	/** All added variable names, via scope. */
 	private addedVariableNames: ListMap<DeclarationScope, string> = new ListMap()
 
-	/** Assignment nodes are hashed after both shared prepass indexes are complete. */
+	/** Release the temporary list as soon as the first query builds the index. */
 	private assignmentsToIndex: AssignmentNode[] = []
 
 	constructor() {
 		super(transformContext.helper, DeclarationScope)
 	}
 
-	/** To parent. */
-	override toParent(node: ts.Node) {
-		super.toParent(node)
-
-		// Must after visited all descendant nodes.
-		// Assignment expressions like `a.b = c`
-		if (transformContext.helper.assign.isAssignment(node)) {
+	/** Collect targets in child-first order before any hashing starts. */
+	collectAssignment(node: ts.Node) {
+		if (this.helper.assign.isAssignment(node)) {
 			this.assignmentsToIndex.push(node)
 		}
 	}
 
-	override complete() {
-		for (let node of this.assignmentsToIndex) {
-			let assignTo = transformContext.helper.assign.getToExpressions(node)
-			
-			for (let to of assignTo) {
-				let hash = Hashing.hashNode(to)
+	/** Index all writes, including later ones, only if a movement or reference query needs them. */
+	private getAssignmentMap() {
+		if (this.assignmentMap) {
+			return this.assignmentMap
+		}
 
-				// Cache all assignment node position.
-				this.assignmentMap.add(hash.key, node)
+		let map = new ListMap<HashKey, AssignmentNode>()
+
+		for (let node of this.assignmentsToIndex) {
+			for (let target of this.helper.assign.getToExpressions(node)) {
+				map.add(Hashing.hashNode(target).key, node)
 			}
 		}
+
+		this.assignmentsToIndex.length = 0
+		this.assignmentMap = map
+		
+		return map
 	}
 
 	/** 
@@ -129,7 +132,7 @@ class ExtendedScopeTree extends ScopeTree<DeclarationScope> {
 	 */
 	whereWillBeAssignedBefore(rawNode: AccessNode | ts.Identifier, beforeNode: ts.Node): AssignmentNode | undefined {
 		let hashKey = Hashing.hashNode(rawNode).key
-		let assignments = this.assignmentMap.get(hashKey)
+		let assignments = this.getAssignmentMap().get(hashKey)
 
 		if (!assignments) {
 			return undefined
@@ -157,7 +160,7 @@ class ExtendedScopeTree extends ScopeTree<DeclarationScope> {
 	/** Test whether have assignment within a range. */
 	hasAssignedWithinNodeRange(rawNode: AccessNode | ts.Identifier | ts.ThisExpression, withinNode: ts.Node): boolean {
 		let hashKey = Hashing.hashNode(rawNode).key
-		let assignments = this.assignmentMap.get(hashKey)
+		let assignments = this.getAssignmentMap().get(hashKey)
 
 		if (!assignments) {
 			return false
@@ -177,7 +180,7 @@ class ExtendedScopeTree extends ScopeTree<DeclarationScope> {
 	/** Where before or after `rawNode`, it has or will be assigned. */
 	haveOrWillBeAssigned(rawNode: AccessNode | ts.Identifier | ts.ThisExpression): boolean {
 		let hashKey = Hashing.hashNode(rawNode).key
-		return this.assignmentMap.hasKey(hashKey)
+		return this.getAssignmentMap().hasKey(hashKey)
 	}
 
 	/** Get mutable musk from an expression represented value. */
@@ -478,7 +481,16 @@ defineSourceFilePrepass({
 	},
 	enter: node => DeclarationScopeTree.toChild(node),
 	leave: node => DeclarationScopeTree.toParent(node),
-	complete: () => DeclarationScopeTree.complete(),
+})
+
+defineSourceFilePrepass({
+	kinds: [
+		ts.SyntaxKind.BinaryExpression,
+		ts.SyntaxKind.PrefixUnaryExpression,
+		ts.SyntaxKind.PostfixUnaryExpression,
+		ts.SyntaxKind.DeleteExpression,
+	],
+	leave: node => DeclarationScopeTree.collectAssignment(node),
 })
 
 definePostVisitCallback(() => DeclarationScopeTree.applyInterpolation())

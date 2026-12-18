@@ -72,10 +72,15 @@ export class Execution {
     /** Read the nested receiver once the callback actually runs. */
     map() {
         let $tracked_0 = false;
+        let $receiver_0;
+        let $previous_0;
+        let $previous_1;
         trackGetOne(this, "list");
         trackGetOne(this.list, "");
         return this.list.map(n => {
-            $tracked_0 || (trackGetOne(this, "item"), trackGetOne(this.item, "sub"), trackGetOne(this.item.sub, "x"), $tracked_0 = true);
+            $tracked_0 || (trackGetOne(this, "item"), $tracked_0 = true);
+            $previous_0 !== ($receiver_0 = this.item) && trackGetOne($previous_0 = $receiver_0, "sub");
+            $previous_1 !== ($receiver_0 = this.item.sub) && trackGetOne($previous_1 = $receiver_0, "x");
             return n + this.item.sub.x;
         });
     }
@@ -83,9 +88,14 @@ export class Execution {
     loop() {
         let sum = 0;
         let $tracked_0 = false;
+        let $receiver_0;
+        let $previous_0;
+        let $previous_1;
         for (let n of this.list) {
             sum += n + this.item.sub.x;
-            $tracked_0 || (trackGetOne(this, "item"), trackGetOne(this.item, "sub"), trackGetOne(this.item.sub, "x"), $tracked_0 = true);
+            $tracked_0 || (trackGetOne(this, "item"), $tracked_0 = true);
+            $previous_0 !== ($receiver_0 = this.item) && trackGetOne($previous_0 = $receiver_0, "sub");
+            $previous_1 !== ($receiver_0 = this.item.sub) && trackGetOne($previous_1 = $receiver_0, "x");
         }
         trackGetOne(this, "list");
         trackGetOne(this.list, "");
@@ -131,52 +141,40 @@ export class Execution {
     /** Skip iterations without a write. */
     add() {
         let $written_0 = false;
-        try {
-            for (let n of this.list) {
-                if (n > 0) {
-                    this.a += n;
-                    $written_0 = true;
-                }
+        for (let n of this.list) {
+            if (n > 0) {
+                this.a += n;
+                $written_0 = true;
             }
         }
-        finally {
-            if ($written_0) {
-                trackSetOne(this, "a");
-            }
+        if ($written_0) {
+            trackSetOne(this, "a");
         }
     }
     /** Never notify for callback slots skipped by forEach. */
     each() {
         let $written_0 = false;
-        try {
-            this.list.forEach(n => {
-                let $result_1 = this.a = n;
-                $written_0 = true;
-                return $result_1;
-            });
-        }
-        finally {
-            if ($written_0) {
-                trackSetOne(this, "a");
-            }
+        this.list.forEach(n => {
+            let $result_1 = this.a = n;
+            $written_0 = true;
+            return $result_1;
+        });
+        if ($written_0) {
+            trackSetOne(this, "a");
         }
     }
-    /** Completed writes still notify on an exceptional exit. */
-    fail() {
+    /** A break skips later writes and reaches the single trailing notification. */
+    stop() {
         let $written_0 = false;
-        try {
-            for (let n of this.list) {
-                if (!n) {
-                    throw new Error('stop');
-                }
-                this.a = n;
-                $written_0 = true;
+        for (let n of this.list) {
+            if (!n) {
+                break;
             }
+            this.a = n;
+            $written_0 = true;
         }
-        finally {
-            if ($written_0) {
-                trackSetOne(this, "a");
-            }
+        if ($written_0) {
+            trackSetOne(this, "a");
         }
     }
     /** Preserve the assigned result and notify the exact index after the write. */
@@ -196,23 +194,15 @@ export class Execution {
     }
     /** Notify only the executed path when the loop exits early. */
     exit() {
-        let $written_0 = false;
-        try {
-            for (let n of this.list) {
-                if (n < 0) {
-                    continue;
-                }
-                if (!n) {
-                    return;
-                }
-                this.a = n;
-                $written_0 = true;
+        for (let n of this.list) {
+            if (n < 0) {
+                continue;
             }
-        }
-        finally {
-            if ($written_0) {
-                trackSetOne(this, "a");
+            if (!n) {
+                return;
             }
+            this.a = n;
+            trackSetOne(this, "a");
         }
     }
     /** Conditional writes in expression context must return the selected value. */
@@ -234,5 +224,52 @@ export class Execution {
     same() {
         this.a = this.a;
         trackSetOne(this, "a");
+    }
+    /** Select a different nested receiver on each iteration. */
+    choose(item) {
+        this.item = item;
+        trackSetOne(this, "item");
+    }
+    /** Both forms must subscribe to each selected receiver. */
+    changing(rows, mapped) {
+        if (mapped) {
+            let $tracked_0 = false;
+            let $receiver_0;
+            let $previous_0;
+            let $previous_1;
+            return rows.map(row => {
+                this.choose(row);
+                $tracked_0 || (trackGetOne(this, "item"), $tracked_0 = true);
+                $previous_0 !== ($receiver_0 = this.item) && trackGetOne($previous_0 = $receiver_0, "sub");
+                $previous_1 !== ($receiver_0 = this.item.sub) && trackGetOne($previous_1 = $receiver_0, "x");
+                return this.item.sub.x;
+            });
+        }
+        let values = [];
+        let $tracked_0 = false;
+        let $receiver_0;
+        let $previous_0;
+        let $previous_1;
+        for (let row of rows) {
+            this.choose(row);
+            values.push(this.item.sub.x);
+            $tracked_0 || (trackGetOne(this, "item"), $tracked_0 = true);
+            $previous_0 !== ($receiver_0 = this.item) && trackGetOne($previous_0 = $receiver_0, "sub");
+            $previous_1 !== ($receiver_0 = this.item.sub) && trackGetOne($previous_1 = $receiver_0, "x");
+        }
+        return values;
+    }
+    /** Both labeled jumps skip the inner loop's trailing notification. */
+    jump(again) {
+        outer: for (let n of this.list) {
+            for (let value of [n]) {
+                this.a = value;
+                trackSetOne(this, "a");
+                if (again) {
+                    continue outer;
+                }
+                break outer;
+            }
+        }
     }
 }

@@ -1,56 +1,19 @@
 import ts from 'typescript'
 import {defineVisitor} from '../../core'
-import {TrackingAreaTree, TrackingAreaTypeMask} from './area-tree'
-import {TrackingReferences} from './references'
-import {TrackingPatch} from './patch'
-import {TrackingRanges} from './ranges'
+import {TrackingAreaTree} from './area-tree'
 
 
-/** It add dependency tracking codes to source file. */
-defineVisitor(function(node: ts.Node) {
+/** Reuse exit callbacks instead of closing over a node or area. */
+defineVisitor((node: ts.Node) => TrackingAreaTree.enterNode(node) ? leaveArea : leaveNode)
 
-	// Initialize
-	if (ts.isSourceFile(node)) {
-		TrackingAreaTree.init()
-		TrackingRanges.init()
-		TrackingReferences.init()
-		TrackingPatch.init()
-	}
 
-	// Check area type.
-	let ranges = TrackingRanges.getRangesByStartNode(node)
-	if (ranges) {
-		for (let range of ranges) {
-			TrackingAreaTree.createArea(range.areaType, node, range)
-		}
-	}
+/** Complete an ordinary node and check for range endings. */
+function leaveNode(node: ts.Node) {
+	TrackingAreaTree.leaveNode(node, false)
+}
 
-	// Check area type.
-	let type = TrackingAreaTree.checkType(node)
-	if (type !== 0) {
-		TrackingAreaTree.createArea(type, node)
-	}
-	
-	// after visited children.
-	return () => {
-		TrackingAreaTree.visitNode(node)
 
-		// Non content range type.
-		if (type !== 0) {
-			TrackingAreaTree.pop()
-		}
-
-		// If current area is range type,
-		// it get popped on when match range end node.
-		while (TrackingAreaTree.current
-			&& TrackingAreaTree.current.type & TrackingAreaTypeMask.Range
-		) {
-			if (node === TrackingAreaTree.current.range!.endNode) {
-				TrackingAreaTree.pop()
-			}
-			else {
-				break
-			}
-		}
-	}
-})
+/** Complete a node with its own tracking area. */
+function leaveArea(node: ts.Node) {
+	TrackingAreaTree.leaveNode(node, true)
+}

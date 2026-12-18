@@ -1,4 +1,5 @@
 import ts from 'typescript'
+import {componentDeclarations, hasComponentEvent} from '../../component-input'
 import {SlotParserBase} from './base'
 import {Modifier, transformContext} from '../../../core'
 import {requiresEventHost, TemplateSlotPlaceholder} from '../../../lupos-ts-module'
@@ -62,28 +63,8 @@ export class EventSlotParser extends SlotParserBase {
 			return 'element'
 		}
 
-		let classDeclarations = [...this.template.resolveComponentDeclarations(this.node.tagName!)]
-		if (classDeclarations.length === 0) {
-			return 'element'
-		}
-
-		for (let classDecl of classDeclarations) {
-			let interfaceDecls = transformContext.helper.symbol.resolveSpecifiedTypeParameter(classDecl, 'EventFirer', 0)
-			
-			for (let decl of interfaceDecls) {
-				for (let member of decl.members) {
-					if (!member.name) {
-						continue
-					}
-
-					if (transformContext.helper.getText(member.name) === this.name) {
-						return 'component'
-					}
-				}
-			}
-		}
-
-		return	'element'
+		let declarations = componentDeclarations(this.template, this.node.tagName!)
+		return declarations.some(decl => hasComponentEvent(decl, this.name)) ? 'component' : 'element'
 	}
 
 	override outputMoreInit() {

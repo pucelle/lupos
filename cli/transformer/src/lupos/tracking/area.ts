@@ -1,12 +1,13 @@
 import ts from 'typescript'
 import {ObservedChecker} from './observed-checker'
-import {DeclarationScope, DeclarationScopeTree, transformContext} from '../../core'
+import {DeclarationScope, DeclarationScopeTree, transformContext, VisitTree} from '../../core'
 import {TrackingAreaState} from './area-state'
 import {TrackingAreaTypeMask} from './area-tree'
-import {isDirectAccessCaptured, TrackingCapturer} from './capturer'
+import {CapturedItem, isDirectAccessCaptured, TrackingCapturer} from './capturer'
 import {TrackingRange} from './ranges'
 import {TrackingPatch} from './patch'
 import {FlowInterruptionTypeMask} from './helper'
+import {getArgumentTracking, getParameterPlan} from './arguments'
 import {AccessNode} from '../../lupos-ts-module'
 
 
@@ -62,7 +63,9 @@ export class TrackingArea {
 	 * For function area, it returns the scope of function body.
 	 */
 	getDeclarationScope(resolveFromFnToBody: boolean): DeclarationScope {
-		if (resolveFromFnToBody && transformContext.helper.isFunctionLike(this.node) && this.node.body) {
+		if (resolveFromFnToBody && (this.type & TrackingAreaTypeMask.FunctionLike) && ts.isFunctionLike(this.node)
+			&& 'body' in this.node && this.node.body
+		) {
 			return DeclarationScopeTree.findClosest(this.node.body)
 		}
 		else {
@@ -108,161 +111,229 @@ export class TrackingArea {
 	 * Visit area node and each descendant node inside current area.
 	 * When visiting a node, child nodes of this node have visited.
 	 */
-	visitNode(rawNode: ts.Node) {
-
-		// Check each variable declarations.
-		if (ts.isVariableDeclaration(rawNode)) {
-
-			// `let {a} = b`, track `b.a`.
-			if (rawNode.initializer) {
-				for (let {node, initializer, keys} of transformContext.helper.variable.walkDeconstructedDeclarationItems(rawNode)) {
-
-					// Skips let `a = b`.
-					if (initializer && keys.length > 0) {
-						this.mayAddTracking(node, 'get', initializer, keys)
-					}
-				}
-			}
-		}
-
-		// Test and add property access nodes.
-		else if (transformContext.helper.access.isAccess(rawNode)) {
-
-			// `a[0]`, `map.get`, `set.get`.
-			// If match call expression like `map.get(...)` should by better.
-			if (transformContext.helper.access.isOfElementsReadAccess(rawNode)) {
-				this.mayAddTracking(rawNode, 'get', rawNode.expression, [''], !!rawNode.questionDotToken)
-			}
-
-			// `[].push`, `map.set`, `set.set`.
-			else if (transformContext.helper.access.isOfElementsWriteAccess(rawNode)) {
-				this.mayAddTracking(rawNode, 'set', rawNode.expression, [''], !!rawNode.questionDotToken)
-			}
-
-			// `a.b`, but not `a.b` of `a.b = c`.
-			else if (!transformContext.helper.assign.isWithinAssignmentTo(rawNode)) {
-
-				// `a?.b[c]`, the index will create a new scope and handle tracking there.
-				if (!ts.isElementAccessChain(rawNode)) {
-					this.mayAddAccessTracking(rawNode, 'get')
-				}
-			}
-		}
-
-		// Test and add property assignment nodes.
-		else if (transformContext.helper.assign.isAssignment(rawNode)) {
-			let assignTo = transformContext.helper.assign.getToExpressions(rawNode)
-			
-			for (let to of assignTo) {
-				if (transformContext.helper.access.isAccess(to)) {
-					this.mayAddAccessTracking(to, 'set')
-				}
-			}
-		}
+	visitNode(rawNode: ts.Node, custom?: CapturedItem[]) {
 
 		// Empty `return`.
-		else if (ts.isReturnStatement(rawNode)) {
+		if (ts.isReturnStatement(rawNode)) {
 			if (!rawNode.expression) {
 				this.state.unionFlowInterruptionType(FlowInterruptionTypeMask.Return)
-				this.capturer.breakCaptured(this.node, FlowInterruptionTypeMask.Return)
+				this.capturer.breakCaptured(rawNode, FlowInterruptionTypeMask.Return)
 			}
 		}
 
 		// `break` or `continue`.
 		else if (ts.isBreakOrContinueStatement(rawNode)) {
-			this.state.unionFlowInterruptionType(FlowInterruptionTypeMask.BreakLike)
-			this.capturer.breakCaptured(this.node, FlowInterruptionTypeMask.BreakLike)
-		}
-
-		// `fn(...)` or `new C(...)`.
-		// Would be better if adding the test to `isAllElementsReadAccess` and `isAllElementsWriteAccess`,
-		// But it required to look above to find closest call expression.
-
-		// Note here exclude `isCallChain` because `a?.hasOwnProperty(b)`,
-		// it creates new scopes each parameter, and should handle inside that scope.
-		else if (ts.isCallExpression(rawNode) || ts.isNewExpression(rawNode)) {
-			if (ts.isCallExpression(rawNode) && !ts.isCallChain(rawNode)) {
-				let ownProperty = transformContext.helper.access.getOwnPropertyReadAccess(rawNode)
-				if (ownProperty) {
-					let optional = transformContext.helper.access.isAccess(rawNode.expression)
-						&& !!rawNode.expression.questionDotToken
-
-					this.mayAddTracking(rawNode, 'get', ownProperty.exp, [ownProperty.key], optional)
-				}
+			if (rawNode.label) {
+				this.markEscapedLoops(rawNode.label)
 			}
 
-			// Handle class method signatures.
-			let args = rawNode.arguments
-			if (args && args.length > 0) {
-				let parameters = transformContext.helper.parameter.getCallParameters(rawNode)
-				if (parameters && parameters.length > 0) {
-					for (let {arg, typeNode} of transformContext.helper.parameter.walkDeconstructedArgumentTypeItems(args, parameters)) {
-						if (typeNode && (ts.isIdentifier(arg) || transformContext.helper.access.isAccess(arg))) {
-							let resolved = transformContext.helper.symbol.resolveImport(typeNode)
-							if (resolved?.moduleName === 'lupos') {
-								if (resolved.memberName === 'GetObserved') {
-									this.mayAddTracking(arg, 'get', arg, [''])
-								}
-								else if (resolved.memberName === 'SetObserved') {
-									this.mayAddTracking(arg, 'set', arg, [''])
-								}
-							}
+			this.state.unionFlowInterruptionType(FlowInterruptionTypeMask.BreakLike)
+			this.capturer.breakCaptured(rawNode, FlowInterruptionTypeMask.BreakLike)
+		}
+
+		// Flow interruption still affects surrounding areas even when captures are disabled.
+		if (this.state.stopAnyTracking || this.capturer.captureType === 'none') {
+			return
+		}
+
+		this.visitOwnNode(rawNode)
+		this.visitParentContext(rawNode)
+		if (custom) {
+			this.visitCustomTracking(custom)
+		}
+	}
+
+	/** Only these syntax kinds can introduce captures independently of their parent. */
+	private visitOwnNode(node: ts.Node) {
+		switch (node.kind) {
+			case ts.SyntaxKind.PropertyAccessExpression:
+			case ts.SyntaxKind.ElementAccessExpression:
+				this.visitAccess(node as AccessNode)
+				break
+
+			case ts.SyntaxKind.VariableDeclaration:
+				this.visitDeclaration(node as ts.VariableDeclaration)
+				break
+
+			case ts.SyntaxKind.CallExpression:
+			case ts.SyntaxKind.NewExpression:
+				this.visitCall(node as ts.CallExpression | ts.NewExpression)
+				break
+
+			case ts.SyntaxKind.BinaryExpression:
+			case ts.SyntaxKind.PrefixUnaryExpression:
+			case ts.SyntaxKind.PostfixUnaryExpression:
+			case ts.SyntaxKind.DeleteExpression:
+				if (transformContext.helper.assign.isAssignment(node)) {
+					for (let to of transformContext.helper.assign.getToExpressions(node)) {
+						if (transformContext.helper.access.isAccess(to)) {
+							this.mayAddAccessTracking(to, 'set')
 						}
 					}
 				}
+		}
+	}
+
+	/** Collection writes still matter in functions that suppress ordinary reads. */
+	private visitAccess(node: AccessNode) {
+		let read = this.canCaptureGet()
+		if (!read && !this.canCaptureSet(node)) {
+			return
+		}
+
+		let type = transformContext.helper.access.getElementsAccessType(node)
+		if (type) {
+			this.mayAddTracking(node, type, node.expression, [''], !!node.questionDotToken)
+		}
+		else if (read && !ts.isElementAccessChain(node) && !transformContext.helper.assign.isWithinAssignmentTo(node)) {
+			this.mayAddAccessTracking(node, 'get')
+		}
+	}
+
+	/** Destructuring reads its source through each binding's key path. */
+	private visitDeclaration(node: ts.VariableDeclaration) {
+		if (!node.initializer || ts.isIdentifier(node.name) || !this.canCaptureGet()) {
+			return
+		}
+
+		for (let item of transformContext.helper.variable.walkDeconstructedDeclarationItems(node)) {
+			if (item.initializer && item.keys.length > 0) {
+				this.mayAddTracking(item.node, 'get', item.initializer, item.keys)
 			}
 		}
+	}
 
-		// `a?.hasOwnProperty(b)` creates new scopes each parameter and handle tracking here.
-		let parent = rawNode.parent
-		if (parent && ts.isCallChain(parent)) {
-			let ownProperty = transformContext.helper.access.getOwnPropertyReadAccess(parent)
+	/** Check ordinary own-property calls and arguments with observation annotations. */
+	private visitCall(rawNode: ts.CallExpression | ts.NewExpression) {
+		if (ts.isCallExpression(rawNode) && !ts.isCallChain(rawNode)) {
+			this.visitOwnPropertyCall(rawNode)
+		}
 
-			// `b` of `a?.hasOwnProperty(b)`.
-			if (ownProperty?.keyNode === rawNode) {
-				let optional = transformContext.helper.access.isAccess(parent.expression)
-					&& !!parent.expression.questionDotToken
+		let args = rawNode.arguments
+		if (!args?.length) {
+			return
+		}
 
-				this.mayAddTracking(parent, 'get', ownProperty.exp, [ownProperty.key], optional)
+		let helper = transformContext.helper
+		let parameters = helper.parameter.getCallParameters(rawNode)
+		if (!parameters?.length) {
+			return
+		}
+
+		let plan = getParameterPlan(parameters)
+		if (!plan) {
+			return
+		}
+
+		// Decide before capturing anything, so the fallback never replays a write.
+		if (plan !== 'complex' && args.every((arg, i) => !plan[i] || ts.isIdentifier(arg) || helper.access.isAccess(arg))) {
+			for (let i = 0; i < args.length && i < plan.length; i++) {
+				let type = plan[i]
+				if (type) {
+					this.mayAddTracking(args[i], type, args[i], [''])
+				}
 			}
 		}
-
-		// `a?.b[c]` create a new scope and handle tracking here.
-		else if (parent && ts.isElementAccessChain(parent) && parent.argumentExpression === rawNode) {
-			this.mayAddAccessTracking(parent, 'get')
-		}
-
-		// `[...a]`, `{...o}`, `Object.keys(a)`
-		if (transformContext.helper.access.isAllElementsReadAccess(rawNode)) {
-			this.mayAddTracking(rawNode, 'get', rawNode, [''])
-		}
-
-		// `Object.assign(a, ...)`
-		else if (transformContext.helper.access.isAllElementsWriteAccess(rawNode)) {
-			this.mayAddTracking(rawNode, 'set', rawNode, [''])
-		}
-		
-		// Custom tracking.
-		if (ts.isExpression(rawNode)) {
-			let customTrackingItems = TrackingPatch.getCustomTrackingItemsByNode(rawNode)
-			if (customTrackingItems) {
-				for (let item of customTrackingItems) {
-
-					// Ignored placeholders inform private-property optimization without changing capture mode.
-					if (TrackingPatch.hasIgnored(item.node)) {
-						continue
+		else {
+			for (let {arg, typeNode} of helper.parameter.walkDeconstructedArgumentTypeItems(args, parameters)) {
+				if (typeNode && (ts.isIdentifier(arg) || helper.access.isAccess(arg))) {
+					let type = getArgumentTracking(typeNode)
+					if (type) {
+						this.mayAddTracking(arg, type, arg, [''])
 					}
-
-					this.mayAddTracking(item.node, item.type, item.exp, [item.key], item.optional, isDirectAccessCaptured(item))
 				}
 			}
 		}
 	}
 
-	/** Capture an ordinary access after splitting its receiver and key. */
+	/** An optional call must capture in the area of its key argument. */
+	private visitOwnPropertyCall(call: ts.CallExpression, child?: ts.Node) {
+		if (!this.canCaptureGet()) {
+			return
+		}
+
+		let access = transformContext.helper.access
+		let own = access.getOwnPropertyReadAccess(call)
+		if (own && (!child || own.keyNode === child)) {
+			let optional = access.isAccess(call.expression) && !!call.expression.questionDotToken
+			this.mayAddTracking(call, 'get', own.exp, [own.key], optional)
+		}
+	}
+
+	/** Check expressions whose parent determines the dependency. */
+	private visitParentContext(node: ts.Node) {
+		let parent = node.parent
+		switch (parent?.kind) {
+			case ts.SyntaxKind.ElementAccessExpression:
+				if (ts.isElementAccessChain(parent) && parent.argumentExpression === node) {
+					this.mayAddAccessTracking(parent, 'get')
+				}
+				return
+
+			case ts.SyntaxKind.CallExpression:
+				if (ts.isCallChain(parent)) {
+					this.visitOwnPropertyCall(parent, node)
+				}
+				break
+
+			case ts.SyntaxKind.SpreadElement:
+			case ts.SyntaxKind.SpreadAssignment:
+			case ts.SyntaxKind.ForOfStatement:
+				break
+
+			default:
+				return
+		}
+
+		let type = transformContext.helper.access.getAllElementsAccessType(node)
+		if (type) {
+			let expression = node as ts.Expression
+			this.mayAddTracking(expression, type, expression, [''])
+		}
+	}
+
+	/** Template visitors can attach dependencies to an otherwise unrelated expression. */
+	private visitCustomTracking(items: CapturedItem[]) {
+		for (let item of items) {
+
+			// Ignored placeholders still inform private-property optimization.
+			if (!TrackingPatch.hasIgnored(item.node)) {
+				this.mayAddTracking(item.node, item.type, item.exp, [item.key], item.optional, isDirectAccessCaptured(item))
+			}
+		}
+	}
+
+	/** Keep batching outside the label, including loops containing a labeled block. */
+	private markEscapedLoops(label: ts.Identifier) {
+		let target = ts.findAncestor(label, node => ts.isLabeledStatement(node) && node.label.text === label.text)
+		if (!target) {
+			return
+		}
+
+		for (let area: TrackingArea | null = this; area && VisitTree.isAncestorOf(target, area.node); area = area.parent) {
+			if (ts.isIterationStatement(area.node, false)) {
+				area.state.hasEscapingJump = true
+			}
+		}
+	}
+
+	/** Read eligibility can change after an assignment or suspension. */
+	private canCaptureGet(): boolean {
+		return this.capturer.shouldCapture('get') && !this.state.shouldIgnoreGetTracking()
+	}
+
+	/** Lifecycle functions can suppress writes to the current instance. */
+	private canCaptureSet(node: ts.Expression): boolean {
+		return this.capturer.shouldCapture('set') && !this.state.shouldIgnoreSetTracking(node)
+	}
+
+	/** Split ordinary accesses only after establishing that they can be captured. */
 	private mayAddAccessTracking(rawNode: AccessNode, type: 'get' | 'set') {
-		let {exp, key, optional} = transformContext.helper.access.getAccessParts(rawNode)
-		this.mayAddTracking(rawNode, type, exp, [key], optional, true)
+		let allowed = type === 'get' ? this.canCaptureGet() : this.canCaptureSet(rawNode)
+		if (allowed && ObservedChecker.getSelfObserved(rawNode)) {
+			let {exp, key, optional} = transformContext.helper.access.getAccessParts(rawNode)
+			this.capturer.capture(rawNode, type, exp, [key], optional)
+		}
 	}
 
 	/** Capture observed accesses or explicitly specified receiver dependencies. */
@@ -274,11 +345,8 @@ export class TrackingArea {
 		optional: boolean = false,
 		trackSelf: boolean = false
 	) {
-		let ignored = type === 'get'
-			? this.state.shouldIgnoreGetTracking()
-			: this.state.shouldIgnoreSetTracking(rawNode)
-
-		if (ignored || !this.capturer.shouldCapture(type)) {
+		let allowed = type === 'get' ? this.canCaptureGet() : this.canCaptureSet(rawNode)
+		if (!allowed) {
 			return
 		}
 
