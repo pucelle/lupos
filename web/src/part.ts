@@ -148,6 +148,30 @@ export function getTemplatePartParameter(param: PartCallbackParameterMask | 0, p
 }
 
 
+/** An individual template range is being inserted or recycled by its owning slot. */
+export const DIRECT_PART_CHANGE = PartCallbackParameterMask.FromOwnStateChange | PartCallbackParameterMask.AsDirectNode
+
+
+/** Broadcast disconnects in parallel, preserving synchronous removal when no part waits. */
+export function disconnectParts(
+	parts: Iterable<readonly [Part, PartPositionType]>,
+	param: PartCallbackParameterMask | 0
+): Promise<void> | void {
+	let pending: Promise<void>[] | undefined
+	
+	for (let [part, position] of parts) {
+		let promise = part.beforeDisconnectCallback(getTemplatePartParameter(param, position))
+		if (promise) {
+			(pending ??= []).push(promise)
+		}
+	}
+
+	if (pending) {
+		return Promise.all(pending).then(() => {})
+	}
+}
+
+
 /** It delegate a part, and this part itself may be deleted or appended again. */
 export class PartDelegator implements Part {
 
@@ -155,6 +179,10 @@ export class PartDelegator implements Part {
 	protected onBindingUpdated: ((binding: Binding & Part | null) => void) | undefined = undefined
 
 	protected connectedState: PartConnectedState = PartConnectedState.Disconnected
+
+	/** Identity of the current disconnect, invalidated by a reconnect. */
+	private pendingDisconnect?: Promise<void>
+
 	protected activated: boolean = false
 	protected binding: Binding & Part | null = null
 
@@ -198,6 +226,7 @@ export class PartDelegator implements Part {
 			return
 		}
 
+		this.pendingDisconnect = undefined
 		if (this.activated) {
 			this.binding?.afterConnectCallback(param | PartCallbackParameterMask.FromOwnStateChange)
 		}
@@ -226,8 +255,10 @@ export class PartDelegator implements Part {
 		else if (promise) {
 			this.connectedState = PartConnectedState.Disconnecting
 
+			this.pendingDisconnect = promise
 			return promise.then(() => {
-				if (this.connectedState === PartConnectedState.Disconnecting) {
+				if (this.pendingDisconnect === promise) {
+					this.pendingDisconnect = undefined
 					this.connectedState = PartConnectedState.Disconnected
 				}
 			})

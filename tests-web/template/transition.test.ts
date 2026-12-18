@@ -1,0 +1,64 @@
+import {describe, expect, test, vi} from 'vitest'
+import {
+	DIRECT_PART_CHANGE, disconnectParts, PartCallbackParameterMask, PartDelegator, PartPositionType,
+	TransitionBindingBase,
+} from '../../web/src'
+
+
+/** Drive the host-independent lifecycle without a renderer or timing assumptions. */
+class Effect extends TransitionBindingBase<number> {
+
+	/** Each leave completes independently, allowing stale callbacks to run out of order. */
+	transition = {
+		cancel: vi.fn(),
+		enter: vi.fn(async () => true),
+		leave: vi.fn(() => Promise.resolve(true)),
+	}
+}
+
+
+describe('Shared transition parts', () => {
+	test('a superseded disconnect cannot complete the next leave', async () => {
+		let effect = new Effect()
+		let part = new PartDelegator(() => effect)
+		let first = Promise.withResolvers<boolean>()
+		let second = Promise.withResolvers<boolean>()
+		effect.transition.leave.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+		part.update(true, 1)
+		part.afterConnectCallback(DIRECT_PART_CHANGE)
+		let old = part.beforeDisconnectCallback(DIRECT_PART_CHANGE)
+		part.afterConnectCallback(DIRECT_PART_CHANGE)
+		let current = part.beforeDisconnectCallback(DIRECT_PART_CHANGE)
+		first.resolve(false)
+		await old
+		let repeated = part.beforeDisconnectCallback(DIRECT_PART_CHANGE)
+		expect(repeated).toBeInstanceOf(Promise)
+		expect(effect.transition.leave).toHaveBeenCalledTimes(2)
+		second.resolve(true)
+		await current
+		await repeated
+		expect(part.beforeDisconnectCallback(DIRECT_PART_CHANGE)).toBeUndefined()
+	})
+
+	test('parallel disconnects preserve local, global and immediate masks', async () => {
+		let parent = new Effect()
+		let child = new Effect()
+		let global = new Effect(['global'])
+		for (let part of [parent, child, global]) {
+			part.update(1)
+			part.afterConnectCallback(0)
+		}
+		let wait = disconnectParts([
+			[parent, PartPositionType.DirectChildNode],
+			[child, PartPositionType.Normal],
+			[global, PartPositionType.Normal],
+		], DIRECT_PART_CHANGE)
+		expect(parent.transition.leave).toHaveBeenCalledOnce()
+		expect(global.transition.leave).toHaveBeenCalledOnce()
+		expect(child.transition.leave).not.toHaveBeenCalled()
+		await wait
+		global.afterConnectCallback(0)
+		expect(global.beforeDisconnectCallback(PartCallbackParameterMask.MoveImmediately)).toBeUndefined()
+		expect(global.transition.leave).toHaveBeenCalledOnce()
+	})
+})

@@ -1,7 +1,7 @@
 import ts from 'typescript'
 import {DeclarationScopeTree, Interpolator, Modifier, Packer, transformContext, VisitTree} from '../../core'
 import {ObservedChecker, TrackingAreaTree, TrackingAreaTypeMask, TrackingPatch} from '../../lupos'
-import {getControlValueIndex, getPaintCacheIndex, getPaintContentType, getPaintBindingArguments, getPaintSlotName, rendersPaintContent, getPaintElementInfo, HTMLAttribute, HTMLNode, HTMLNodeType, parseForHeader, parseForKey, parseForRenderer, TemplateBasis, TemplateSlotPlaceholder, trimText} from '../../lupos-ts-module'
+import {getControlValueIndex, getPaintCacheIndex, getPaintContentType, getPaintBindingArguments, getPaintSlotName, rendersPaintContent, getPaintElementInfo, isPaintBinding, PAINT_INTERNAL_BINDINGS, HTMLAttribute, HTMLNode, HTMLNodeType, parseForHeader, parseForKey, parseForRenderer, TemplateBasis, TemplateSlotPlaceholder, trimText} from '../../lupos-ts-module'
 import {trackBranches, trackLoop} from '../control-tracking'
 
 
@@ -399,7 +399,7 @@ export class PaintTemplateEmitter extends TemplateBasis {
 	/** Bind a typed property or an EventFirer event to the node itself. */
 	private attribute(target: ts.Identifier, attr: HTMLAttribute, info: PaintElementInfo) {
 		let name = attr.name.slice(1)
-		if (/^\??:[$A-Z_a-z][$\w]*$/.test(attr.name)) {
+		if (isPaintBinding(attr.name)) {
 			this.binding(target, attr)
 		}
 		else if (attr.name.startsWith('@') && /^[\w-]+$/.test(name)) {
@@ -449,11 +449,23 @@ export class PaintTemplateEmitter extends TemplateBasis {
 	/** Bind a lexical constructor and evaluate guarded arguments only while active. */
 	private binding(target: ts.Identifier, attr: HTMLAttribute) {
 		let conditional = attr.name.startsWith('?')
-		let name = attr.name.slice(conditional ? 2 : 1)
-		this.retainReference(name)
-		let binding = this.construct('PaintPartDelegator', [
-			this.f.createIdentifier(name), target, this.f.createIdentifier('$context'),
-		])
+		let [name, ...modifiers] = attr.name.slice(conditional ? 2 : 1).split('.')
+		let internal = PAINT_INTERNAL_BINDINGS[name]
+		if (internal) {
+			Modifier.addImport(internal.name, 'lupos.paint')
+		}
+		else {
+			this.retainReference(name)
+		}
+
+		let parameters: ts.Expression[] = [
+			this.f.createIdentifier(internal?.name ?? name), target, this.f.createIdentifier('$context'),
+		]
+		if (modifiers.length) {
+			parameters.push(this.f.createArrayLiteralExpression(modifiers.map(value => this.f.createStringLiteral(value))))
+		}
+
+		let binding = this.construct('PaintPartDelegator', parameters)
 		this.parts.push(binding)
 		let parsed = TemplateSlotPlaceholder.parseTemplateContent(attr.value ?? '', attr.quoted)
 		let index = parsed.valueIndices?.[0]?.index

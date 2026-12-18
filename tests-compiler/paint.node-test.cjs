@@ -29,6 +29,13 @@ export class PaintComponent extends PaintGroup {}
 export class PaintGraphic extends PaintElement {}
 export class TextBlock extends PaintGraphic {}
 export class Text extends TextBlock {text: string}
+export class Path extends PaintGraphic {path: object}
+export function fade(): (el: PaintElement) => void
+export function pathGrow(): (el: Path) => void
+export class PaintTransitionBinding<E extends PaintElement> {
+	constructor(el: E, context: unknown, modifiers?: string[])
+	update(result: (el: E) => void): void
+}
 export class Rect extends PaintGraphic {width: number; readonly locked: boolean}
 export class Row extends PaintComponent {gap: number}
 `
@@ -436,5 +443,33 @@ test('mixed templates emit distinct imports for the same block', () => {
 		assert.match(js, /new PaintCacheableIfBlock\(/)
 		assert.match(js, /import [^\n]*\bPaintCacheableIfBlock\b[^\n]*from ['"]lupos\.paint['"]/)
 		assert.match(js, /import [^\n]*\bCacheableIfBlock\b[^\n]*from ['"]lupos\.html['"]/)
+	})
+})
+
+
+test('paint imports its own transition binding and emits local and global phase modifiers', () => {
+	compilePaint([
+		"import {paint, Path, fade, pathGrow} from 'lupos.paint'",
+		'export const view = paint`<Path :transition.enter.global=${pathGrow()} :transition.leave=${fade()} />`',
+	], (result, read) => {
+		assert.equal(result.status, 0, result.output)
+		let js = read()
+		assert.match(js, /new PaintPartDelegator\(PaintTransitionBinding, [^\n]+\["enter", "global"\]\)/)
+		assert.match(js, /new PaintPartDelegator\(PaintTransitionBinding, [^\n]+\["leave"\]\)/)
+		assert.doesNotMatch(js, /lupos\.html/)
+	})
+})
+
+
+test('paint diagnoses incompatible transition targets and conflicting modifiers', () => {
+	compilePaint([
+		"import {paint, Rect, fade, pathGrow} from 'lupos.paint'",
+		'export const view = paint`<Rect :transition=${pathGrow()} />',
+		'<Rect :transition.enter.leave=${fade()} /><Rect :transition.hidden=${fade()} />`',
+	], result => {
+		assert.notEqual(result.status, 0)
+		assert.match(result.output, /Path/, result.output)
+		assert.match(result.output, /conflicting transition modifier 'leave'/, result.output)
+		assert.match(result.output, /conflicting transition modifier 'hidden'/, result.output)
 	})
 })
