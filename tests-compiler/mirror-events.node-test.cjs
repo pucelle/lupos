@@ -12,8 +12,8 @@ test('native handlers use the host type even when a component declares the event
 		'interface Events { click: (value: number) => void }',
 		'class Card extends Component<Events> {}',
 		'declare const Type: typeof Card',
-		'export const view = html`<Card @click=${n => n.toFixed()} @click.native.stop=${e => e.clientX} />',
-		'<${Type} @click.native=${e => e.button} @@click=${n => n.toFixed()} />',
+		'export const view = html`<Card @click=${n => n.toFixed()} @click.stop=${e => e.clientX} />',
+		'<${Type} @click.stop=${e => e.button} @@click=${n => n.toFixed()} />',
 		'<input :on=${"keydown", e => e.key, undefined, ["native"]} />',
 		'<Card @click.native=${event => event.toFixed()} />`',
 	], errors => {
@@ -86,13 +86,14 @@ test('reports mirror event errors once through the compiler and retains modifier
 			'class Card extends Component<Events> {}',
 			'export const result = html`<Card @change=${123} @@missing=${() => {}} />',
 			'<div @click=${123} @click.invalid=${() => {}} />',
-			'<Card @@change.native=${() => {}} /><div @tap.native=${() => {}} />`',
+			'<Card @@change.native=${() => {}} /><Card @@change.stop=${() => {}} /><div @tap.native=${() => {}} />`',
 		].join('\n'))
 
 		let result = compile(directory)
 		assert.notEqual(result.status, 0)
 		assert.equal((result.output.match(/error TS2345:/g) ?? []).length, 3, result.output)
 		assert.equal((result.output.match(/Modifier 'native' requires a DOM event/g) ?? []).length, 2, result.output)
+		assert.match(result.output, /Modifier 'stop' requires a host event/)
 		assert.match(result.output, /Modifier 'invalid' is not supported/)
 		assert.doesNotMatch(result.output, /is not a event handler|does not support event/)
 	}

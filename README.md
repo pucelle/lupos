@@ -278,12 +278,12 @@ Finally it comes out, [ff-ui](https://github.com/pucelle/ff-ui) and some interna
 ```ts
 DOMEvents.on(button, 'click', handleClick, component)
 DOMEvents.on(button, 'mousedown', handleDown, component, {delegate: false})
-DOMModifiableEvents.on(button, 'keydown', ['native', 'stop'], handleKey, component)
+DOMModifiableEvents.on(button, 'keydown', ['stop'], handleKey, component)
 DOMEvents.off(button, 'click', handleClick, component)
 DOMEvents.off(button, 'mousedown', handleDown, component)
 DOMEvents.off(button, 'keydown', handleKey, component)
 ```
 
-The `native` modifier forces direct registration for that listener, equivalent to `{delegate: false}`. It combines with filters and other modifiers. The runtime chooses the strategy at registration. Remove and register again when moving a target to a different document or shadow root. Remove capture listeners with `true` as the fifth argument to `off`.
+The `native` modifier forces direct registration for that listener, equivalent to `{delegate: false}`. The `stop` modifier also forces direct registration, so matching events stop before reaching native ancestors. The runtime chooses the strategy at registration. Remove and register again when moving a target to a different document or shadow root. Remove capture listeners with `true` as the fifth argument to `off`.
 
-Delegated callbacks run when the event bubbles to the document. They see the registered element as `currentTarget`. Native ancestor listeners may already have run or stopped propagation. A delegated stop cannot undo earlier native delivery. Non-bubbling synthetic events never reach the document. Use `{bubbles: true}` when dispatching synthetic events or `{delegate: false}` when native ordering or non-bubbling delivery is required.
+Delegated callbacks run when the event bubbles to the document. They see the registered element as `currentTarget`. Native ancestor listeners may already have run or stopped propagation. Non-bubbling synthetic events never reach the document. Use `{bubbles: true}` when dispatching synthetic events or `{delegate: false}` when native ordering or non-bubbling delivery is required.

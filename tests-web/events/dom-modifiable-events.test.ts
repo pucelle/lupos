@@ -25,7 +25,7 @@ describe('DOMModifiableEvents', () => {
 		button.remove()
 	})
 
-	it('combines native with filters, once and propagation at the target', () => {
+	it('registers stop directly while preserving filters and once', () => {
 		let parent = document.createElement('div')
 		let button = document.createElement('button')
 		parent.append(button)
@@ -33,7 +33,7 @@ describe('DOMModifiableEvents', () => {
 		let ancestor = vi.fn()
 		let handler = vi.fn()
 		parent.addEventListener('click', ancestor)
-		DOMModifiableEvents.on(button, 'click', ['right', 'native', 'once', 'stop', 'prevent'], handler)
+		DOMModifiableEvents.on(button, 'click', ['right', 'once', 'stop', 'prevent'], handler, null, {delegate: true})
 
 		button.click()
 		expect(handler).not.toHaveBeenCalled()

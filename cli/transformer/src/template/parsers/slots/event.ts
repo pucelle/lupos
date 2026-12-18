@@ -1,7 +1,7 @@
 import ts from 'typescript'
 import {SlotParserBase} from './base'
 import {Modifier, transformContext} from '../../../core'
-import {TemplateSlotPlaceholder} from '../../../lupos-ts-module'
+import {requiresEventHost, TemplateSlotPlaceholder} from '../../../lupos-ts-module'
 import {PartType} from '../tree'
 
 
@@ -58,7 +58,7 @@ export class EventSlotParser extends SlotParserBase {
 		}
 
 		// A native listener targets the host even when the component emits the same event.
-		if (this.modifiers?.includes('native')) {
+		if (requiresEventHost(this.modifiers)) {
 			return 'element'
 		}
 

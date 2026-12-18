@@ -101,7 +101,9 @@ export function on<T extends EventType>(
 	options: DOMEvents.DOMEventOptions = {}
 ) {
 	let names = modifiers as string[] | null
-	let native = names?.includes('native')
+
+	// A document listener runs too late to stop propagation to native ancestors.
+	let native = names?.includes('native') || names?.includes('stop')
 	let capture = names?.includes('capture')
 	let passive = names?.includes('passive')
 
@@ -115,7 +117,7 @@ export function on<T extends EventType>(
 	}
 
 	// A direct listener without filters needs no callback wrapper.
-	if (native && names?.length === 1) {
+	if (names?.length === 1 && names[0] === 'native') {
 		DOMEvents.on(el, type, handler, scope, options)
 		return
 	}

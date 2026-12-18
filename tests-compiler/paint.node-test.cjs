@@ -19,10 +19,12 @@ export {PaintCompiledTemplateResult as PaintTemplateResult}
 export type PaintPrimitiveRenderResult = string | number | boolean | PaintElement | PaintCompiledTemplateResult | null | undefined | readonly PaintRenderResult[]
 export type PaintRenderResult = PaintPrimitiveRenderResult | Promise<PaintPrimitiveRenderResult>
 export function paint(strings: TemplateStringsArray, ...values: unknown[]): PaintCompiledTemplateResult
+interface Contact {localPoint: {x: number}}
 export class PaintElement {
 	private brand
 	layout: {grow?: number}
 	on(name: 'select', handler: (id: number) => void, receiver?: unknown): void
+	on(name: 'slide:translate', handler: (e: Contact, moves: {x: number, y: number}) => void, receiver?: unknown): void
 }
 export class PaintGroup extends PaintElement {}
 export class PaintComponent extends PaintGroup {}
@@ -38,6 +40,7 @@ export class PaintRefBinding {
 export class PaintOnBinding {
 	constructor(el: PaintElement, context: unknown, modifiers?: string[])
 	update(name: 'select', handler: (id: number) => void): void
+	update(name: 'hold:start', handler: (e: Contact) => void, options?: {becomeHoldAfterDuration?: number}): void
 }
 export class PaintPropsBinding<T extends PaintElement> {
 	constructor(el: T, context: unknown)
@@ -581,5 +584,41 @@ test('HTML :props rejects duplicates, modifiers and incorrect argument counts', 
 	], result => {
 		assert.notEqual(result.status, 0)
 		assert.equal((result.output.match(/single property bag/g) ?? []).length, 5, result.output)
+	})
+})
+
+
+test('paint gesture phases preserve options, modifiers and callback payloads alongside HTML', () => {
+	compilePaint([
+		"import {paint, Rect} from 'lupos.paint'",
+		"import {html} from 'lupos.html'",
+		'export function view(active: boolean) {',
+		' return [paint`<Rect @slide:translate.stop=${(e, moves) => e.localPoint.x + moves.x}',
+		'  ?:on=${active, "hold:start", e => e.localPoint.x, {becomeHoldAfterDuration: 40}} />`,',
+		'  html`<div @slide:translate.once=${(e, moves) => e.changedTouches.length + moves.y} />`]',
+		'}',
+	], (result, read) => {
+		assert.equal(result.status, 0, result.output)
+		let js = read()
+		assert.match(js, /new PaintEventBinding\(.+?"slide:translate".+?\["stop"\]/)
+		assert.match(js, /new PaintPartDelegator\(PaintOnBinding,/)
+		assert.match(js, /new Events\(.+?"slide:translate".+?\["once"\]/)
+	})
+})
+
+
+test('gesture diagnostics exclude mouse filters and native registration', () => {
+	compilePaint([
+		"import {paint, Rect} from 'lupos.paint'",
+		"import {html} from 'lupos.html'",
+		'export const views = [paint`<Rect @slide:translate.left=${(e, moves) => moves.z}',
+		' :on=${"hold:start", e => e.changedTouches, {becomeHoldAfterDuration: "bad"}} />`,',
+		' html`<div @tap.capture=${() => {}} @slide:translate.native=${() => {}} />`]',
+	], result => {
+		assert.notEqual(result.status, 0)
+		for (let pattern of [/paint event modifier 'left'/, /Property 'z'/, /changedTouches/, /not assignable to type 'number/,
+			/Invalid gesture modifier 'capture'/, /'native' requires a DOM event/]) {
+			assert.match(result.output, pattern, result.output)
+		}
 	})
 })
