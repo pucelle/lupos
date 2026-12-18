@@ -557,10 +557,12 @@ export class PaintTemplateEmitter extends TemplateBasis {
 				input = this.input(part.index)
 			}
 			else if (members.some(array) && ObservedChecker.getElementsObserved(value)) {
+				
 				// Observe the evaluated value only if the selected union member is an array.
-				Modifier.addImport('trackPaintList', 'lupos.paint')
+				Modifier.addImport('$trackPaintList', 'lupos.paint')
+				
 				input = this.deferred(() => this.f.createCallExpression(
-					this.f.createIdentifier('trackPaintList'), undefined, [this.expression(part.index)]
+					this.f.createIdentifier('$trackPaintList'), undefined, [this.expression(part.index)]
 				))
 			}
 			else {
