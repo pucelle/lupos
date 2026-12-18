@@ -207,7 +207,7 @@ export namespace Hashing {
 	function internProperty(state: HashingState, receiver: HashKey, name: string, flags: ts.NodeFlags) {
 		let index = flags & ts.NodeFlags.OptionalChain ? -receiver - 1 : receiver
 		let names = state.properties.get(index)
-		
+
 		if (!names) {
 			names = new Map()
 			state.properties.set(index, names)
@@ -252,6 +252,7 @@ export namespace Hashing {
 		if (ts.isVariableDeclarationList(node)) {
 			let declarationFlags = node.flags
 				& (ts.NodeFlags.Let | ts.NodeFlags.Const | ts.NodeFlags.Using | ts.NodeFlags.AwaitUsing)
+				
 			return optional + declarationFlags
 		}
 
