@@ -44,7 +44,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("");
     };
 });
 export class TestHTMLBinding extends Component {
-    static HydrationHash = "7Zyy";
+    static HydrationHash = "PkHQ";
     html = 'HTML';
     testHTML() {
         trackGet(this, "html");

@@ -269,7 +269,7 @@ const $html_9 = /*#__PURE__*/ new HTMLMaker("<div> </div>");
     };
 });
 export class TestStyleBinding extends Component {
-    static HydrationHash = "I1OO";
+    static HydrationHash = "iAZZ";
     styleValue = 'red';
     numericValue = 1;
     testInterpolatedString() {
@@ -343,7 +343,7 @@ export class TestStyleBinding extends Component {
     }
 }
 export class TestStaticStyleBinding extends Component {
-    static HydrationHash = "f_uW";
+    static HydrationHash = "cEj0";
     testInterpolatedString() {
         return new CompiledTemplateResult($template_10, [], this);
     }

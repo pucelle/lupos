@@ -248,7 +248,7 @@ const $html_11 = /*#__PURE__*/ new HTMLMaker("<!----><!--DO7b--><!--U_75-->");
     };
 });
 export class TestContent extends Component {
-    static HydrationHash = "qeH0";
+    static HydrationHash = "OfCx";
     booleanProp = true;
     testTemplateResultContent() {
         return new CompiledTemplateResult($template_0, [], this);

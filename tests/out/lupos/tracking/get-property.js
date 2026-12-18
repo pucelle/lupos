@@ -1,7 +1,7 @@
 import { Component } from 'lupos.html';
 import { trackGet } from "lupos";
 export class TestNormalProp extends Component {
-    static HydrationHash = "kwW3";
+    static HydrationHash = "ZaYb";
     prop1 = 1;
     prop2 = 1;
     getProp() {
@@ -15,7 +15,7 @@ export class TestNormalProp extends Component {
     }
 }
 export class TestElementProp extends Component {
-    static HydrationHash = "K--W";
+    static HydrationHash = "5kz7";
     prop = 1;
     getProp() {
         let prop = 'prop';
@@ -25,7 +25,7 @@ export class TestElementProp extends Component {
     }
 }
 export class TestObjectProp extends Component {
-    static HydrationHash = "Xjhs";
+    static HydrationHash = "lTBc";
     prop = { value: 1 };
     getProp() {
         trackGet(this, "prop");
@@ -40,7 +40,7 @@ export class TestObjectProp extends Component {
     }
 }
 export class TestNullableProp extends Component {
-    static HydrationHash = "dAqY";
+    static HydrationHash = "dkxi";
     prop = { value: 1 };
     getProp() {
         trackGet(this, "prop");
@@ -49,7 +49,7 @@ export class TestNullableProp extends Component {
     }
 }
 export class TestRepetitiveProp extends Component {
-    static HydrationHash = "Ue--";
+    static HydrationHash = "ni6a";
     prop = { value: 1 };
     getProp() {
         trackGet(this, "prop");
@@ -61,7 +61,7 @@ export class TestRepetitiveProp extends Component {
     }
 }
 export class TestGroupedProp extends Component {
-    static HydrationHash = "6RZM";
+    static HydrationHash = "y3AP";
     prop1 = { value1: 1, value2: 2 };
     prop2 = { value: 1 };
     getProp() {
@@ -74,7 +74,7 @@ export class TestGroupedProp extends Component {
     }
 }
 export class TestQuestionDotPropMerge extends Component {
-    static HydrationHash = "rwub";
+    static HydrationHash = "QPbD";
     prop = undefined;
     propDeeper = undefined;
     propDeeperList = undefined;
@@ -122,7 +122,7 @@ export class TestAssignmentSpread {
     }
 }
 export class TestObjectAPIs extends Component {
-    static HydrationHash = "n_Rz";
+    static HydrationHash = "ItXx";
     prop = { value: 1 };
     getKeys() {
         trackGet(this, "prop");

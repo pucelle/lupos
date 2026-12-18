@@ -55,7 +55,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     };
 });
 export class TestCustomBinding extends Component {
-    static HydrationHash = "jAZz";
+    static HydrationHash = "hIrU";
     testCustom() {
         return new CompiledTemplateResult($template_0, [], this);
     }

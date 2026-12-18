@@ -1,7 +1,7 @@
 import { Component } from 'lupos.html';
 import { trackGet, trackSet } from "lupos";
 export class TestIfStatement extends Component {
-    static HydrationHash = "4dAO";
+    static HydrationHash = "sjc7";
     prop1 = 0;
     prop2 = 0;
     testIf() {
@@ -31,7 +31,7 @@ export class TestIfStatement extends Component {
     }
 }
 export class TestSwitchBlock extends Component {
-    static HydrationHash = "kKZ1";
+    static HydrationHash = "rQrr";
     cond = '1';
     case1 = '1';
     case2 = '2';
@@ -63,7 +63,7 @@ export class TestSwitchBlock extends Component {
     }
 }
 export class TestForBlock extends Component {
-    static HydrationHash = "h85Q";
+    static HydrationHash = "KZIb";
     prop = 1;
     testFor() {
         for (let i = 0; i < 10; i++)
@@ -116,7 +116,7 @@ export class TestForBlock extends Component {
     }
 }
 export class TestWhileBlock extends Component {
-    static HydrationHash = "VZMN";
+    static HydrationHash = "c7cr";
     prop = 1;
     testWhile() {
         let i = 0;
@@ -127,7 +127,7 @@ export class TestWhileBlock extends Component {
     }
 }
 export class TestDoWhileBlock extends Component {
-    static HydrationHash = "QJZw";
+    static HydrationHash = "n2L7";
     prop = 1;
     testDoWhile() {
         let i = 0;
@@ -139,7 +139,7 @@ export class TestDoWhileBlock extends Component {
     }
 }
 export class TestBreakStatement extends Component {
-    static HydrationHash = "txb3";
+    static HydrationHash = "SNk4";
     prop1 = 0;
     prop2 = 0;
     testBreak() {
@@ -154,7 +154,7 @@ export class TestBreakStatement extends Component {
     }
 }
 export class TestContinueStatement extends Component {
-    static HydrationHash = "kFhg";
+    static HydrationHash = "CKVI";
     prop1 = 0;
     prop2 = 0;
     testContinue() {
@@ -169,7 +169,7 @@ export class TestContinueStatement extends Component {
     }
 }
 export class TestAwaitStatement extends Component {
-    static HydrationHash = "8ZvP";
+    static HydrationHash = "NwpM";
     prop1 = 1;
     prop2 = 2;
     async testAwaitTrackSplicing() {
@@ -218,7 +218,7 @@ export class TestAwaitStatement extends Component {
     }
 }
 export class TestYieldStatement extends Component {
-    static HydrationHash = "wTpl";
+    static HydrationHash = "CchL";
     prop1 = 1;
     prop2 = 2;
     *testYield() {

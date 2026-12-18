@@ -139,7 +139,7 @@ const $html_9 = /*#__PURE__*/ new HTMLMaker("Default Content");
     };
 });
 export class TestSwitch extends Component {
-    static HydrationHash = "MQka";
+    static HydrationHash = "iq7x";
     value = 1;
     testCaseOnly() {
         trackGet(this, "value");

@@ -58,13 +58,13 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
         }
     };
 });
-const $html_3 = /*#__PURE__*/ new HTMLMaker("<div com=\"0\"></div>");
+const $html_3 = /*#__PURE__*/ new HTMLMaker("<div com=\"zwtQ\"></div>");
 /*
 <root>
     <Com class="className" />
 </root>
 */ const $template_3 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $locator = $html_3.make($hydrates, [Com]);
+    let $locator = $html_3.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $com_0 = new Com($node_0);
     $node_0.classList.add("className");
@@ -100,7 +100,7 @@ const $html_3 = /*#__PURE__*/ new HTMLMaker("<div com=\"0\"></div>");
     <Com autofocus />
 </root>
 */ const $template_5 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $locator = $html_3.make($hydrates, [Com]);
+    let $locator = $html_3.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $com_0 = new Com($node_0);
     $node_0.setAttribute("autofocus", "");
@@ -127,7 +127,7 @@ const $html_6 = /*#__PURE__*/ new HTMLMaker("");
     };
 });
 export class TestAttribute extends Component {
-    static HydrationHash = "kEio";
+    static HydrationHash = "2HRb";
     className = 'className';
     booleanValue = true;
     nullableClassName;
@@ -163,7 +163,7 @@ export class TestAttribute extends Component {
     }
 }
 class Com extends Component {
-    static HydrationHash = "q0GO";
+    static HydrationHash = "zwtQ";
     static SlotContentType = 0;
     render() {
         return new CompiledTemplateResult($template_6, [], this);

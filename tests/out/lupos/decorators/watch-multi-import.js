@@ -2,7 +2,7 @@ import { Component } from 'lupos.html';
 import { trackGet, MultiWatcher } from 'lupos';
 /** Ensure string multi-watchers import tracking without other observed reads. */
 export class TestWatchMultiImport extends Component {
-    static HydrationHash = "V4gs";
+    static HydrationHash = "o1Du";
     /** First value read only by a generated watcher getter. */
     value = 0;
     /** Second value read only by a generated watcher getter. */

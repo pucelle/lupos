@@ -238,7 +238,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     };
 });
 export class TestClassBinding extends Component {
-    static HydrationHash = "FcA5";
+    static HydrationHash = "mEXT";
     className = 'className';
     booleanValue = true;
     testInterpolatedString() {
@@ -292,7 +292,7 @@ export class TestClassBinding extends Component {
     }
 }
 export class TestStaticClassBinding extends Component {
-    static HydrationHash = "PdZa";
+    static HydrationHash = "nGP3";
     testInterpolatedString() {
         return new CompiledTemplateResult($template_8, [], this);
     }

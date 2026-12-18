@@ -98,7 +98,7 @@ const $html_4 = /*#__PURE__*/ new HTMLMaker("<!----><!--7Ydq-->");
     };
 });
 export class TestAwait extends Component {
-    static HydrationHash = "ZoBR";
+    static HydrationHash = "CH9N";
     promise = Promise.resolve(null);
     testAwaitThen() {
         trackGet(this, "promise");

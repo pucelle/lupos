@@ -1,22 +1,22 @@
 import { Component, css, addComponentStyle } from 'lupos.html';
 export class TestNormalStyle extends Component {
-    static HydrationHash = "bpYw";
+    static HydrationHash = "3SZ6";
     static style = /*#__PURE__*/ addComponentStyle(css `.a{.b{color:red;}}`, "TestNormalStyle");
 }
 export class TestDynamicStyle extends Component {
-    static HydrationHash = "91Q2";
+    static HydrationHash = "qjKU";
     static style = /*#__PURE__*/ addComponentStyle(() => {
         return css `.a{.b{color:red;}}`;
     }, "TestDynamicStyle");
 }
 export class TestDynamicStyleWithValues extends Component {
-    static HydrationHash = "vQG6";
+    static HydrationHash = "dRhi";
     static style = /*#__PURE__*/ addComponentStyle(() => {
         return css([".a{color:", ";.b{color:", ";}}"], "red", "green");
     }, "TestDynamicStyleWithValues");
 }
 export class TestClassNameInterpolated extends Component {
-    static HydrationHash = "1kag";
+    static HydrationHash = "clA-";
     static style = /*#__PURE__*/ addComponentStyle(() => {
         let type = '';
         let color = '';
@@ -24,7 +24,7 @@ export class TestClassNameInterpolated extends Component {
     }, "TestClassNameInterpolated");
 }
 export class TestCodesInterpolated extends Component {
-    static HydrationHash = "1TWs";
+    static HydrationHash = "s1PU";
     static style = /*#__PURE__*/ addComponentStyle(() => {
         let code1 = '';
         let code2 = '';

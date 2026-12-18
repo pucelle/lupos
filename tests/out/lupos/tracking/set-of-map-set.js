@@ -1,7 +1,7 @@
 import { Component } from 'lupos.html';
 import { trackSet } from "lupos";
 export class TestMap extends Component {
-    static HydrationHash = "3bPj";
+    static HydrationHash = "F5Lo";
     map = new Map();
     set() {
         this.map.set(0, 1);
@@ -9,7 +9,7 @@ export class TestMap extends Component {
     }
 }
 export class TestSet extends Component {
-    static HydrationHash = "nwrT";
+    static HydrationHash = "7wmD";
     set = new Set();
     add() {
         this.set.add(0);

@@ -2,7 +2,7 @@ import { Observed, Connectable, getIncrementalId } from '../../../web/out';
 import { Component } from 'lupos.html';
 import { Computed, trackGet, trackSet, AsyncComputed, Effector, Watcher, MultiWatcher } from "lupos";
 export class TestComputed extends Component {
-    static HydrationHash = "rrRS";
+    static HydrationHash = "Kb9r";
     prop = 1;
     $compute_prop2() {
         trackGet(this, "prop");
@@ -29,14 +29,14 @@ export class TestComputed extends Component {
     }
 }
 export class TestComputedDerived extends TestComputed {
-    static HydrationHash = "f1jp";
+    static HydrationHash = "xdQ5";
     $compute_prop2() {
         trackGet(this, "prop");
         return this.prop + 2;
     }
 }
 export class TestAsyncComputed extends Component {
-    static HydrationHash = "2O8e";
+    static HydrationHash = "ZMqd";
     async $compute_prop() {
         await Promise.resolve();
         return 1;
@@ -76,7 +76,7 @@ export class TestAsyncComputed extends Component {
     }
 }
 export class TestEffect extends Component {
-    static HydrationHash = "w2L0";
+    static HydrationHash = "Iq-I";
     propRead = 1;
     propWrite = 1;
     onCreated() {
@@ -98,7 +98,7 @@ export class TestEffect extends Component {
     }
 }
 export class TestEffectDerived extends TestEffect {
-    static HydrationHash = "VvrR";
+    static HydrationHash = "I3yq";
     onPropChangeEffect() {
         this.propWrite = this.propRead + 1;
         trackGet(this, "propRead");
@@ -106,7 +106,7 @@ export class TestEffectDerived extends TestEffect {
     }
 }
 export class TestWatchProperty extends Component {
-    static HydrationHash = "4oeF";
+    static HydrationHash = "Euaa";
     prop = 1;
     onCreated() {
         super.onCreated();
@@ -128,13 +128,13 @@ export class TestWatchProperty extends Component {
     }
 }
 export class TestWatchPropertyDerived extends TestWatchProperty {
-    static HydrationHash = "KXt0";
+    static HydrationHash = "M4ny";
     onPropChange(prop) {
         console.log(prop + 1);
     }
 }
 export class TestWatchCallback extends Component {
-    static HydrationHash = "BbAc";
+    static HydrationHash = "0sj-";
     prop = 1;
     onCreated() {
         super.onCreated();
@@ -153,13 +153,13 @@ export class TestWatchCallback extends Component {
     }
 }
 export class TestWatchCallbackDerived extends TestWatchCallback {
-    static HydrationHash = "vhVk";
+    static HydrationHash = "3pfI";
     onPropChange(prop) {
         console.log(prop + 1);
     }
 }
 export class TestWatchMulti extends Component {
-    static HydrationHash = "SM6u";
+    static HydrationHash = "feXN";
     prop1 = 1;
     prop2 = 2;
     onCreated() {

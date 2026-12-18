@@ -21,13 +21,13 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
         ]
     };
 });
-const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"0\"></div>");
+const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"wW6t\"></div>");
 /*
 <root>
     <ChildComponent :ref=${this.refCom} />
 </root>
 */ const $template_1 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $locator = $html_1.make($hydrates, [ChildComponent]);
+    let $locator = $html_1.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $com_0 = new ChildComponent($node_0);
     let $binding_0 = new RefBinding($node_0, $context, ["com"]);
@@ -49,7 +49,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"0\"></div>");
     <ChildComponent :ref.el=${this.refEl} />
 </root>
 */ const $template_2 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $locator = $html_1.make($hydrates, [ChildComponent]);
+    let $locator = $html_1.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $com_0 = new ChildComponent($node_0);
     let $binding_0 = new RefBinding($node_0, $context, ["el"]);
@@ -71,7 +71,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"0\"></div>");
     <ChildComponent :ref=${this.refElByType} />
 </root>
 */ const $template_3 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $locator = $html_1.make($hydrates, [ChildComponent]);
+    let $locator = $html_1.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $com_0 = new ChildComponent($node_0);
     let $binding_0 = new RefBinding($node_0, $context, ["el"]);
@@ -93,7 +93,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"0\"></div>");
     <ChildComponent :class="className" :ref.binding=${this.refBinding1} />
 </root>
 */ const $template_4 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $locator = $html_1.make($hydrates, [ChildComponent]);
+    let $locator = $html_1.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $com_0 = new ChildComponent($node_0);
     let $binding_0 = new ClassBinding($node_0);
@@ -173,7 +173,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"0\"></div>");
     <ChildComponent :class="className" :ref.binding=${this.refBindingMethod} />
 </root>
 */ const $template_8 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $locator = $html_1.make($hydrates, [ChildComponent]);
+    let $locator = $html_1.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $com_0 = new ChildComponent($node_0);
     let $binding_0 = new ClassBinding($node_0);
@@ -196,7 +196,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"0\"></div>");
 </root>
 */ const $template_9 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
     let $latest_0;
-    let $locator = $html_1.make($hydrates, [ChildComponent]);
+    let $locator = $html_1.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $com_0 = new ChildComponent($node_0);
     let $delegator_0 = new PartDelegator(() => new TransitionBinding($node_0, $context), binding => {
@@ -267,7 +267,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"0\"></div>");
     };
 });
 export class TestRefBinding extends Component {
-    static HydrationHash = "NCEh";
+    static HydrationHash = "1g9p";
     refEl;
     refCom;
     refElByType;
@@ -328,5 +328,5 @@ export class TestRefBinding extends Component {
     }
 }
 class ChildComponent extends Component {
-    static HydrationHash = "nxG5";
+    static HydrationHash = "wW6t";
 }

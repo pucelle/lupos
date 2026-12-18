@@ -279,7 +279,7 @@ const $html_11 = /*#__PURE__*/ new HTMLMaker("<!----><!--gSS--->");
 });
 let globalVariable = 1;
 export class TestTemplateValues extends Component {
-    static HydrationHash = "XfxO";
+    static HydrationHash = "cdPT";
     prop = 1;
     readonlyProp = 1;
     getValue() {

@@ -33,7 +33,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("Keyed Content");
     };
 });
 export class TestCache extends Component {
-    static HydrationHash = "bFoG";
+    static HydrationHash = "YprG";
     testCache() {
         return new CompiledTemplateResult($template_0, [
             this.renderCacheContent()

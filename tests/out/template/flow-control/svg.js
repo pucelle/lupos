@@ -694,7 +694,7 @@ const $html_34 = /*#__PURE__*/ new HTMLMaker("<svg><line data-case=\"svg-reentry
 });
 /** Extracted control bodies must retain the namespace of their insertion point. */
 export class TestSVGFlowControl extends Component {
-    static HydrationHash = "G8gm";
+    static HydrationHash = "hcql";
     /** Select conditional and switch branches. */
     value = 1;
     /** Destructured keyed items reproduce SVG leader-line rendering. */

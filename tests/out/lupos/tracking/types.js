@@ -89,7 +89,7 @@ export class TestObservedPropertyAtUnobserved {
     }
 }
 export class TestObservedProperty extends Component {
-    static HydrationHash = "s5mP";
+    static HydrationHash = "YYBr";
     prop = { value: 1 };
     getPropValueUseMethod() {
         trackGet(this, "prop");
@@ -126,7 +126,7 @@ export class TestArrayMapObservedParameter {
     }
 }
 export class TestMethodReturnedType extends Component {
-    static HydrationHash = "j4AN";
+    static HydrationHash = "Rq2U";
     prop = { value: 'Text' };
     getNormalItem() {
         trackGet(this, "prop");
@@ -328,7 +328,7 @@ class AnyMethodsObserved {
     }
 }
 export class TestEffectDecorator extends Component {
-    static HydrationHash = "laJu";
+    static HydrationHash = "3wGs";
     value = 1;
     onCreated() {
         super.onCreated();
@@ -348,7 +348,7 @@ export class TestEffectDecorator extends Component {
     }
 }
 export class TestParameterGetSetObserved extends Component {
-    static HydrationHash = "I9T1";
+    static HydrationHash = "nGb2";
     toGet = { value: 0 };
     toSet = { value: 0 };
     testGetOfFunction() {
@@ -438,7 +438,7 @@ class ParameterSetObservedTestClass {
     }
 }
 export class TestUnObserved extends Component {
-    static HydrationHash = "LOE6";
+    static HydrationHash = "sho6";
     prop = { value: 1 };
     unObservedProp = { value: 1 };
     readAsUnObserved() {
@@ -473,7 +473,7 @@ export class TestUnObserved extends Component {
     }
 }
 export class TestUnObservedImplements extends Component {
-    static HydrationHash = "e-h3";
+    static HydrationHash = "A-7J";
     prop = { value: 1 };
     read() {
         return this.prop;

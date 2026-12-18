@@ -76,7 +76,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div> </div>");
     };
 });
 export class TestText extends Component {
-    static HydrationHash = "rRp3";
+    static HydrationHash = "xvIL";
     stringProp = '1';
     numericProp = 1;
     getStringProp() {

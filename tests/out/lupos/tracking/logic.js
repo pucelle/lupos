@@ -1,7 +1,7 @@
 import { Component } from 'lupos.html';
 import { trackGet } from "lupos";
 export class TestAndOrDoubleQuestionOperators extends Component {
-    static HydrationHash = "Lu-B";
+    static HydrationHash = "7cwp";
     prop1 = { value: '1' };
     prop2 = { value: '2' };
     and() {
@@ -42,7 +42,7 @@ export class TestAndOrDoubleQuestionOperators extends Component {
     }
 }
 export class TestTernaryConditionalOperator extends Component {
-    static HydrationHash = "rx_w";
+    static HydrationHash = "KR3b";
     prop1 = undefined;
     prop2 = undefined;
     byProp() {

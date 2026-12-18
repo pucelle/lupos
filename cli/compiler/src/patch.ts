@@ -2,7 +2,12 @@ import ts from 'typescript'
 
 
 /** Extend of TransformerFactory */
-export type ExtendedTransformerFactory = (context: ts.TransformationContext, extras: TransformerExtras) => ts.Transformer<ts.SourceFile>;
+export interface ExtendedTransformerFactory {
+	(context: ts.TransformationContext, extras: TransformerExtras): ts.Transformer<ts.SourceFile>
+
+	/** Optional declaration metadata emitted by the same transformer. */
+	afterDeclarations?(program: ts.Program): ts.TransformerFactory<ts.SourceFile | ts.Bundle>
+}
 
 /** Supplies replacement semantic diagnostics without coupling the compiler to Lupos syntax. */
 export interface CompilerDiagnosticProvider {
@@ -80,6 +85,7 @@ export function patchProgram(
 		return extended(context, extras)
 	}
 
+	let declarations = extended.afterDeclarations?.(program.getProgram())
 	let deferredSemanticDiagnostics: Map<string, readonly ts.Diagnostic[]> = new Map()
 	let emitting = false
 	let originalGetSemanticDiagnostics = program.getSemanticDiagnostics.bind(program)
@@ -112,6 +118,9 @@ export function patchProgram(
 		let transformers: ts.CustomTransformers = {
 			...existingTransformers,
 			before: [...existingTransformers?.before ?? [], standardTransformer],
+			afterDeclarations: declarations
+				? [...existingTransformers?.afterDeclarations ?? [], declarations]
+				: existingTransformers?.afterDeclarations,
 		}
 
 		emitting = true

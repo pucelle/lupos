@@ -1,7 +1,7 @@
 import { Component } from 'lupos.html';
 import { trackSet } from "lupos";
 export class TestArrayProp extends Component {
-    static HydrationHash = "BWRj";
+    static HydrationHash = "S64H";
     prop = [{ value: 1 }];
     fixedIndex() {
         this.prop[0].value += 1;
@@ -14,7 +14,7 @@ export class TestArrayProp extends Component {
     }
 }
 export class TestAliasArrayTypeOfProp extends Component {
-    static HydrationHash = "IMXG";
+    static HydrationHash = "-9aG";
     prop = [{ value: 1 }];
     arrayAliasType() {
         this.prop[0].value += 1;
@@ -22,7 +22,7 @@ export class TestAliasArrayTypeOfProp extends Component {
     }
 }
 export class TestArrayBroadcastingObservedToEachFn extends Component {
-    static HydrationHash = "tuw3";
+    static HydrationHash = "H3tu";
     prop = [{ value: 1 }];
     eachArrowFnNoBlocking() {
         this.prop.forEach(v => {
@@ -38,7 +38,7 @@ export class TestArrayBroadcastingObservedToEachFn extends Component {
     }
 }
 export class TestArrayElementsSet extends Component {
-    static HydrationHash = "YsOp";
+    static HydrationHash = "CDL9";
     list = [];
     setAtIndex() {
         this.list[0] = 1;

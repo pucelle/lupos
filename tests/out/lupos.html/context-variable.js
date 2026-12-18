@@ -1,7 +1,7 @@
 import {} from '../../../web/out';
 import { Component } from 'lupos.html';
 export class Parent extends Component {
-    static HydrationHash = "gxkj";
+    static HydrationHash = "cuTn";
     prop = 1;
     onConnected() {
         super.onConnected();
@@ -13,7 +13,7 @@ export class Parent extends Component {
     }
 }
 export class Child extends Component {
-    static HydrationHash = "mgiF";
+    static HydrationHash = "eGke";
     $prop_declared_by = undefined;
     get prop() {
         return this.$prop_declared_by?.["prop"];

@@ -1,7 +1,7 @@
 import { Component } from 'lupos.html';
 import { trackGet, trackSet } from "lupos";
 export class TestOptimizing extends Component {
-    static HydrationHash = "c8SD";
+    static HydrationHash = "u4ON";
     prop = { value: 1 };
     moveConditionalConditionOutward() {
         if (this.prop) { }

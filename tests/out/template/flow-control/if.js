@@ -585,7 +585,7 @@ const $html_33 = /*#__PURE__*/ new HTMLMaker("<progress></progress>");
     };
 });
 export class TestIf extends Component {
-    static HydrationHash = "ABX-";
+    static HydrationHash = "vTdu";
     prop = 1;
     content = '';
     item = { value: [1] };

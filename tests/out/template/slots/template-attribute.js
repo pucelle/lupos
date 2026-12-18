@@ -117,7 +117,7 @@ const $html_6 = /*#__PURE__*/ new HTMLMaker("<div></div><div></div>");
     };
 });
 export class TestAttribute extends Component {
-    static HydrationHash = "w-UY";
+    static HydrationHash = "_Z-P";
     testClass() {
         return new CompiledTemplateResult($template_0, [], this);
     }

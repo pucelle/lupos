@@ -1,7 +1,7 @@
 import { Component } from 'lupos.html';
 import { trackGet, trackSet } from "lupos";
 export class TestArrayIndex extends Component {
-    static HydrationHash = "eJNX";
+    static HydrationHash = "xR9M";
     prop = [{ value: 1 }];
     fixedIndex() {
         trackGet(this, "prop");
@@ -29,7 +29,7 @@ export class TestArrayIndex extends Component {
     }
 }
 export class TestArrayTuple extends Component {
-    static HydrationHash = "WzyW";
+    static HydrationHash = "iM1g";
     prop = [1, 1];
     fixedIndex() {
         trackGet(this, "prop");
@@ -38,7 +38,7 @@ export class TestArrayTuple extends Component {
     }
 }
 export class TestArrayMethods extends Component {
-    static HydrationHash = "4bdD";
+    static HydrationHash = "BEkn";
     prop = [1];
     push() {
         this.prop.push(1);
@@ -60,7 +60,7 @@ export class TestArrayMethods extends Component {
     }
 }
 export class TestAliasArrayTypeOfProp extends Component {
-    static HydrationHash = "8pzu";
+    static HydrationHash = "1f5L";
     prop = [{ value: 1 }];
     arrayAliasType() {
         trackGet(this, "prop");
@@ -70,7 +70,7 @@ export class TestAliasArrayTypeOfProp extends Component {
     }
 }
 export class TestArrayBroadcastingObservedToMapFn extends Component {
-    static HydrationHash = "RCWA";
+    static HydrationHash = "tODu";
     prop = [{ value: 1 }];
     mapArrowFnNoBlocking() {
         trackGet(this, "prop");

@@ -1,12 +1,12 @@
 import { Component, TemplateSlot, SlotPosition, CompiledTemplateResult, TemplateMaker, HTMLMaker, DynamicComponentBlock } from 'lupos.html';
 import { trackGet, trackSet } from "lupos";
-const $html_0 = /*#__PURE__*/ new HTMLMaker("<div com=\"0\"></div>");
+const $html_0 = /*#__PURE__*/ new HTMLMaker("<div com=\"n1rF\"></div>");
 /*
 <root>
     <Com1 .comProp=${1} />
 </root>
 */ const $template_0 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $locator = $html_0.make($hydrates, [Com1]);
+    let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $com_0 = new Com1($node_0);
     $com_0.comProp = 1;
@@ -78,7 +78,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<!----><div com></div><!---->");
     <Com1 ..comProp=${1} />
 </root>
 */ const $template_3 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $locator = $html_0.make($hydrates, [Com1]);
+    let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $com_0 = new Com1($node_0);
     $com_0.comProp = 1;
@@ -90,12 +90,13 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<!----><div com></div><!---->");
         ]
     };
 });
+const $html_4 = /*#__PURE__*/ new HTMLMaker("<div com=\"_aUk\"></div>");
 /*
 <root>
     <Com3 .comProp=${1} />
 </root>
 */ const $template_4 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $locator = $html_0.make($hydrates, [Com3]);
+    let $locator = $html_4.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $com_0 = new Com3($node_0);
     $com_0.comProp = 1;
@@ -126,7 +127,7 @@ const $html_5 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     <Com1 .templateResult=${this.templateResult} .templateResults=${this.templateResults} />
 </root>
 */ const $template_6 = /*#__PURE__*/ new TemplateMaker(function (_$context, $hydrates) {
-    let $locator = $html_0.make($hydrates, [Com1]);
+    let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $com_0 = new Com1($node_0);
     return {
@@ -142,7 +143,7 @@ const $html_5 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     };
 });
 export class TestProperty extends Component {
-    static HydrationHash = "Z0wC";
+    static HydrationHash = "mmQo";
     UnionedCom = Com1;
     ConstructedCom = Com1;
     testComponentProperty() {
@@ -180,15 +181,15 @@ export class TestProperty extends Component {
     }
 }
 class Com1 extends Component {
-    static HydrationHash = "6_40";
+    static HydrationHash = "n1rF";
     comProp = 1;
     templateResult;
     templateResults;
 }
 class Com2 extends Component {
-    static HydrationHash = "xCPt";
+    static HydrationHash = "Qx1g";
     comProp = 1;
 }
 class Com3 extends Component {
-    static HydrationHash = "pHvH";
+    static HydrationHash = "_aUk";
 }

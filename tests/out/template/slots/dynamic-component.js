@@ -139,7 +139,7 @@ const $html_2 = /*#__PURE__*/ new HTMLMaker("<!----><div com><!--tS6D--><div></d
     };
 });
 export class TestDynamicComponent extends Component {
-    static HydrationHash = "6wI4";
+    static HydrationHash = "S_h0";
     prop = 1;
     testNormal() {
         return new CompiledTemplateResult($template_0, [], this);
@@ -161,6 +161,6 @@ export class TestDynamicComponent extends Component {
     }
 }
 class ChildComponent extends Component {
-    static HydrationHash = "QDv6";
+    static HydrationHash = "2Um2";
     comProp;
 }

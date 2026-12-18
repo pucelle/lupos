@@ -34,7 +34,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("Keyed Content");
     };
 });
 export class TestKeyed extends Component {
-    static HydrationHash = "uGxT";
+    static HydrationHash = "i2mh";
     key = 1;
     testKeyed() {
         trackGet(this, "key");
