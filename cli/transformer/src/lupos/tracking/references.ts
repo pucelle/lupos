@@ -53,9 +53,14 @@ export namespace TrackingReferences {
 			return true
 		}
 
-		if (transformContext.helper.access.isAccess(node) && !ts.isOptionalChain(node)
+		// A loop can suspend or exit before a deferred read. Track a complex
+		// iterable immediately after its one evaluation, including call results.
+		let iterable = item.key === '' && item.exp.parent && ts.isForOfStatement(item.exp.parent)
+			&& item.exp.parent.expression === item.exp && shouldReference(node, item.exp.parent)
+		let getter = transformContext.helper.access.isAccess(node) && !ts.isOptionalChain(node)
 			&& transformContext.helper.isRaw(node) && shouldReferenceForSelf(node)
-		) {
+
+		if (iterable || getter) {
 			let scope = DeclarationScopeTree.findClosest(node).findClosestToAddStatements()
 			let name = scope.makeUniqueVariable('$ref_')
 			scope.addVariable(name)
@@ -79,13 +84,15 @@ export namespace TrackingReferences {
 	function findInlineReads(node: ts.Expression): ts.Expression[] | undefined {
 		node = Packer.unwrapExpression(node)
 
-		while (transformContext.helper.access.isAccess(node)) {
+		while (true) {
 			let reads = getState().inlineReads.get(node)
 			if (reads) {
 				return reads
 			}
 
-			if (ts.isElementAccessExpression(node) && !ts.isLiteralExpression(node.argumentExpression)) {
+			if (!transformContext.helper.access.isAccess(node)
+				|| ts.isElementAccessExpression(node) && !ts.isLiteralExpression(node.argumentExpression)
+			) {
 				break
 			}
 

@@ -1,4 +1,5 @@
 import ts from 'typescript'
+import {isUntrackedProperty} from '../decorators/untracked'
 import {ObservedChecker} from './observed-checker'
 import {DeclarationScope, DeclarationScopeTree, transformContext, VisitTree} from '../../core'
 import {TrackingAreaState} from './area-state'
@@ -198,6 +199,11 @@ export class TrackingArea {
 
 		for (let item of transformContext.helper.variable.walkDeconstructedDeclarationItems(node)) {
 			if (item.initializer && item.keys.length > 0) {
+				let binding = item.node.parent
+				if (ts.isBindingElement(binding) && isUntrackedProperty(ObservedChecker.getBindingProperty(binding)?.declarations)) {
+					continue
+				}
+
 				this.mayAddTracking(item.node, 'get', item.initializer, item.keys)
 			}
 		}

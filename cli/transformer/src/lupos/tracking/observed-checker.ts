@@ -2,6 +2,7 @@ import ts from 'typescript'
 import {AccessNode} from '../../lupos-ts-module'
 import {defineSessionState, transformContext} from '../../core'
 import {GenericType} from 'typescript'
+import {isUntrackedProperty} from '../decorators/untracked'
 import {TrackingPatch} from './patch'
 import {ObservedStateMask} from '../decorators/types'
 
@@ -73,6 +74,11 @@ export namespace ObservedChecker {
 		}
 
 		let declarations = helper.symbol.resolveDeclarations(rawNode)
+		if (!declarations && ts.isElementAccessExpression(rawNode)
+			&& ts.isStringLiteralLike(rawNode.argumentExpression)
+		) {
+			declarations = helper.symbol.resolveDeclarations(rawNode.argumentExpression)
+		}
 		let decl = declarations?.[0]
 		if (decl && (helper.isMethodLike(decl) || helper.symbol.isOfTypescriptLib(rawNode, decl))) {
 			return null
@@ -94,7 +100,7 @@ export namespace ObservedChecker {
 		}
 
 		let declarations = getObservableDeclarations(rawNode)
-		if (declarations === null) {
+		if (declarations === null || isUntrackedProperty(declarations)) {
 			return false
 		}
 
@@ -796,9 +802,43 @@ export namespace ObservedChecker {
 		return null
 	}
 
+	/** Resolve renamed and computed keys against the binding's own container. */
+	export function getBindingProperty(rawNode: ts.BindingElement): ts.Symbol | undefined {
+		if (ts.isObjectBindingPattern(rawNode.parent) && !rawNode.dotDotDotToken) {
+			let name = rawNode.propertyName ?? rawNode.name
+			let checker = transformContext.helper.types.typeChecker
+			let key: string | undefined
+			if (ts.isComputedPropertyName(name)) {
+				let type = checker.getTypeAtLocation(name.expression)
+				if (type.isStringLiteral() || type.isNumberLiteral()) {
+					key = String(type.value)
+				}
+			}
+			else if (ts.isIdentifier(name) || ts.isStringLiteralLike(name) || ts.isNumericLiteral(name)) {
+				key = name.text
+			}
+
+			if (key !== undefined) {
+				let owner = checker.getTypeAtLocation(rawNode.parent)
+				return owner.getProperty(key)
+			}
+		}
+
+		return undefined
+	}
+
 	/** Test whether a binding element, like a of `{a} = ...`, `[a] = ...` should be observed. */
 	function getBindingElementObserved(rawNode: ts.BindingElement): boolean | null {
 		let result: boolean | null
+
+		// A property annotation takes precedence over the binding's container.
+		let property = getBindingProperty(rawNode)?.valueDeclaration
+		if (property && transformContext.helper.isPropertyOrGetAccessor(property)) {
+			result = getDeclarationObserved(property)
+			if (result !== null) {
+				return result
+			}
+		}
 
 		let decl = transformContext.helper.findOutward(rawNode, ts.isVariableDeclaration)
 		if (!decl) {

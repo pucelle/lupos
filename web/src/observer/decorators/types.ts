@@ -185,3 +185,9 @@ export interface Connectable {
 	 */
 	onWillDisconnect() : void
 }
+
+/**
+ * Exclude reads and writes of this field from automatic tracking.
+ * Its value still follows Observed and UnObserved. The compiler erases this marker.
+ */
+export function untracked(_value: undefined, _context: ClassFieldDecoratorContext): void {}
