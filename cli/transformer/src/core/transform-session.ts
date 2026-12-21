@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto'
 import ts from 'typescript'
 
 
@@ -16,11 +17,20 @@ export class TransformSession {
 
 	readonly sourceFile: ts.SourceFile
 
+	/** Only HTML and SVG compilation consume marker positions in this file. */
+	private markerIndex = 0
+
 	private readonly state: Map<symbol, unknown> = new Map()
 	private justVisitedCallbacks: (() => void)[] = []
 
 	constructor(sourceFile: ts.SourceFile) {
 		this.sourceFile = sourceFile
+	}
+
+	/** Shared parsers receive this callback only when producing hydratable output. */
+	readonly nextMarkerId = () => {
+		let key = this.sourceFile.fileName + '_' + this.markerIndex++
+		return createHash('md5').update(key).digest('base64url').slice(0, 4)
 	}
 
 	/** Get source-local state, creating it on first use. */

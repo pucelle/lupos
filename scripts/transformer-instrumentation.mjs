@@ -103,7 +103,7 @@ export function stages(id) {
 		let stack = new Error().stack
 		let name = !hooks.enter ? 'assignment candidate'
 			: stack.includes('scope-tree.js') ? 'scopes'
-			: stack.includes('area-state.js') ? 'manual call index' : 'visit tree'
+			: stack.includes('area-state.js') ? 'manual call index' : 'other prepass'
 		for (let key of Object.keys(hooks)) {
 			if (typeof hooks[key] === 'function') {
 				probe(hooks, key, name + ' ' + key)
@@ -167,7 +167,9 @@ export function stages(id) {
 	probe(core.DeclarationScope.prototype, 'visitNode', 'declaration candidate')
 	probe(require(TRACKING + 'area-state').TrackingAreaState.prototype, 'checkStopAnyTracking', 'manual tracking')
 	probe(require(TRACKING + 'captured-hashing').CapturedHashing, 'hash', 'capture hash', true)
-	probe(capturer, 'capture', 'capture')
+	probe(capturer, 'capture', 'capture path')
+	probe(capturer, 'captureReceiver', 'receiver capture')
+	probe(capturer, 'captureKey', 'capture')
 	probe(capturer, 'checkReferences', 'references')
 	probe(require(TRACKING + 'optimizer').Optimizer, 'optimize', 'optimizer')
 	probe(require(TRACKING + 'emitter').TrackingEmitter.prototype, 'emit', 'tracking emission')
@@ -198,9 +200,9 @@ export function stages(id) {
 	let warm = emit(program, transform)
 	let helper = core.transformContext.helper
 	probe(helper.types, 'splitUnionTypeToStringList', 'union members', true)
-	probe(helper.access, '_isOfMethodsObserved', 'observed methods')
+	probe(helper.access, 'methodTracking', 'observed methods')
 	probe(helper, 'isVoidReturning', 'void checks', true)
-	for (let key of ['isAccess', 'getElementsAccessType', 'getAccessParts', 'getOwnPropertyReadAccess']) {
+	for (let key of ['isAccess', 'getElementsAccess', 'getAccessParts', 'getOwnPropertyReadAccess']) {
 		outcomes(helper.access, key)
 	}
 	outcomes(helper.assign, 'isWithinAssignmentTo')
@@ -222,9 +224,45 @@ export function stages(id) {
 		}
 	}
 
+	// Count index reads and area activation separately from the timed prepass hooks.
+	let index = {lookups: 0, distinct: 0, rootOnlyFiles: 0, activeAreas: 0}
+	let files = []
+	let getIndexState = core.VisitTree.getIndexState
+	core.VisitTree.getIndexState = () => {
+		let state = getIndexState()
+		let seen = new Set()
+		files.push({seen, root: core.transformSession.sourceFile})
+
+		for (let method of ['get', 'has']) {
+			let original = state.indices[method]
+			state.indices[method] = function(node) {
+				index.lookups++
+				seen.add(node)
+				return original.call(this, node)
+			}
+		}
+
+		return state
+	}
+
+	let exit = capturer.beforeExit
+	capturer.beforeExit = function() {
+		if (this.active) {
+			index.activeAreas++
+		}
+
+		return exit.call(this)
+	}
+
 	let measured = emit(program, instrumented)
+	for (let {seen, root} of files) {
+		index.distinct += seen.size
+		if (seen.size === 1 && seen.has(root)) {
+			index.rootOnlyFiles++
+		}
+	}
 	assert.equal(measured.characters, warm.characters)
-	assert.ok(stats.tracking.calls && stats['visit tree enter'].calls && stats['scopes enter'].calls)
+	assert.ok(stats.tracking.calls && stats.prepass.calls && stats['scopes enter'].calls)
 	let ms = Object.values(stats).reduce((sum, row) => sum + row.selfMs, 0)
-	return {summary: ms.toFixed(2) + ' ms instrumented', files: workload.files, stats, ms}
+	return {summary: ms.toFixed(2) + ' ms instrumented', files: workload.files, index, stats, ms}
 }

@@ -195,7 +195,7 @@ test('shares diagnostic programs with mapped type queries and invalidates per or
 })
 
 
-test('initializes a program without mirrors only once', () => {
+test('skips program initialization without mirrors', () => {
 	let directory = fs.mkdtempSync(path.join(__dirname, '../.mirror-empty-service-'))
 
 	try {
@@ -216,11 +216,8 @@ test('initializes a program without mirrors only once', () => {
 
 		let service = getMirrorSemanticService(program, host)
 		assert.equal(service.getContext(source), null)
-		let initializedCalls = calls
-
 		assert.equal(service.getContext(source), null)
-		assert.ok(initializedCalls > 0)
-		assert.equal(calls, initializedCalls)
+		assert.equal(calls, 0)
 	}
 	finally {
 		fs.rmSync(directory, {recursive: true, force: true})

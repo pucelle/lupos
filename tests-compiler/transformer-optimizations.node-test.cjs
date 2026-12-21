@@ -25,29 +25,36 @@ function source(name, content) {
 }
 
 
-test('observed methods cache inherited read and write unions only within their Program', () => {
-	let file = source('classes.ts', [
-		'interface MethodsObserved<R, W> {}',
-		'class Base implements MethodsObserved<Names, "set"> {}',
-		'class Child extends Base implements MethodsObserved<"more", "put"> {}',
-		'class Empty {}',
+test('explicit method markers and negative lookups avoid unrelated members', () => {
+	let file = source('methods.ts', [
+		'class A {',
+		'  /** @reads */',
+		'  read() {}',
+		'  ignored() {}',
+		'  other() {}',
+		'}',
+		'let a = new A()',
+		'a.read(); a.ignored(); a.ignored()',
 	].join('\n'))
-	let [, base, child, empty] = file.statements
+	let {access} = helperOfContext(ts, programFor([file]))
+	let calls = file.statements.slice(2).map(item => item.expression.expression)
+	assert.ok(access.isOfElementsReadAccess(calls[0]))
+	assert.equal(access.getElementsAccess(calls[1]), undefined)
+	assert.equal(access.getElementsAccess(calls[2]), undefined)
+	assert.equal(access.trackingMetadata(file.statements[0].members[1]), access.trackingMetadata(file.statements[0].members[2]))
+})
 
-	for (let name of ['get', 'next']) {
-		let aliases = source('names.ts', 'type Names = "' + name + '" | "other"')
-		let helper = helperOfContext(ts, programFor([file, aliases]))
-		let check = helper.access._isOfMethodsObserved
-		assert.ok(check(child, name, 0))
-		assert.ok(check(child, 'other', 0))
-		assert.ok(check(child, 'more', 0))
-		assert.ok(check(child, 'put', 1))
-		assert.ok(check(child, 'set', 1))
-		assert.equal(check(child, 'get', 0), name === 'get')
-		assert.equal(check(child, 'set', 0), false)
-		assert.equal(check(base, 'more', 0), false)
-		assert.equal(check(empty, 'get', 0), false)
-		assert.equal(check(empty, 'put', 1), false)
+
+test('inherited method annotations remain local to the current Program', () => {
+	let file = source('classes.ts', 'class Child extends Base {get() {} other() {}}\nlet child = new Child()\nchild.get(); child.other()')
+
+	for (let name of ['reads', 'writes']) {
+		let base = source('base.ts', '/** @trackMethods */\nclass Base {\n/** @' + name + ' */\nget() {}}')
+		let {access} = helperOfContext(ts, programFor([file, base]))
+		let get = file.statements[2].expression.expression
+		let other = file.statements[3].expression.expression
+		assert.deepEqual(access.getElementsAccess(get), {flags: name === 'reads' ? 1 : 2})
+		assert.deepEqual(access.getElementsAccess(other), {flags: 1})
 	}
 })
 
@@ -72,6 +79,9 @@ test('preorder intervals and child lists are local to the current raw tree', () 
 	let inner = first.expression.arguments[0]
 	withPrepass(file, () => {
 		let tree = core.VisitTree
+		assert.ok(tree.hasNode(file))
+		assert.equal(tree.getIndex(file), 0)
+		assert.ok(!tree.hasNode(source('other.ts', 'a(b(c)); d()')))
 		assert.equal(tree.getFirstChild(file), first)
 		assert.deepEqual(tree.getChildNodes(file), [first, last, file.endOfFileToken])
 		assert.equal(tree.getChildNodes(inner.expression), undefined)
@@ -83,6 +93,35 @@ test('preorder intervals and child lists are local to the current raw tree', () 
 		assert.equal(tree.getChildNodes(ts.factory.createCallExpression(inner, undefined, [])), undefined)
 	})
 	withPrepass(source('other.ts', 'a()'), () => assert.ok(!core.VisitTree.hasNode(first)))
+})
+
+
+test('void decisions cache both outcomes without crossing Program boundaries', () => {
+	let file = source('reuse.ts', [
+		'function annotated(): void {}',
+		'function numeric(): number {return 1}',
+		'function inferred() {return getValue()}',
+	].join('\n'))
+
+	for (let result of ['void', 'number']) {
+		let declarations = source('dependency.ts', 'declare function getValue(): ' + result)
+		let helper = helperOfContext(ts, programFor([file, declarations]))
+		let checker = helper.types.typeChecker
+		let signature = checker.getSignatureFromDeclaration
+		let calls = 0
+		checker.getSignatureFromDeclaration = node => {
+			calls++
+			return signature(node)
+		}
+
+		let [annotated, numeric, inferred] = file.statements
+		assert.ok(helper.isVoidReturning(annotated))
+		assert.ok(!helper.isVoidReturning(numeric))
+		assert.equal(calls, 0)
+		assert.equal(helper.isVoidReturning(inferred), result === 'void')
+		assert.equal(helper.isVoidReturning(inferred), result === 'void')
+		assert.equal(calls, 1)
+	}
 })
 
 
@@ -242,29 +281,28 @@ test('area walks preserve sibling order, filter pruning and deep nesting', () =>
 })
 
 
-test('overloaded and quoted method names use the literal value for each access', () => {
-	let file = source('quoted.ts', [
-		'interface MethodsObserved<R, W> {}',
-		'class A implements MethodsObserved<"read" | "a\\x2db", "save"> {',
+test('overloads, quoted keys and combined annotations share cached metadata', () => {
+	let file = source('members.ts', [
+		'class A {',
 		'  "read"(): number',
 		'  read(n: number): number',
+		'  /** @reads */',
 		'  read(n = 0) {return n}',
+		'  /** @reads x @writes y */',
+		'  both() {}',
+		'  /** @writes */',
 		'  "a-b"() {}',
-		'  save() {}',
-		'}',
+		'  other() {}}',
 		'let a = new A()',
-		'a.read(); a.read(1); a.save()',
+		'a.read(); a.read(1); a.both(); a["a-b"](); a.other(); a.both()',
 	].join('\n'))
 	let {access} = helperOfContext(ts, programFor([file]))
-	assert.equal(access._isOfMethodsObserved(file.statements[1], 'a-b', 0), true)
-	assert.equal(access._isOfMethodsObserved(file.statements[1], 'a-b', 1), false)
-
-	let entries = file.statements.slice(3).map(statement => statement.expression.expression)
-	for (let entry of entries) {
-		let write = entry.getText() === 'a.save'
-		assert.equal(access.isOfElementsReadAccess(entry), !write, entry.getText())
-		assert.equal(access.isOfElementsWriteAccess(entry), write, entry.getText())
-	}
+	let entries = file.statements.slice(2).map(statement => statement.expression.expression)
+	let both = {flags: 3, reads: ['x'], writes: ['y']}
+	let read = {flags: 1}
+	assert.deepEqual(entries.map(access.getElementsAccess), [read, read, both, {flags: 2}, undefined, both])
+	assert.ok(access.isOfElementsReadAccess(entries[2]))
+	assert.ok(access.isOfElementsWriteAccess(entries[2]))
 })
 
 
@@ -313,7 +351,7 @@ test('disabled captures skip semantic access checks but preserve control flow an
 		let outer = new TrackingArea(TrackingAreaTypeMask.FunctionLike, fn, root, null)
 		let inner = new TrackingArea(TrackingAreaTypeMask.FunctionLike, nested, outer, null)
 		let checks = 0
-		helper.access.getElementsAccessType = () => {
+		helper.access.getElementsAccess = () => {
 			checks++
 		}
 
@@ -338,21 +376,6 @@ test('whole-object dependencies distinguish a call target, its sources and sprea
 	assert.equal(classify(keys.expression.arguments[0]), 'get')
 	assert.equal(classify(spread.expression.left.elements[0].expression), 'set')
 	assert.equal(classify(copy.declarationList.declarations[0].initializer.elements[0].expression), 'get')
-})
-
-
-test('member metadata retains independent predicates and read precedence across repeated queries', () => {
-	let file = source('members.ts', [
-		'interface MethodsObserved<R, W> {}',
-		'class A implements MethodsObserved<"both", "both" | "put"> {both() {} put() {} other() {}}',
-		'let a = new A()',
-		'a.both(); a.put(); a.other(); a.both()',
-	].join('\n'))
-	let {access} = helperOfContext(ts, programFor([file]))
-	let entries = file.statements.slice(3).map(statement => statement.expression.expression)
-	assert.deepEqual(entries.map(access.getElementsAccessType), ['get', 'set', undefined, 'get'])
-	assert.ok(access.isOfElementsReadAccess(entries[0]))
-	assert.ok(access.isOfElementsWriteAccess(entries[0]))
 })
 
 
@@ -425,6 +448,30 @@ test('readonly and observation decisions remain specific to the receiver', () =>
 })
 
 
+test('literal access declarations are shared within one Program and refreshed after edits', () => {
+	let file = source('access.ts', 'declare let a: Model\na["value"]')
+	let node = file.statements[1].expression
+	for (let marker of ['/** @untracked */', '']) {
+		let model = source('model.ts', 'interface Model {\n' + marker + '\nvalue: number}')
+		let {access} = helperOfContext(ts, programFor([file, model]))
+		let declarations = access.resolveAccessDeclarations(node)
+		assert.equal(declarations[0], model.statements[0].members[0])
+		assert.equal(access.resolveAccessDeclarations(node), declarations)
+		assert.equal(access.trackingMetadata(declarations[0]).flags, marker ? 4 : 0)
+	}
+})
+
+
+test('implicit arrow returns keep precedence over ordinary suspension markers', () => {
+	let {TrackingHelper, FlowInterruptionTypeMask: flow} = require('../cli/transformer/out/lupos/tracking/helper')
+	let file = source('flow.ts', 'async () => await work(); async () => {await work()}')
+	let [implicit, block] = file.statements.map(statement => statement.expression.body)
+	assert.equal(TrackingHelper.getFlowInterruptionType(implicit), flow.Return)
+	assert.equal(TrackingHelper.getFlowInterruptionType(block), 0)
+	assert.equal(TrackingHelper.getFlowInterruptionType(block.statements[0].expression), flow.Await)
+})
+
+
 test('prepass dispatch preserves registration order and includes only matching syntax kinds', () => {
 	let file = source('dispatch.ts', 'outer(inner())')
 	let sequence = []
@@ -432,13 +479,16 @@ test('prepass dispatch preserves registration order and includes only matching s
 	for (let name of ['first', 'last']) {
 		core.defineSourceFilePrepass({
 			kinds: [ts.SyntaxKind.CallExpression],
-			enter(node) {
+			enter(node, index) {
 				if (node.getSourceFile() === file) {
+					assert.equal(core.VisitTree.getIndex(node), index)
 					sequence.push(name + ' enter ' + node.expression.text)
 				}
 			},
-			leave(node) {
+			leave(node, index) {
 				if (node.getSourceFile() === file) {
+					assert.equal(core.VisitTree.getIndex(node), index)
+					assert.ok(core.VisitTree.isAncestorOf(node, node.expression))
 					sequence.push(name + ' leave ' + node.expression.text)
 				}
 			},
@@ -547,4 +597,123 @@ test('late ranges, node roles and custom captures end in order and stay file-loc
 		assert.equal(state.additionalTypes, undefined)
 		assert.equal(TrackingPatch.getCustomTrackingItemsByNode(last.expression), undefined)
 	})
+})
+
+
+test('ordinary strings and comments leave the mirror builder dormant across revisions', () => {
+	let plain = source('plain.ts', 'let x = `value ${1}` // tag`a`')
+	let program = programFor([plain])
+	let service = new MirrorSemanticService(program, ts.createCompilerHost({}))
+	assert.equal(service.getContext(plain), null)
+	assert.equal(service.resolveNode(plain.statements[0]).checker, program.getTypeChecker())
+	assert.equal(service.mirrorBuilder, null)
+
+	let nested = source('plain.ts', 'let x = `value ${tag`content`}`')
+	let next = new MirrorSemanticService(programFor([nested]), ts.createCompilerHost({}), service)
+	assert.equal(next.previousService, null)
+	assert.equal(next.getContext(nested), null)
+	assert.equal(next.mirrorBuilder, null)
+})
+
+
+test('descendant searches include the root and stop before later siblings', () => {
+	let file = source('search.ts', 'a(b(c)); d()')
+	let helper = helperOfContext(ts, programFor([file]))
+	let seen = []
+	assert.ok(helper.someInward(file, node => {
+		if (ts.isIdentifier(node)) {
+			seen.push(node.text)
+		}
+
+		return ts.isIdentifier(node) && node.text === 'b'
+	}))
+	assert.deepEqual(seen, ['a', 'b'])
+	assert.equal(helper.someInward(file, ts.isSourceFile), true)
+	assert.equal(helper.someInward(file, ts.isAwaitExpression), false)
+})
+
+
+test('readonly and primitive receiver facts follow the program that owns the checker', () => {
+	let file = source('use.ts', 'value.length')
+	let receiver = file.statements[0].expression.expression
+	for (let type of ['string', 'Readonly<{length: number}>', '{length: number}']) {
+		let decl = source('value.ts', 'type Readonly<T> = T; declare let value: ' + type)
+		let {types} = helperOfContext(ts, programFor([decl, file]))
+		for (let i = 0; i < 2; i++) {
+			assert.equal(types.isElementsReadonly(receiver), type.startsWith('Readonly'))
+			assert.equal(types.isValueExpression(receiver), type === 'string')
+		}
+	}
+})
+
+
+test('syntax dispatch retains generic visitors and registration order after late additions', () => {
+	let first = source('first.ts', 'f()')
+	let second = source('second.ts', 'g()')
+	let events = []
+
+	/** Record only the two local sources since registrations live for the process. */
+	function record(label) {
+		return node => {
+			if (node === first.statements[0].expression || node === second.statements[0].expression) {
+				events.push(label)
+				return () => events.push(label + ' done')
+			}
+		}
+	}
+
+	/** Visit through the normal registration and completion machinery. */
+	function run(file) {
+		let program = programFor([file])
+		let {CompilerDiagnosticModifier} = require('../cli/compiler/out/patch')
+		let result = ts.transform(file, [context => core.transformer(context, {
+			program: {getProgram: () => program},
+			compilerDiagnosticModifier: new CompilerDiagnosticModifier(),
+		})])
+		result.dispose()
+	}
+
+	core.defineVisitor(ts.SyntaxKind.CallExpression, record('first'))
+	run(first)
+	core.defineVisitor(record('generic'))
+	core.defineVisitor(ts.SyntaxKind.CallExpression, record('last'))
+	run(second)
+	assert.deepEqual(events, [
+		'first', 'first done',
+		'first', 'generic', 'last', 'first done', 'generic done', 'last done',
+	])
+})
+
+
+test('adding and removing an aliased template switches the mirror builder on and off', () => {
+	let previous
+	for (let content of [
+		'export const plain = 1',
+		"import {html as h} from 'lupos.html'; export const view = h`<img .width=${1} />`",
+		'export const plain = 1',
+	]) {
+		let file = source('view.ts', content)
+		let program = programFor([file])
+		let service = new MirrorSemanticService(program, ts.createCompilerHost(program.getCompilerOptions()), previous)
+		let expected = content.startsWith('import')
+		assert.equal(!!service.getContext(file), expected)
+		assert.equal(!!service.mirrorBuilder, expected)
+		previous = service
+	}
+})
+
+
+test('mirror hosts return the underlying source when TypeScript redirects a duplicate package', () => {
+	let file = source('package.d.ts', 'export declare const x: number')
+	let program = programFor([file])
+	let redirected = Object.create(file)
+	redirected.redirectInfo = {unredirected: file}
+	let getSourceFile = program.getSourceFile
+	program.getSourceFile = name => name === file.fileName ? redirected : getSourceFile(name)
+
+	let host = ts.createCompilerHost(program.getCompilerOptions())
+	let first = createMirrorProgram(program, host, [])
+	assert.equal(first.getSourceFile(file.fileName), file)
+	let next = createMirrorProgram(program, host, [], first)
+	assert.equal(next.getSourceFile(file.fileName), file)
 })

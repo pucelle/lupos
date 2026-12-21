@@ -1,4 +1,4 @@
-import { Component, ClassBinding, TemplateSlot, SlotPosition, CompiledTemplateResult, TemplateMaker, HTMLMaker } from 'lupos.html';
+import { Component, ClassBinding, TemplateSlot, SlotPosition, CompiledTemplateResult, TemplateMaker, HTMLMaker, RestSlotPart } from 'lupos.html';
 import { trackGetOne, trackSetOne } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<div com=\"HEqJ\"></div>");
 /*
@@ -72,7 +72,9 @@ const $html_2 = /*#__PURE__*/ new HTMLMaker("<div com=\"HEqJ\"><!--SDaY--><!--id
         position: new SlotPosition(1, $node_0),
         parts: [
             [$com_0, 1],
-            [$slot_0, 0]
+            [new RestSlotPart($com_0.$restSlotRange, [
+                    [$slot_0, 0]
+                ]), 0]
         ]
     };
 });

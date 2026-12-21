@@ -48,6 +48,12 @@ export const PROCESSOR_PROP_NAME_MAP: Record<ObservableDecoratorName, string> = 
 }
 
 
+/** Tracking markers can be stacked with lifecycle decorators in either order. */
+export function getLifecycleDecorator(member: ts.MethodDeclaration | ts.PropertyDeclaration | ts.GetAccessorDeclaration) {
+	return ts.getDecorators(member)?.find(decorator => !transformContext.helper.access.trackingDecorator(decorator))
+}
+
+
 /** Analyze every decorator and connectable property in a class once. */
 export function analyzeDecoratorClass(node: ts.ClassDeclaration): DecoratorClassAnalysis {
 	let members: DecoratorMemberAnalysis[] = []
@@ -62,7 +68,7 @@ export function analyzeDecoratorClass(node: ts.ClassDeclaration): DecoratorClass
 			continue
 		}
 
-		let decorator = transformContext.helper.deco.getFirst(member)
+		let decorator = getLifecycleDecorator(member)
 		if (decorator) {
 			let decoratorName = transformContext.helper.deco.getName(decorator)
 			if (isDecoratorName(decoratorName) && canDecorateMember(decoratorName, member)) {

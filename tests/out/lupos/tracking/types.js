@@ -1,4 +1,4 @@
-import { MethodsObserved, Observed, UnObserved, GetObserved, SetObserved, Connectable, getIncrementalId } from '../../../../web/out';
+import { Observed, UnObserved, GetObserved, SetObserved, Connectable, getIncrementalId } from '../../../../web/out';
 import { Component } from 'lupos.html';
 import { Effector, trackGetOne, trackSetOne } from "lupos";
 export class TestObservedVariableType {

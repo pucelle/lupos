@@ -135,8 +135,9 @@ export class InternalWeakPairKeysSetMap<K1 extends object, K2, V> {
 	/** 
 	 * Add key1, group of key2, and value.
 	 * Improves a little performance compare with `add`.
+	 * The `previous` can help to only update partial previous missing.
 	 */
-	addByGroupOfSecondKeys(k1: K1, k2s: Set<K2>, v: V) {
+	addByGroupOfSecondKeys(k1: K1, k2s: Set<K2>, v: V, previous?: Set<K2>) {
 		let sub = this.map.get(k1)
 		if (!sub) {
 			sub = new InternalSetMap()
@@ -144,7 +145,9 @@ export class InternalWeakPairKeysSetMap<K1 extends object, K2, V> {
 		}
 
 		for (let k2 of k2s) {
-			sub.add(k2, v)
+			if (!previous?.has(k2)) {
+				sub.add(k2, v)
+			}
 		}
 	}
 }

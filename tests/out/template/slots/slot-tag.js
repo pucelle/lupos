@@ -10,10 +10,13 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div><slot></slot></div>");
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $node_1 = $node_0.firstChild;
-    $context.$applyRestSlotNodes($node_1);
+    let $slot_0 = $context.$applyRestSlotNodes($node_1);
     return {
         el: $locator.el,
-        position: new SlotPosition(1, $node_0)
+        position: new SlotPosition(1, $node_0),
+        parts: [
+            [$slot_0, 0]
+        ]
     };
 });
 const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"rtlK\"><!--ED-x--><div>Content</div></div>");
@@ -46,10 +49,13 @@ const $html_2 = /*#__PURE__*/ new HTMLMaker("<slot></slot>");
 */ const $template_2 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
     let $locator = $html_2.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    $context.$applyRestSlotNodes($node_0);
+    let $slot_0 = $context.$applyRestSlotNodes($node_0);
     return {
         el: $locator.el,
-        position: new SlotPosition(1, $node_0)
+        position: new SlotPosition(1, $node_0),
+        parts: [
+            [$slot_0, 1]
+        ]
     };
 });
 export class TestComponent extends Component {

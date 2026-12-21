@@ -108,16 +108,36 @@ export class MirrorSemanticService {
 	constructor(program: ts.Program, host: ts.CompilerHost, previousService?: MirrorSemanticService) {
 		this.program = program
 		this.host = host
-		this.previousService = previousService ?? null
+		this.previousService = previousService?.initialized ? previousService : null
 	}
 
 	/** Get the same mirror context for both diagnostics and mapped queries. */
 	getContext(source: ts.SourceFile): MirrorSemanticContext | null {
 		if (!this.initialized) {
+			if (!this.getDocument(source)) {
+				return null
+			}
+
 			this.initialize()
 		}
 
 		return this.contexts.get(source) ?? null
+	}
+
+	/** Share preflight results with the mirror host, including negative lookups. */
+	private getDocument(source: ts.SourceFile): MirrorDocument | null {
+		let cached = this.documents.get(source)
+		if (cached !== undefined) {
+			return cached
+		}
+
+		let document = this.getPreviousDocument(source)
+		if (document === undefined) {
+			document = source.isDeclarationFile ? null : buildTypeScriptMirror(ts, this.program, source)
+		}
+
+		this.documents.set(source, document)
+		return document
 	}
 
 	/** Create the shared Program and build mirrors as its host requests sources. */
@@ -129,24 +149,9 @@ export class MirrorSemanticService {
 			? this.previousService.mirrorBuilder ?? undefined
 			: undefined
 
-		let mirrorBuilder = createMirrorBuilderProgram(this.program, this.host, source => {
-
-			// SourceFile objects change between Program revisions. Reuse therefore
-			// compares the canonical file lookup and source text in the old Program,
-			// rather than relying on object identity.
-			let previousDocument = this.getPreviousDocument(source)
-			if (previousDocument !== undefined) {
-				this.documents.set(source, previousDocument)
-				return previousDocument
-			}
-
-			let document = source.isDeclarationFile
-				? null
-				: buildTypeScriptMirror(ts, this.program, source)
-
-			this.documents.set(source, document)
-			return document
-		}, oldMirrorBuilder)
+		let mirrorBuilder = createMirrorBuilderProgram(
+			this.program, this.host, source => this.getDocument(source), oldMirrorBuilder
+		)
 
 		let program = mirrorBuilder.getProgram()
 		let checker = program.getTypeChecker()

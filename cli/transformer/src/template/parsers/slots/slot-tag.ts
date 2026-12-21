@@ -4,13 +4,18 @@ import {transformContext} from '../../../core'
 
 export class SlotTagSlotParser extends SlotParserBase {
 
-	override preInit() {}
+	/** Lifecycle part for this slot's placement. */
+	private slotVariableName!: string
+
+	override preInit() {
+		this.slotVariableName = this.makeSlotName()
+	}
 
 	override outputMoreInit() {
 		let nodeName = this.getRefedNodeName()
 
 		// `$context.$applyRestSlotNodes($node_0)`
-		return transformContext.factory.createCallExpression(
+		let placement = transformContext.factory.createCallExpression(
 			transformContext.factory.createPropertyAccessExpression(
 				this.tree.createContextIdentifier(),
 				transformContext.factory.createIdentifier('$applyRestSlotNodes')
@@ -20,6 +25,8 @@ export class SlotTagSlotParser extends SlotParserBase {
 				transformContext.factory.createIdentifier(nodeName)
 			]
 		)
+
+		return this.createVariableAssignment(this.slotVariableName, placement)
 	}
 
 	override outputUpdate() {

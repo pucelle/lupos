@@ -186,8 +186,32 @@ export interface Connectable {
 	onWillDisconnect() : void
 }
 
-/**
- * Exclude reads and writes of this field from automatic tracking.
- * Its value still follows Observed and UnObserved. The compiler erases this marker.
- */
-export function untracked(_value: undefined, _context: ClassFieldDecoratorContext): void {}
+
+/** Exclude a field or override the default tracking of a method. */
+export function untracked(_value: unknown, _context: ClassFieldDecoratorContext | ClassMethodDecoratorContext): void {}
+
+
+/** Treat public instance methods as receiver reads unless explicitly annotated. */
+export function trackMethods(_value: Function, _context: ClassDecoratorContext): void {}
+
+
+/** Only public keys of the decorated receiver can be named. */
+type KeyedMethodMarker<K extends string> =
+	<T>(value: Function, context: ClassMethodDecoratorContext<T> & ([K] extends [keyof T] ? unknown : never)) => void
+
+
+/** Accept bare decorators and property lists. Uncompiled TypeScript needs a harmless runtime fallback. */
+function methodMarker(value: Function, context: ClassMethodDecoratorContext): void
+function methodMarker<K extends string>(first: K, ...rest: K[]): KeyedMethodMarker<K>
+function methodMarker(first: Function | string, ..._rest: unknown[]): void | KeyedMethodMarker<string> {
+	if (typeof first === 'string') {
+		return () => {}
+	}
+}
+
+
+/** Tell compiler the method internally read properties by `@reads`, or just the specified keys with `@reads('x', 'y')`. */
+export const reads = methodMarker
+
+/** Tell compiler the method internally write properties by `@writes`, or just the specified keys with `@writes('x', 'y')`. */
+export const writes = methodMarker

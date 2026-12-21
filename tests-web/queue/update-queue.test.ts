@@ -26,8 +26,10 @@ describe('Test UpdateQueue', () => {
 
 		UpdateQueue.enqueue(u1)
 		UpdateQueue.enqueue(u2)
+		expect(UpdateQueue.hasPendingUpdates).toBe(true)
 
 		await UpdateQueue.untilComplete()
+		expect(UpdateQueue.hasPendingUpdates).toBe(false)
 	})
 
 	it('remains usable after a completion callback throws', async () => {

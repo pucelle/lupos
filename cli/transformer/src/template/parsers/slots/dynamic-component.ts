@@ -9,7 +9,7 @@ import {HTMLNodeHelper, PrecedingPositionStability} from '../../html-syntax'
 export class DynamicComponentSlotParser extends SlotParserBase {
 
 	/** $block_0 */
-	private blockVariableName: string = ''
+	blockVariableName: string = ''
 
 	/** $slot_0 */
 	private slotVariableName: string = ''

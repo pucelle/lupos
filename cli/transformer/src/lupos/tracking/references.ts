@@ -158,42 +158,36 @@ export namespace TrackingReferences {
 	 * and the output statement in the following of assignment statement,
 	 */
 	function shouldReference(node: ts.Node, toNode: ts.Node): boolean {
-		if (getState().referencedNodes.has(node)) {
+
+		// A bare this has neither an assignment site nor descendant expressions.
+		if (node.kind === ts.SyntaxKind.ThisKeyword) {
 			return false
 		}
 
-		for (let descendant of transformContext.helper.walkInward(node)) {
-			if (getState().referencedNodes.has(descendant)) {
-				continue
-			}
+		let {referencedNodes} = getState()
+		if (referencedNodes.has(node)) {
+			return false
+		}
 
-			// Not stop, child may be raw node.
-			if (!transformContext.helper.isRaw(descendant)) {
-				continue
+		let helper = transformContext.helper
+		return helper.someInward(node, descendant => {
+
+			// Synthetic wrappers may still contain original expressions.
+			if (referencedNodes.has(descendant) || !helper.isRaw(descendant)) {
+				return false
 			}
 
 			if (shouldReferenceForSelf(descendant)) {
 				return true
 			}
 
-			if (transformContext.helper.access.isAccess(descendant) || transformContext.helper.isVariableIdentifier(descendant)) {
-
-				// To reference only when output after earliest assign place.
-				let assignableNode = DeclarationScopeTree.whereWillBeAssignedBefore(descendant, toNode)
-				if (!assignableNode) {
-					continue
-				}
-
-				// Although it will be assigned, but has been referenced.
-				if (getState().referencedNodes.has(assignableNode)) {
-					continue
-				}
-
-				return true
+			if (helper.access.isAccess(descendant) || helper.isVariableIdentifier(descendant)) {
+				let assignment = DeclarationScopeTree.whereWillBeAssignedBefore(descendant, toNode)
+				return !!assignment && !referencedNodes.has(assignment)
 			}
-		}
 
-		return false
+			return false
+		})
 	}
 
 

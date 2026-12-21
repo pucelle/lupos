@@ -25,6 +25,9 @@ interface HashingState {
 	syntheticCache: WeakMap<ts.Node, WeakMap<ts.Node, HashItem>>
 	signatureToKey: Map<string, HashKey>
 
+	/** Named captures use the same structural identity as string literal nodes. */
+	stringKeys?: Map<string, HashKey>
+
 	/** Receiver identity and named property, partitioned by optional-chain state. */
 	properties: Map<HashKey, Map<string, HashKey>>
 	keySeed: number
@@ -109,7 +112,16 @@ export namespace Hashing {
 
 	/** Hash a property name represented directly as a string. */
 	export function hashString(value: string): HashKey {
-		return intern('node', `${ts.SyntaxKind.StringLiteral}:0:${value}`, [])
+		let state = getState()
+		let strings = state.stringKeys ??= new Map()
+		let key = strings.get(value)
+		
+		if (key === undefined) {
+			key = intern('node', `${ts.SyntaxKind.StringLiteral}:0:${value}`, [])
+			strings.set(value, key)
+		}
+
+		return key
 	}
 
 	/** The `node` may be a newly created node. */

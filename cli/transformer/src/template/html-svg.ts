@@ -36,7 +36,7 @@ defineVisitor(ts.SyntaxKind.TaggedTemplateExpression, function(node: ts.TaggedTe
 function parseHTMLTemplate(node: ts.TaggedTemplateExpression, templateType: 'html' | 'svg') {
 	let {string, mapper} = TemplateSlotPlaceholder.toTemplateContent(node.template)
 	let values = TemplateSlotPlaceholder.extractTemplateValues(node.template)
-	let root = HTMLRoot.fromString(string)
+	let root = HTMLRoot.fromString(string, transformSession.nextMarkerId)
 
 	let analyzer = Analyzer.ofContext(ts, transformContext.program)
 	let parser = new TemplateParser(templateType, node.template, string, root, values, mapper, analyzer)

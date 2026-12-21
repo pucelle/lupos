@@ -29,26 +29,41 @@ export class DependencyMap {
 		}
 	}
 	
-	/** Update Updatable Map by a Dependency Map item. */
+	/** Reconcile reverse subscriptions with the new dependency set. */
 	private updateUpdatableMap(u: Updatable, newDeps: InternalSetMap<object, PropertyKey>) {
-		let oldDep = this.dependencyMap.getSecond(u)
+		let previous = this.dependencyMap.getSecond(u)
 
-		// Clean not existed.
-		if (oldDep) {
-			for (let [dep, oldProps] of oldDep.entries()) {
-				let newProps = newDeps.get(dep)
+		if (previous) {
 
-				for (let oldProp of oldProps) {
-					if (!newProps?.has(oldProp)) {
-						this.updatableMap.delete(dep, oldProp, u)
+			// Fully retained key count.
+			// If it equals new dep key count, have no need to adding new.
+			let retained = 0
+
+			for (let [dep, oldProps] of previous.entries()) {
+				let props = newDeps.get(dep)
+				let kept = 0
+
+				for (let key of oldProps) {
+					if (props?.has(key)) {
+						kept++
+					}
+					else {
+						this.updatableMap.delete(dep, key, u)
 					}
 				}
+				
+				if (kept === props?.size) {
+					retained++
+				}
+			}
+
+			if (retained === newDeps.keyCount()) {
+				return
 			}
 		}
 
-		// Add or replace.
 		for (let [dep, props] of newDeps.entries()) {
-			this.updatableMap.addByGroupOfSecondKeys(dep, props, u)
+			this.updatableMap.addByGroupOfSecondKeys(dep, props, u, previous?.get(dep))
 		}
 	}
 

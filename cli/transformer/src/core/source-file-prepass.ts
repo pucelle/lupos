@@ -1,4 +1,5 @@
 import ts from 'typescript'
+import {VisitTree} from './visit-tree'
 
 
 /** Optional syntax filters apply to node callbacks only. */
@@ -35,20 +36,35 @@ export function runSourceFilePrepass(sourceFile: ts.SourceFile) {
 		prepass.initialize?.(sourceFile)
 	}
 
+	let {indices, ends} = VisitTree.getIndexState()
 	let nextIndex = 0
 
 	/** Retain the preorder position on the call stack through the child traversal. */
 	function visitor(node: ts.Node) {
 		let index = nextIndex++
-		let hooks = DispatchByKind[node.kind] ?? prepareDispatch(node.kind)
-		for (let prepass of hooks.enter) {
-			prepass.enter!(node, index)
+		indices.set(node, index)
+		ends.push(index)
+
+		let {enter, leave} = DispatchByKind[node.kind] ?? prepareDispatch(node.kind)
+		if (enter.length === 1) {
+			enter[0].enter!(node, index)
+		}
+		else {
+			for (let i = 0; i < enter.length; i++) {
+				enter[i].enter!(node, index)
+			}
 		}
 
 		ts.forEachChild(node, visitor)
 
-		for (let prepass of hooks.leave) {
-			prepass.leave!(node, index)
+		ends[index] = nextIndex - 1
+		if (leave.length === 1) {
+			leave[0].leave!(node, index)
+		}
+		else {
+			for (let i = 0; i < leave.length; i++) {
+				leave[i].leave!(node, index)
+			}
 		}
 	}
 

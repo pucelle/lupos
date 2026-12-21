@@ -11,6 +11,12 @@ export interface DOMEventOptions extends AddEventListenerOptions {
 }
 
 
+/** Event names determine the parameter type of each group handler. */
+export type DOMEventHandlers = {
+	[K in EventType]?: InferEventHandler<K>
+}
+
+
 /** Keep continuous input, non-bubbling events and custom event names on their targets. */
 const DELEGATED_TYPES = /*#__PURE__*/new Set<string>([
 	'click', 'dblclick', 'auxclick', 'contextmenu',
@@ -29,6 +35,38 @@ export function on<T extends EventType>(
 	options?: DOMEventOptions
 ) {
 	bindEvent(el, type, handler, scope, handler, options)
+}
+
+
+/** Register a group of event listeners by a typed listeners object. */
+export function onMany(
+	el: EventTarget,
+	handlers: DOMEventHandlers,
+	scope: unknown = null,
+	options?: DOMEventOptions
+): () => void {
+	let capture = !!options?.capture
+	let entries: [EventType, EventListener][] = []
+
+	for (let type of Object.keys(handlers) as EventType[]) {
+		let handler = handlers[type] as EventListener | undefined
+		if (handler) {
+
+			// A unique callback keeps overlapping subscriptions independent on both backends.
+			let callback = handler.bind(scope ?? el)
+
+			on(el, type, callback, null, options)
+			entries.push([type, callback])
+		}
+	}
+
+	return () => {
+		for (let [type, callback] of entries) {
+			off(el, type, callback, null, capture)
+		}
+
+		entries.length = 0
+	}
 }
 
 

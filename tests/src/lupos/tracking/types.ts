@@ -1,4 +1,4 @@
-import {effect, MethodsObserved, Observed, UnObserved, GetObserved, SetObserved, Connectable, getIncrementalId} from '../../../../web/out'
+import {effect, reads, writes, trackMethods, Observed, UnObserved, GetObserved, SetObserved, Connectable, getIncrementalId} from '../../../../web/out'
 import {Component} from 'lupos.html'
 
 
@@ -296,10 +296,12 @@ export class TestMethodsObserved implements Observed {
 	}
 }
 
-class ListMap implements MethodsObserved<'get', 'set'> {
+@trackMethods
+class ListMap {
 	get(key: number) {
 		return key
 	}
+	@writes
 	set(key: number, value: number) {
 		return key + value
 	}
@@ -360,11 +362,13 @@ export class TestPropertyOfMethodsObserved implements Connectable {
 	}
 }
 
-class AnyMethodsObserved implements MethodsObserved<'get', 'set'> {
+class AnyMethodsObserved {
 	value: number = 1
+	@reads
 	get() {
 		return this.value
 	}
+	@writes
 	set(value: number) {
 		this.value = value
 	}

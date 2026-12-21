@@ -1,6 +1,6 @@
 import type ts from 'typescript'
 import {foldHTMLPart} from './static-html'
-import {DeclarationScope, transformContext} from '../../core'
+import {DeclarationScope, transformContext, transformSession} from '../../core'
 import {PartPositionType} from '../../enums'
 import {HTMLNodeHelper, HTMLNodeReferences} from '../html-syntax'
 import {HTMLNode, HTMLNodeType, HTMLRoot, TemplatePartParser, TemplatePart, TemplatePartType, TemplateSlotPlaceholder} from '../../lupos-ts-module'
@@ -34,6 +34,9 @@ export interface Part {
 	name: string
 	position: PartPositionType
 	node: HTMLNode
+
+	/** Parts supplied to a component, in their original template order. */
+	children?: Part[]
 }
 
 /** 
@@ -46,6 +49,7 @@ export enum PartType {
 	Delegator,
 	Slot,
 	Block,
+	RestSlot,
 }
 
 
@@ -117,8 +121,14 @@ export class TreeParser {
 
 	/** Parse after initialized all the things. */
 	parse() {
-		let canModify = true
-		let partParser = new TemplatePartParser(this.root, this.template.values.valueNodes, canModify, this.onTemplatePart.bind(this), transformContext.helper)
+		let partParser = new TemplatePartParser(
+			this.root,
+			this.template.values.valueNodes,
+			true,
+			this.onTemplatePart.bind(this),
+			transformContext.helper,
+			transformSession.nextMarkerId
+		)
 		partParser.parse()
 
 		// Must after nodes parsed.
@@ -155,8 +165,35 @@ export class TreeParser {
 		this.slotParsers.push(parser)
 		this.references.needRef(part.node)
 
+		let start = this.parts.length
+		
 		return () => {
 			parser.postInit()
+
+			if (parser instanceof ComponentSlotParser || parser instanceof DynamicComponentSlotParser) {
+				let name = parser instanceof ComponentSlotParser
+					? this.refedComponentMap.get(part.node)!
+					: parser.blockVariableName
+
+				this.groupRestSlotParts(part.node, name, start)
+			}
+		}
+	}
+
+	/** Leave the host's own bindings in place and group only its descendants. */
+	private groupRestSlotParts(node: HTMLNode, name: string, start: number) {
+		while (this.parts[start]?.node === node) {
+			start++
+		}
+
+		if (start < this.parts.length) {
+			this.parts.push({
+				type: PartType.RestSlot,
+				name,
+				node,
+				position: PartPositionType.Normal,
+				children: this.parts.splice(start),
+			})
 		}
 	}
 
@@ -344,19 +381,10 @@ export class TreeParser {
 		this.determined = true
 		this.references.determine()
 
-		let parts = this.parts
-		parts.sort((a, b) => {
-			if (a.node !== b.node) {
-				return 0
-			}
-
-			return a.type - b.type
-		})
-
 		return this.outputHandler.prepareToOutput(
 			this.slotParsers,
 			this.declarations,
-			parts,
+			this.parts,
 			scope
 		)
 	}

@@ -98,6 +98,59 @@ class Example {
 ```
 
 
+#### Tracking method calls
+
+Use `@trackMethods` for a class whose public instance methods usually read its state.
+On an observed receiver, Lupos tracks the call in the caller. The implementation can
+also run on ordinary instances without collecting dependencies.
+
+```ts
+import {Observed, reads, trackMethods, untracked, writes} from 'lupos'
+
+@trackMethods
+class Position {
+    x = 0
+    y = 0
+
+    sum() {
+        return this.x + this.y
+    }
+
+    @reads('x')
+    horizontal() {
+        return this.x
+    }
+
+    @writes('x', 'y')
+    move(dx: number, dy: number) {
+        this.x += dx
+        this.y += dy
+    }
+
+    @untracked
+    describe() {
+        return [this.x, this.y]
+    }
+}
+
+function read(position: Observed<Position>) {
+    return position.horizontal()
+}
+```
+
+- `@reads` and `@writes` also work without a class default. Bare markers target
+  the whole receiver. Use literal property names for narrower dependencies.
+- `@untracked` excludes a method from the class default. The receiver expression
+  can still be tracked independently, for example when a field holding it changes.
+- `GetObserved<T>` and `SetObserved<T>` describe arguments independently.
+  Ordinary mutations suppress incidental reads. An `@effect` can collect both.
+- Interfaces and declaration files use JSDoc, such as `/** @reads x */` or
+  `/** @writes x, y */`. Lupos publishes these tags when emitting declarations.
+  Keep declaration comments enabled when publishing a library.
+- To migrate a method-name list, annotate each mutation with `@writes` and use
+  `@reads` for queries or `@trackMethods` for the public read default.
+
+
 ### 2. Template compiling
 
 - compile `html` and `svg` template of [lupos.html](https://github.com/pucelle/lupos.html), and `paint` template of [lupos.paint](https://github.com/pucelle/lupos.paint) to vanilla codes, and hoist codes to optimize.

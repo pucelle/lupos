@@ -1,4 +1,5 @@
 import ts from 'typescript'
+import {getLifecycleDecorator} from '../decorators/decorators'
 import {TrackingArea} from './area'
 import {TrackingAreaTree, TrackingAreaTypeMask} from './area-tree'
 import {defineSessionState, defineSourceFilePrepass, transformContext} from '../../core'
@@ -196,8 +197,8 @@ export class TrackingAreaState {
 			return this.area.parent?.state.effectDecorated ?? false
 		}
 
-		let decoName = transformContext.helper.deco.getFirstName(node)
-		return decoName === 'effect'
+		let decorator = getLifecycleDecorator(node)
+		return !!decorator && transformContext.helper.deco.getName(decorator) === 'effect'
 	}
 
 	/** Union with internal contents type. */

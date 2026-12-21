@@ -12,24 +12,54 @@ const DepMap: DependencyMap = /*#__PURE__*/new DependencyMap()
 const ElementsDepVersionMap: WeakMap<object, number> = /*#__PURE__*/new WeakMap()
 
 /** Tracker stack list. */
-const trackerStack: DependencyTracker[] = []
+const trackerStack: (DependencyTracker | null)[] = []
 
 /** Current updatable and dependencies that is doing capturing. */
 let currentTracker: DependencyTracker | null = null
 
 
-/** Commit dependencies only after a successful render that still belongs to its owner. */
-export function runTracked<T>(target: Updatable, render: () => T, isValid?: () => boolean): T {
+/** 
+ * Check committed subscribers, including whole-object observers.
+ * Can help to prevent multiple tracking set when there is no need to.
+ */
+export function hasSubscribers(obj: object, property?: PropertyKey): boolean {
+	let subscriptions = DepMap.getSubscriptions(obj)
+	if (!subscriptions) {
+		return false
+	}
+
+	return property === undefined || property === ''
+		? subscriptions.keyCount() > 0
+		: !!(subscriptions.get(property)?.size || subscriptions.get('')?.size)
+}
+
+
+/** Replace dependencies only when rendering completes successfully. */
+export function runTracked<T>(target: Updatable, render: () => T): T {
 	beginTrack(target)
-	let commit = false
+	let success = false
 
 	try {
 		let result = render()
-		commit = !isValid || isValid()
+		success = true
 		return result
 	}
 	finally {
-		endTrack(!commit)
+		endTrack(!success)
+	}
+}
+
+
+/** When don't want to track anything inside. */
+export function runUntracked<T>(read: () => T): T {
+	let previous = currentTracker
+	currentTracker = null
+
+	try {
+		return read()
+	}
+	finally {
+		currentTracker = previous
 	}
 }
 
@@ -43,7 +73,7 @@ export function runTracked<T>(target: Updatable, render: () => T, isValid?: () =
  * You may use returned tracker object to do snapshot comparing.
  */
 export function beginTrack(updatable: Updatable): DependencyTracker {
-	if (currentTracker) {
+	if (currentTracker || trackerStack.length) {
 		trackerStack.push(currentTracker)
 	}
 
@@ -324,6 +354,11 @@ export class DependencyTracker {
 	 * it will get values by dynamic properties and affect performance.
 	 */
 	makeSnapshot(): any[] {
+		return runUntracked(() => this.readSnapshot())
+	}
+
+	/** Reading an accessor for comparison must not subscribe an enclosing computed. */
+	private readSnapshot() {
 		let values: any[] = []
 
 		for (let [dep, prop] of this.dependencies.flatEntries()) {
@@ -344,6 +379,11 @@ export class DependencyTracker {
 
 	/** Compare whether dependency values have changed from a previously computed snapshot. */
 	compareSnapshot(oldValues: any[]): boolean {
+		return runUntracked(() => this.snapshotChanged(oldValues))
+	}
+
+	/** Compare the same dependencies without re-running the original computation. */
+	private snapshotChanged(oldValues: any[]) {
 		let index = 0
 
 		// Important notes:

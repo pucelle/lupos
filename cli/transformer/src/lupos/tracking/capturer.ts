@@ -198,6 +198,26 @@ export class TrackingCapturer {
 		}
 	}
 
+	/** Capture independent receiver keys without constructing a destructuring path. */
+	captureReceiver(node: ts.PropertyAccessExpression | ts.ElementAccessExpression, type: 'get' | 'set', keys?: readonly string[]) {
+		let optional = !!node.questionDotToken
+		if (!keys) {
+			this.captureKey(node, type, node.expression, '', optional)
+		}
+		else {
+			for (let key of keys) {
+				this.captureKey(node, type, node.expression, key, optional)
+			}
+		}
+	}
+
+	/** Record one dependency, including the common whole-object case. */
+	captureKey(node: ts.Expression, type: 'get' | 'set', exp: ts.Expression, key: CapturedItem['key'], optional: boolean) {
+		this.active = true
+		this.addCaptureType(type)
+		this.latestCaptured.items.push({node, type, exp, key, optional, referencedAtInternal: false})
+	}
+
 	/** Capture a node. */
 	capture(
 		rawNode: ts.Expression,
@@ -206,22 +226,9 @@ export class TrackingCapturer {
 		keys: (string | number | ts.Expression)[],
 		optional: boolean
 	) {
-		this.active = true
-		this.addCaptureType(type)
-
 		for (let i = 0; i < keys.length; i++) {
 			let key = keys[i]
-
-			let item: CapturedItem = {
-				node: rawNode,
-				type,
-				exp,
-				key,
-				optional,
-				referencedAtInternal: false,
-			}
-
-			this.latestCaptured.items.push(item)
+			this.captureKey(rawNode, type, exp, key, optional)
 
 			if (i < keys.length - 1) {
 				exp = Packer.createAccessNode(exp, key, optional)
@@ -396,12 +403,24 @@ export class TrackingCapturer {
 	/** Check captured and reference if needs. */
 	private checkReferences() {
 		for (let group of this.captured) {
+			let previous: CapturedItem | undefined
+
 			for (let item of group.items) {
 				if (LogicalAssignment.matches(item)) {
 					item.referencedAtInternal = true
+					previous = undefined
 					continue
 				}
 
+				// Adjacent named keys of one invocation share the same evaluation point.
+				if (previous && previous.node === item.node && previous.exp === item.exp
+					&& previous.type === item.type && typeof item.key === 'string'
+				) {
+					item.referencedAtInternal = previous.referencedAtInternal
+					continue
+				}
+
+				previous = typeof item.key === 'string' ? item : undefined
 				if (!TrackingReferences.referenceGetter(item)) {
 					TrackingReferences.mayReferenceExp(item.exp, group.toNode, this.area)
 				}

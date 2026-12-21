@@ -17,9 +17,10 @@ interface MirrorProgramSetup {
 	releaseOldProgram: () => void
 }
 
-/** Builder programs require a stable version on every source file. */
-interface VersionedSourceFile extends ts.SourceFile {
+/** TypeScript's incremental builder compares the original host file behind package redirects. */
+interface BuilderSourceFile extends ts.SourceFile {
 	version?: string
+	redirectInfo?: {unredirected: ts.SourceFile}
 }
 
 
@@ -163,7 +164,9 @@ function createMirrorProgramSetup(
 
 			// Files without mirrors keep the SourceFile owned by the original Program,
 			// avoiding a second parse of ordinary TypeScript and declaration files.
-			let sourceFile = original
+			// Program-owned redirects must be recreated by the new builder from the original file.
+			let sourceFile = (original as BuilderSourceFile | undefined)?.redirectInfo?.unredirected
+				?? original
 				?? realHost.getSourceFile(fileName, languageVersion, onError, shouldCreateNewSourceFile)
 
 			if (requireSourceVersions && sourceFile) {
@@ -216,7 +219,7 @@ function createMirrorProgramSetup(
  * The immutable source text is a naturally stable version across revisions.
  */
 function setSourceVersion(sourceFile: ts.SourceFile, version: string) {
-	let versionedSource = sourceFile as VersionedSourceFile
+	let versionedSource = sourceFile as BuilderSourceFile
 	versionedSource.version ??= version
 }
 

@@ -1,6 +1,6 @@
 import ts from 'typescript'
 import {CompilerDiagnosticModifier, TransformerExtras} from '../../../compiler/out/patch'
-import {helperOfContext, TemplateSlotPlaceholder, setFingerPrintSalt} from '../lupos-ts-module'
+import {helperOfContext, TemplateSlotPlaceholder} from '../lupos-ts-module'
 import {createTransformSessionStateKey, TransformSession} from './transform-session'
 import {createTemplateTypeQuery} from '../mirror-provider/template-type-query'
 
@@ -51,7 +51,6 @@ export function setTransformContext(context: ts.TransformationContext, extras: T
 /** After entering each source file. */
 export function createTransformSession(file: ts.SourceFile): TransformSession {
 	transformSession = new TransformSession(file)
-	setFingerPrintSalt(file.fileName)
 
 	return transformSession
 }

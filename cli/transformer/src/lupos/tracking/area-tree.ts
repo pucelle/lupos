@@ -105,6 +105,56 @@ export interface TrackingAreaTargetPosition{
 }
 
 
+/** Fixed syntax roles, indexed once for every source file. */
+const OWN_AREA_TYPES = createAreaTypes()
+
+/** Only these parents give a child a distinct execution boundary. */
+const HAS_CHILD_ROLES = new Uint8Array(ts.SyntaxKind.Count)
+
+for (let kind of [
+	ts.SyntaxKind.IfStatement, ts.SyntaxKind.ConditionalExpression, ts.SyntaxKind.BinaryExpression,
+	ts.SyntaxKind.ForStatement, ts.SyntaxKind.ForOfStatement, ts.SyntaxKind.ForInStatement,
+	ts.SyntaxKind.WhileStatement, ts.SyntaxKind.DoStatement, ts.SyntaxKind.SwitchStatement,
+	ts.SyntaxKind.CaseClause, ts.SyntaxKind.TemplateSpan, ts.SyntaxKind.CallExpression,
+	ts.SyntaxKind.SpreadElement, ts.SyntaxKind.ElementAccessExpression, ts.SyntaxKind.ArrowFunction,
+]) {
+	HAS_CHILD_ROLES[kind] = 1
+}
+
+
+/** Keep only context-independent flags in the table. */
+function createAreaTypes() {
+	let types = new Uint32Array(ts.SyntaxKind.Count)
+	let mask = TrackingAreaTypeMask
+	let kind = ts.SyntaxKind
+	
+	types[kind.SourceFile] = mask.SourceFile
+	types[kind.ClassDeclaration] = types[kind.ClassExpression] = mask.Class
+	types[kind.IfStatement] = types[kind.ConditionalExpression] = mask.Conditional
+	types[kind.SwitchStatement] = mask.Switch
+	types[kind.CaseClause] = types[kind.DefaultClause] = mask.CaseDefault
+
+	for (let key of [
+		kind.MethodDeclaration, kind.MethodSignature, kind.FunctionDeclaration, kind.FunctionExpression,
+		kind.SetAccessor, kind.GetAccessor, kind.Constructor, kind.ArrowFunction,
+	]) {
+		types[key] = mask.FunctionLike
+	}
+
+	for (let key of [kind.ForOfStatement, kind.ForInStatement, kind.ForStatement, kind.WhileStatement, kind.DoStatement]) {
+		types[key] = mask.Iteration
+	}
+
+	for (let key = 0; key < types.length; key++) {
+		if (TrackingHelper.FLOW_BY_KIND[key]) {
+			types[key] |= mask.FlowInterruption
+		}
+	}
+
+	return types
+}
+
+
 export namespace TrackingAreaTree {
 
 	/** Add a template-specific area type without allocating a map in ordinary files. */
@@ -133,70 +183,26 @@ export namespace TrackingAreaTree {
 		return !!type
 	}
 
-	/** Combine the node's own role with the role assigned by its parent and template. */
+	/** Test contextual roles only on the syntax kinds that can carry them. */
 	function checkType(node: ts.Node, state: TrackingTraversal): TrackingAreaTypeMask | 0 {
-		let type = ownType(node) | (state.additionalTypes?.get(node) ?? 0)
-		if (node.parent) {
+		let kind = node.kind
+		let type = OWN_AREA_TYPES[kind]
+		if (type === TrackingAreaTypeMask.FunctionLike && kind !== ts.SyntaxKind.SetAccessor) {
+			if (transformContext.helper.isInstantlyRunFunction(node as ts.FunctionLikeDeclaration)
+				|| TrackingPatch.isForceInstantlyRun(node)
+			) {
+				type |= TrackingAreaTypeMask.InstantlyRunFunction
+			}
+		}
+		else if (kind === ts.SyntaxKind.BinaryExpression && isShortCircuit((node as ts.BinaryExpression).operatorToken.kind)) {
+			type |= TrackingAreaTypeMask.Conditional
+		}
+
+		if (node.parent && HAS_CHILD_ROLES[node.parent.kind]) {
 			type |= childType(node)
 		}
 
-		if (TrackingHelper.getFlowInterruptionType(node)) {
-			type |= TrackingAreaTypeMask.FlowInterruption
-		}
-
-		return type
-	}
-
-	/** Classify only the syntax kinds that establish tracking areas. */
-	function ownType(node: ts.Node) {
-		switch (node.kind) {
-			case ts.SyntaxKind.SourceFile:
-				return TrackingAreaTypeMask.SourceFile
-
-			case ts.SyntaxKind.ClassDeclaration:
-			case ts.SyntaxKind.ClassExpression:
-				return TrackingAreaTypeMask.Class
-
-			case ts.SyntaxKind.SetAccessor:
-				return TrackingAreaTypeMask.FunctionLike
-
-			case ts.SyntaxKind.MethodDeclaration:
-			case ts.SyntaxKind.MethodSignature:
-			case ts.SyntaxKind.FunctionDeclaration:
-			case ts.SyntaxKind.FunctionExpression:
-			case ts.SyntaxKind.GetAccessor:
-			case ts.SyntaxKind.Constructor:
-			case ts.SyntaxKind.ArrowFunction:
-				if (transformContext.helper.isInstantlyRunFunction(node as ts.FunctionLikeDeclaration)
-					|| TrackingPatch.isForceInstantlyRun(node)
-				) {
-					return TrackingAreaTypeMask.FunctionLike | TrackingAreaTypeMask.InstantlyRunFunction
-				}
-				return TrackingAreaTypeMask.FunctionLike
-
-			case ts.SyntaxKind.IfStatement:
-			case ts.SyntaxKind.ConditionalExpression:
-				return TrackingAreaTypeMask.Conditional
-
-			case ts.SyntaxKind.BinaryExpression:
-				return isShortCircuit((node as ts.BinaryExpression).operatorToken.kind) ? TrackingAreaTypeMask.Conditional : 0
-
-			case ts.SyntaxKind.SwitchStatement:
-				return TrackingAreaTypeMask.Switch
-
-			case ts.SyntaxKind.CaseClause:
-			case ts.SyntaxKind.DefaultClause:
-				return TrackingAreaTypeMask.CaseDefault
-
-			case ts.SyntaxKind.ForOfStatement:
-			case ts.SyntaxKind.ForInStatement:
-			case ts.SyntaxKind.ForStatement:
-			case ts.SyntaxKind.WhileStatement:
-			case ts.SyntaxKind.DoStatement:
-				return TrackingAreaTypeMask.Iteration
-		}
-
-		return 0
+		return type | (state.additionalTypes?.get(node) ?? 0)
 	}
 
 	/** These operators evaluate the right operand conditionally. */
@@ -209,6 +215,9 @@ export namespace TrackingAreaTree {
 	/** A child can have a separate execution boundary from its enclosing expression. */
 	function childType(node: ts.Node) {
 		switch (node.parent.kind) {
+			case ts.SyntaxKind.ArrowFunction:
+				return TrackingHelper.isImplicitReturn(node) ? TrackingAreaTypeMask.FlowInterruption : 0
+
 			case ts.SyntaxKind.IfStatement: {
 				let parent = node.parent as ts.IfStatement
 				if (node === parent.expression) {

@@ -28,31 +28,23 @@ export enum FlowInterruptionTypeMask {
 
 
 export namespace TrackingHelper {
-		
-	/** 
-	 * Get flow interruption type,
-	 * it represents whether flow was interrupted be `return` with content,
-	 * `yield`, `await`, or arrow function with implicit returning.
-	 */
-	export function getFlowInterruptionType(node: ts.Node): FlowInterruptionTypeMask | 0 {
-		if (node.parent?.kind === ts.SyntaxKind.ArrowFunction
-			&& node === (node.parent as ts.ArrowFunction).body && !ts.isBlock(node)
-		) {
-			return FlowInterruptionTypeMask.Return
-		}
 
-		switch (node.kind) {
-			case ts.SyntaxKind.ReturnStatement:
-				return FlowInterruptionTypeMask.Return
-			case ts.SyntaxKind.BreakStatement:
-			case ts.SyntaxKind.ContinueStatement:
-				return FlowInterruptionTypeMask.BreakLike
-			case ts.SyntaxKind.YieldExpression:
-				return FlowInterruptionTypeMask.Yield
-			case ts.SyntaxKind.AwaitExpression:
-				return FlowInterruptionTypeMask.Await
-			default:
-				return 0
-		}
+	/** Fixed flow markers shared by area classification and capture. */
+	export const FLOW_BY_KIND = new Uint8Array(ts.SyntaxKind.Count)
+	
+	FLOW_BY_KIND[ts.SyntaxKind.ReturnStatement] = FlowInterruptionTypeMask.Return
+	FLOW_BY_KIND[ts.SyntaxKind.BreakStatement] = FLOW_BY_KIND[ts.SyntaxKind.ContinueStatement] = FlowInterruptionTypeMask.BreakLike
+	FLOW_BY_KIND[ts.SyntaxKind.YieldExpression] = FlowInterruptionTypeMask.Yield
+	FLOW_BY_KIND[ts.SyntaxKind.AwaitExpression] = FlowInterruptionTypeMask.Await
+
+	/** An expression-bodied arrow implicitly returns its body. */
+	export function isImplicitReturn(node: ts.Node): boolean {
+		return node.parent?.kind === ts.SyntaxKind.ArrowFunction
+			&& node === (node.parent as ts.ArrowFunction).body && !ts.isBlock(node)
+	}
+
+	/** Implicit returns take precedence, including an arrow whose body is an await. */
+	export function getFlowInterruptionType(node: ts.Node): FlowInterruptionTypeMask | 0 {
+		return isImplicitReturn(node) ? FlowInterruptionTypeMask.Return : FLOW_BY_KIND[node.kind]
 	}
 }

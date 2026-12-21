@@ -10,6 +10,28 @@ import {TrackingPatch} from './patch'
 import {FlowInterruptionTypeMask} from './helper'
 import {getArgumentTracking, getParameterPlan} from './arguments'
 import {AccessNode} from '../../lupos-ts-module'
+import {MethodTrackingFlags} from '../../lupos-ts-module/helper/method-tracking'
+
+
+/** A node can introduce its own dependency and also be an argument of a parent operation. */
+const OWN_CAPTURE = new Uint8Array(ts.SyntaxKind.Count)
+const PARENT_CAPTURE = new Uint8Array(ts.SyntaxKind.Count)
+
+for (let kind of [
+	ts.SyntaxKind.PropertyAccessExpression, ts.SyntaxKind.ElementAccessExpression,
+	ts.SyntaxKind.VariableDeclaration, ts.SyntaxKind.CallExpression, ts.SyntaxKind.NewExpression,
+	ts.SyntaxKind.BinaryExpression, ts.SyntaxKind.PrefixUnaryExpression,
+	ts.SyntaxKind.PostfixUnaryExpression, ts.SyntaxKind.DeleteExpression,
+]) {
+	OWN_CAPTURE[kind] = 1
+}
+
+for (let kind of [
+	ts.SyntaxKind.ElementAccessExpression, ts.SyntaxKind.CallExpression,
+	ts.SyntaxKind.SpreadElement, ts.SyntaxKind.SpreadAssignment, ts.SyntaxKind.ForOfStatement,
+]) {
+	PARENT_CAPTURE[kind] = 1
+}
 
 
 /** 
@@ -137,8 +159,14 @@ export class TrackingArea {
 			return
 		}
 
-		this.visitOwnNode(rawNode)
-		this.visitParentContext(rawNode)
+		if (OWN_CAPTURE[rawNode.kind]) {
+			this.visitOwnNode(rawNode)
+		}
+
+		if (rawNode.parent && PARENT_CAPTURE[rawNode.parent.kind]) {
+			this.visitParentContext(rawNode)
+		}
+
 		if (custom) {
 			this.visitCustomTracking(custom)
 		}
@@ -182,9 +210,20 @@ export class TrackingArea {
 			return
 		}
 
-		let type = transformContext.helper.access.getElementsAccessType(node)
-		if (type) {
-			this.mayAddTracking(node, type, node.expression, [''], !!node.questionDotToken)
+		let effects = transformContext.helper.access.getElementsAccess(node)
+		if (effects) {
+			let get = read && (effects.flags & MethodTrackingFlags.Read)
+			let set = (effects.flags & MethodTrackingFlags.Write) && this.canCaptureSet(node)
+			if ((!get && !set) || !ObservedChecker.getElementsObserved(node.expression)) {
+				return
+			}
+
+			if (get) {
+				this.capturer.captureReceiver(node, 'get', effects.reads)
+			}
+			if (set) {
+				this.capturer.captureReceiver(node, 'set', effects.writes)
+			}
 		}
 		else if (read && !ts.isElementAccessChain(node) && !transformContext.helper.assign.isWithinAssignmentTo(node)) {
 			this.mayAddAccessTracking(node, 'get')
@@ -338,7 +377,7 @@ export class TrackingArea {
 		let allowed = type === 'get' ? this.canCaptureGet() : this.canCaptureSet(rawNode)
 		if (allowed && ObservedChecker.getSelfObserved(rawNode)) {
 			let {exp, key, optional} = transformContext.helper.access.getAccessParts(rawNode)
-			this.capturer.capture(rawNode, type, exp, [key], optional)
+			this.capturer.captureKey(rawNode, type, exp, key, optional)
 		}
 	}
 

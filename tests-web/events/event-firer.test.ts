@@ -45,3 +45,23 @@ describe('Test EventFirer', () => {
 		expect(e.hasListenerType('name_2')).toEqual(false)
 	})
 })
+
+describe('EventFirer.onMany', () => {
+	it('disposes only its own registrations even for identical callbacks', () => {
+		let events = new EventFirer<{start(value: number): void, end(): void}>()
+		let scope = {}
+		let start = vi.fn()
+		let end = vi.fn()
+		events.on('start', start, scope)
+		let dispose = events.onMany({start, end}, scope)
+		events.fire('start', 1)
+		expect(start.mock.contexts).toEqual([scope, scope])
+
+		dispose()
+		dispose()
+		events.fire('start', 2)
+		events.fire('end')
+		expect(start.mock.calls).toEqual([[1], [1], [2]])
+		expect(end).not.toHaveBeenCalled()
+	})
+})

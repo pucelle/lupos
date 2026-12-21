@@ -490,18 +490,7 @@ export class TreeOutputHandler {
 		// `parts` part, list of all parts.
 		let partsNode: ts.PropertyAssignment | null = null
 		if (parts.length > 0) {
-			let partExp: ts.Expression = transformContext.factory.createArrayLiteralExpression(
-				parts.map(part => transformContext.factory.createArrayLiteralExpression([
-					transformContext.factory.createIdentifier(part.name),
-					transformContext.factory.createNumericLiteral(part.position)
-				], false)),
-				true
-			)
-
-			partsNode = transformContext.factory.createPropertyAssignment(
-				transformContext.factory.createIdentifier('parts'),
-				partExp
-			)
+			partsNode = transformContext.factory.createPropertyAssignment('parts', this.outputParts(parts))
 		}
 
 		return transformContext.factory.createObjectLiteralExpression(
@@ -519,6 +508,30 @@ export class TreeOutputHandler {
 			],
 			true
 		)
+	}
+
+	/** Preserve binding order inside each group, including forwarded slots. */
+	private outputParts(parts: Part[]): ts.ArrayLiteralExpression {
+		let factory = transformContext.factory
+		parts.sort((a, b) => a.node === b.node ? a.type - b.type : 0)
+
+		return factory.createArrayLiteralExpression(parts.map(part => {
+			let value: ts.Expression = factory.createIdentifier(part.name)
+
+			if (part.children) {
+				Modifier.addImport('RestSlotPart', 'lupos.html')
+				let range = TemplateSlotPlaceholder.isDynamicComponent(part.node.tagName!)
+					? 'contentRange'
+					: '$restSlotRange'
+
+				value = factory.createNewExpression(factory.createIdentifier('RestSlotPart'), undefined, [
+					factory.createPropertyAccessExpression(value, range),
+					this.outputParts(part.children),
+				])
+			}
+
+			return factory.createArrayLiteralExpression([value, factory.createNumericLiteral(part.position)])
+		}), true)
 	}
 
 	/** Output parameters `(?$values)` of update function. */

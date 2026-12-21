@@ -16,6 +16,10 @@ interface ObservedCheckerState {
 	declarations: WeakMap<ts.Declaration, ObservedState>
 }
 
+/** Declaration-only facts shared by accesses resolved in the same program. */
+const fieldTracking = new WeakMap<ts.Program, WeakMap<readonly ts.Declaration[], boolean>>()
+
+
 /** Keep recursive observation caches local to one transformed file. */
 const getState = defineSessionState<ObservedCheckerState>('ObservedChecker', () => ({
 	self: new WeakMap(),
@@ -73,18 +77,33 @@ export namespace ObservedChecker {
 			return null
 		}
 
-		let declarations = helper.symbol.resolveDeclarations(rawNode)
-		if (!declarations && ts.isElementAccessExpression(rawNode)
-			&& ts.isStringLiteralLike(rawNode.argumentExpression)
-		) {
-			declarations = helper.symbol.resolveDeclarations(rawNode.argumentExpression)
-		}
+		let declarations = helper.access.resolveAccessDeclarations(rawNode)
 		let decl = declarations?.[0]
 		if (decl && (helper.isMethodLike(decl) || helper.symbol.isOfTypescriptLib(rawNode, decl))) {
 			return null
 		}
 
 		return declarations
+	}
+
+	/** A union may combine tracked and untracked fields. Cache the complete declaration list. */
+	function allowsFieldTracking(declarations: readonly ts.Declaration[]) {
+		let program = transformContext.program
+		let cache = fieldTracking.get(program)
+		if (!cache) {
+			cache = new WeakMap()
+			fieldTracking.set(program, cache)
+		}
+
+		let allowed = cache.get(declarations)
+		if (allowed === undefined) {
+			let decl = declarations[0]
+			allowed = !isUntrackedProperty(declarations)
+				&& (!decl || !ts.isAccessor(decl) || transformContext.helper.deco.getFirstName(decl) === 'computed')
+			cache.set(declarations, allowed)
+		}
+
+		return allowed
 	}
 
 	function computeSelfObserved(rawNode: ts.Node): boolean | null {
@@ -100,22 +119,11 @@ export namespace ObservedChecker {
 		}
 
 		let declarations = getObservableDeclarations(rawNode)
-		if (declarations === null || isUntrackedProperty(declarations)) {
+		if (declarations === null || declarations && !allowsFieldTracking(declarations)) {
 			return false
 		}
 
 		let decl = declarations?.[0]
-
-		// Ignores get and set accessors, because getter or setter
-		// include tracking logics in access body.
-		// But `@computed` decorated will continue, because it's
-		// content get cached after get computed.
-		if (decl && ts.isAccessor(decl)) {
-			let decoNameBeComputed = transformContext.helper.deco.getFirstName(decl) === 'computed'
-			if (!decoNameBeComputed) {
-				return false
-			}
-		}
 
 		// Receiver readonly state can differ between accesses to the same declaration.
 		if (transformContext.helper.types.isReadonly(rawNode, declarations)) {
@@ -124,10 +132,9 @@ export namespace ObservedChecker {
 
 		// Take `node = string[0]` as example, exp is `string`.
 		let exp = rawNode.expression
-		let expType = transformContext.helper.types.typeChecker.getTypeAtLocation(exp)
 
 		// Visiting like string index will not get observed.
-		if (transformContext.helper.types.isValueType(expType)) {
+		if (transformContext.helper.types.isValueExpression(exp)) {
 			return false
 		}
 
@@ -902,10 +909,9 @@ export namespace ObservedChecker {
 
 		// Take type, e.g., for `node = a.b.c`, exp is `a.b`.
 		let exp = rawNode.expression
-		let expType = transformContext.helper.types.typeChecker.getTypeAtLocation(exp)
 
 		// Visiting like string index will not get observed.
-		if (transformContext.helper.types.isValueType(expType)) {
+		if (transformContext.helper.types.isValueExpression(exp)) {
 			return false
 		}
 

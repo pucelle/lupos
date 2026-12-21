@@ -32,32 +32,42 @@ export class EventFirer<E = any> {
 
 	private eventListenerMap: InternalListMap<string, EventListenerItem> = new InternalListMap()
 
-	/** 
-	 * Bind event listener.
-	 * Can specify `scope` to identify listener, and will pass it to listener handler.
-	 */
-	on<T extends keyof E>(type: T, handler: E[T], scope: any = null) {
-		for (let subType of [type]) {
-			this.eventListenerMap.add(subType as string, {
-				handler,
-				scope,
-				once: false,
-			})
+	/** Register a handler with its receiver. */
+	on<T extends keyof E>(type: T, handler: E[T], scope: unknown = null) {
+		this.addListenerItem(type, handler, scope, false)
+	}
+
+	/** Register a handler that is removed before its first invocation. */
+	once<T extends keyof E>(type: T, handler: E[T], scope: unknown = null) {
+		this.addListenerItem(type, handler, scope, true)
+	}
+
+	/** Register multiple events and return a disposer to these registrations. */
+	onMany(handlers: Partial<E>, scope: unknown = null): () => void {
+		let items: [string, EventListenerItem][] = []
+
+		for (let type of Object.keys(handlers) as (keyof E & string)[]) {
+			let handler = handlers[type]
+			if (handler !== undefined) {
+				items.push([type, this.addListenerItem(type, handler, scope, false)])
+			}
+		}
+
+		return () => {
+			for (let [type, item] of items) {
+				this.eventListenerMap.delete(type, item)
+			}
+
+			items.length = 0
 		}
 	}
 
-	/** 
-	 * Bind event listener, trigger for only once.
-	 * Can specify `scope` to identify listener, and will pass it to listener handler.
-	 */
-	once<T extends keyof E>(type: T, handler: E[T], scope: any = null) {
-		for (let subType of [type]) {
-			this.eventListenerMap.add(subType as string, {
-				handler: handler,
-				scope,
-				once: true,
-			})
-		}
+	/** Register one listener item. */
+	private addListenerItem<T extends keyof E>(type: T, handler: E[T], scope: unknown, once: boolean) {
+		let item = {handler, scope, once}
+		this.eventListenerMap.add(type as string, item)
+
+		return item
 	}
 
 	/** 

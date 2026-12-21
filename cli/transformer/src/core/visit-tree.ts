@@ -1,6 +1,5 @@
 import ts from 'typescript'
 import {defineSessionState, transformContext} from './global'
-import {defineSourceFilePrepass} from './source-file-prepass'
 
 
 /** Index the original tree once for containment and execution-order checks. */
@@ -13,17 +12,9 @@ export namespace VisitTree {
 		children: new Map<ts.Node, ts.Node[]>(),
 	}))
 
-	/** Reserve one slot per node in preorder. */
-	export function toChild(node: ts.Node, index: number) {
-		let {indices, ends} = getState()
-		indices.set(node, index)
-		ends.push(index)
-	}
-
-	/** Close the inclusive interval when the last descendant has been visited. */
-	export function toParent(index: number) {
-		let {ends} = getState()
-		ends[index] = ends.length - 1
+	/** Bind the preorder index to this file for the duration of the shared prepass. */
+	export function getIndexState() {
+		return getState()
 	}
 
 	/** Return the first original child without collecting its siblings. */
@@ -176,8 +167,3 @@ export namespace VisitTree {
 		return isPrecedingOfInRunOrder(rawNode1, rawNode2)
 	}
 }
-
-defineSourceFilePrepass({
-	enter: VisitTree.toChild,
-	leave: (_, index) => VisitTree.toParent(index),
-})

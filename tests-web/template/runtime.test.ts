@@ -73,14 +73,14 @@ describe('Shared template runtime', () => {
 		}
 
 		items.push(2)
-		expect(html.renderItems(() => true).results).toEqual([2])
-		paint.commit(paint.renderItems(() => true).keys)
+		expect(html.renderItems().results).toEqual([2])
+		paint.commit(paint.renderItems().keys)
 		paint.updateRenderFn((item, index) => item + index)
-		let rendered = paint.renderItems(() => true)
+		let rendered = paint.renderItems()
 		expect(rendered.results).toEqual([2, 3])
 		expect(paint.getEdits(rendered.keys)).toBeNull()
 		paint.updateKey(item => item)
-		expect(() => paint.renderItems(() => true)).toThrow('Duplicate key')
+		expect(() => paint.renderItems()).toThrow('Duplicate key')
 	})
 
 	test('replacing A with B and back to A settles once and ignores the stale rejection', async () => {

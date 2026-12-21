@@ -52,4 +52,20 @@ async function compileTracking(t, name) {
 	return import(pathToFileURL(file).href)
 }
 
-module.exports = {repositoryRoot, compile, compileTracking}
+/** Compile one fixture in isolation so its consumer resolves only the emitted declarations. */
+function compileEntry(root, name, source, options) {
+	fs.writeFileSync(path.join(root, name + '.ts'), source)
+	fs.writeFileSync(path.join(root, 'tsconfig.json'), JSON.stringify({
+		compilerOptions: {
+			target: 'ES2024', module: 'ESNext', moduleResolution: 'Bundler',
+			strict: true, skipLibCheck: true, ...options,
+		},
+		files: [name + '.ts'],
+	}))
+
+	let result = compile(root)
+	assert.equal(result.status, 0, result.output)
+}
+
+
+module.exports = {repositoryRoot, compile, compileEntry, compileTracking}

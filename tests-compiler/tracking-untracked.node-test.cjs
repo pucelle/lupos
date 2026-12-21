@@ -2,7 +2,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const test = require('node:test')
-const {compile, compileTracking, repositoryRoot} = require('./compiler-test-helpers.cjs')
+const {compileEntry, compileTracking, repositoryRoot} = require('./compiler-test-helpers.cjs')
 
 
 /** Verify emitted reads and writes against the actual tracker. */
@@ -34,22 +34,7 @@ test('untracked metadata survives declaration-only emission', t => {
 	let root = fs.mkdtempSync(path.join(repositoryRoot, '.compiler-untracked-'))
 	t.after(() => fs.rmSync(root, {recursive: true, force: true}))
 
-	/** Compile one project with its own root file. */
-	function build(name, source, options) {
-		fs.writeFileSync(path.join(root, name + '.ts'), source)
-		fs.writeFileSync(path.join(root, 'tsconfig.json'), JSON.stringify({
-			compilerOptions: {
-				target: 'ES2024', module: 'ESNext', moduleResolution: 'Bundler',
-				strict: true, skipLibCheck: true, ...options,
-			},
-			files: [name + '.ts'],
-		}))
-
-		let result = compile(root)
-		assert.equal(result.status, 0, result.output)
-	}
-
-	build('model', `
+	compileEntry(root, 'model', `
 		import {Observed, untracked} from 'lupos'
 		export class Model implements Observed {
 			/** Existing documentation. */
@@ -63,7 +48,7 @@ test('untracked metadata survives declaration-only emission', t => {
 	assert.match(declaration, /@untracked/)
 	assert.match(declaration, /Existing documentation/)
 
-	build('consumer', `
+	compileEntry(root, 'consumer', `
 		import type {Model} from './lib/model'
 		export function read(model: Model) {
 			return model.ignored + model.active

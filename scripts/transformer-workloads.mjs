@@ -17,7 +17,9 @@ const PROJECTS = {
 	'ff-uix': '../ff-uix',
 }
 const SIZES = [16, 64, 192]
-const ACCESS_CASES = ['collections', 'calls', 'locals', 'manual', 'assignments']
+export const RECEIVER_CASES = ['read', 'write', 'mixed', 'keyed', 'declaration', 'untracked']
+	.map(kind => 'receivers-' + kind + '-192')
+const ACCESS_CASES = ['collections', 'receivers', 'calls', 'locals', 'manual', 'assignments']
 const CASES = ['plain', 'fields', 'repeated', 'chains', 'conditions', 'loops', 'methods', 'classes', 'html', 'paint', 'mixed']
 export const DIRECTORY = resolve('.compiler-profiles')
 
@@ -26,7 +28,7 @@ export const DIRECTORY = resolve('.compiler-profiles')
 export function runCases(url, mode, flags = []) {
 	let name = process.argv.find(arg => arg.startsWith('--case='))?.slice(7)
 	let cases = [...Object.keys(PROJECTS), ...CASES.flatMap(kind => SIZES.map(n => kind + '-' + n))]
-	cases.push(...ACCESS_CASES.map(kind => kind + '-192'))
+	cases.push(...RECEIVER_CASES, ...ACCESS_CASES.map(kind => kind + '-192'))
 
 	if (name) {
 
@@ -125,7 +127,9 @@ function project(directory) {
 
 /** Keep each size independent, including any mirror program built by the transformer. */
 function synthetic(id) {
-	let [kind, size] = id.split('-')
+	let parts = id.split('-')
+	let size = parts.pop()
+	let kind = parts.join('-')
 	let source = sourceFor(kind, Number(size))
 	let file = resolve('transformer-workload.ts').replaceAll('\\', '/')
 	let paint = resolve('../lupos.paint/out/index.d.ts')
@@ -144,8 +148,19 @@ function synthetic(id) {
 	let host = ts.createCompilerHost(options)
 	let read = host.readFile
 	let exists = host.fileExists
-	host.readFile = path => path.replaceAll('\\', '/') === file ? source : read(path)
-	host.fileExists = path => path.replaceAll('\\', '/') === file || exists(path)
+	let sources = new Map([[file, source]])
+	if (kind === 'receivers-declaration') {
+		sources.set(resolve('receiver-model.d.ts').replaceAll('\\', '/'), [
+			'/** @trackMethods */',
+			'export declare class Model {',
+			'read(): number',
+			'/** @writes */',
+			'write(): void',
+			'}',
+		].join('\n'))
+	}
+	host.readFile = path => sources.get(path.replaceAll('\\', '/')) ?? read(path)
+	host.fileExists = path => sources.has(path.replaceAll('\\', '/')) || exists(path)
 	return ts.createProgram([file], options, host)
 }
 
@@ -173,9 +188,31 @@ function sourceFor(kind, size) {
 		return lines.join('\n') + '\n}'
 	}
 
+	if (kind.startsWith('receivers-')) {
+		let method = kind === 'receivers-write' ? 'this.model.write()'
+			: kind === 'receivers-mixed' ? 'let v = this.model.read(); this.model.write(); return v'
+			: 'return this.model.read()'
+		let marker = kind === 'receivers-keyed' ? "@reads('x', 'y')"
+			: kind === 'receivers-untracked' ? '@untracked' : ''
+		let model = kind === 'receivers-declaration' ? "import {Model} from './receiver-model'"
+			: '@trackMethods class Model {x=0; y=1; ' + marker + ' read() {return this.x + this.y} @writes write() {this.x++}}'
+		return [
+			"import {Observed, trackMethods, writes, reads, untracked} from 'lupos'",
+			model,
+			'export class View implements Observed {model = new Model()',
+			repeat(i => 'm' + i + '() {' + method + '}'),
+			'}',
+		].join('\n')
+	}
+
 	let fields = 'x = 1'
 	let body
 	switch (kind) {
+		case 'receivers':
+			return "import {Observed, trackMethods, writes} from 'lupos'\n"
+				+ '@trackMethods class Model {read() {return 1} @writes write() {}}\n'
+				+ 'export class View implements Observed {model = new Model()\n'
+				+ repeat(i => 'm' + i + '() {let v = this.model.read(); this.model.write(); return v}') + '}'
 		case 'collections':
 			fields = 'items = new Map<number, number>()'
 			body = repeat(i => 'sum += this.items.get(' + i + ') ?? 0')
@@ -225,7 +262,7 @@ function sourceFor(kind, size) {
 
 
 /** Use the same in-memory sink and JS-only emission for TypeScript and Lupos. */
-export function emit(program, transform, capture) {
+export function emit(program, transform, capture, onOutput) {
 	let extras = {
 		program: {getProgram: () => program},
 		compileToESM: false,
@@ -252,6 +289,7 @@ export function emit(program, transform, capture) {
 	let result = program.emit(undefined, (name, js) => {
 		if (name.endsWith('.js')) {
 			characters += js.length
+			onOutput?.(name, js)
 		}
 	}, undefined, false, {before})
 	assert.ok(!result.emitSkipped && characters > 0)

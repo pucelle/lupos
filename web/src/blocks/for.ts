@@ -6,7 +6,7 @@ import type {Updatable} from '../types'
 /** Stable identity selector, or item identity for an unkeyed loop. */
 export type ForBlockKey<T> = keyof T | ((item: T) => unknown) | null | undefined
 
-/** Renderer evaluated under the owning loop's dependency tracker. */
+/** Render under the loop's tracker without changing its connection. */
 export type ForBlockRenderFn<T, R> = (item: T, index: number) => R
 
 
@@ -63,7 +63,7 @@ export class ForBlock<T, R> {
 	}
 
 	/** Capture all inputs before mutating any existing entries. */
-	renderItems(isValid: () => boolean) {
+	renderItems() {
 		return runTracked(this.owner, () => {
 			let items: T[]
 
@@ -85,7 +85,7 @@ export class ForBlock<T, R> {
 			}
 
 			return {keys, results}
-		}, isValid)
+		})
 	}
 
 	/** Property selectors are implicit reads that the transformer cannot see. */

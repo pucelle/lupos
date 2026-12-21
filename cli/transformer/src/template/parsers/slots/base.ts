@@ -1,8 +1,8 @@
 import {canReuseValue} from '../../expression'
 import ts from 'typescript'
-import {generateFingerPrint, HTMLAttribute, HTMLNode, HTMLNodeType, TemplatePart, TemplatePartType, TemplateSlotPlaceholder} from '../../../lupos-ts-module'
+import {HTMLAttribute, HTMLNode, HTMLNodeType, TemplatePart, TemplatePartType, TemplateSlotPlaceholder} from '../../../lupos-ts-module'
 import {PartType, TreeParser} from '../tree'
-import {Modifier, DeclarationScopeTree, Packer, Hashing, HashKey, transformContext} from '../../../core'
+import {Modifier, DeclarationScopeTree, Packer, Hashing, HashKey, transformContext, transformSession} from '../../../core'
 import {TemplateParser} from '../template'
 import {SlotPositionType} from '../../../enums'
 import {HTMLNodeHelper, PrecedingPositionStability} from '../../html-syntax'
@@ -425,7 +425,7 @@ export abstract class SlotParserBase {
 
 		// Will always have marker id, so can locate rest nodes from hydration.
 		let comment = new HTMLNode(HTMLNodeType.Comment, -1, -1)
-		comment.markerId = generateFingerPrint()
+		comment.markerId = transformSession.nextMarkerId()
 
 		firstChild.before(comment)
 		firstChild = comment

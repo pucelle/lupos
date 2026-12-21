@@ -125,6 +125,11 @@ class UpdateQueueClass {
 		}
 	}
 
+	/** Whether another queued update must run before observing settled output. */
+	get hasPendingUpdates() {
+		return !this.heap.isEmpty()
+	}
+
 	/** Whether target updatable has been enqueued or is updating. */
 	hasEnqueued(upd: Updatable): boolean {
 		return this.heap.has(upd)

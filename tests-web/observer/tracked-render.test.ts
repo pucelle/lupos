@@ -21,7 +21,25 @@ describe('Template render dependencies', () => {
 		expect(target.willUpdate).not.toHaveBeenCalled()
 	})
 
-	test('a failed or invalid capture retains previous inputs and restores the enclosing tracker', () => {
+	test('a successful capture returns its result and replaces previous inputs', () => {
+		let target = {iid: 1, willUpdate: vi.fn(), update: vi.fn()}
+		let data = {a: 1, b: 2}
+
+		runTracked(target, () => trackGet(data, 'a'))
+		let result = runTracked(target, () => {
+			trackGet(data, 'b')
+			return data.b
+		})
+
+		expect(result).toBe(2)
+		trackSet(data, 'a')
+		expect(target.willUpdate).not.toHaveBeenCalled()
+		trackSet(data, 'b')
+		expect(target.willUpdate).toHaveBeenCalledOnce()
+		untrack(target)
+	})
+
+	test('a failed capture retains previous inputs and restores the enclosing tracker', () => {
 		let outer = {iid: 1, willUpdate: vi.fn(), update: vi.fn()}
 		let inner = {iid: 2, willUpdate: vi.fn(), update: vi.fn()}
 		let data = {a: 1, b: 2, c: 3}
@@ -33,7 +51,6 @@ describe('Template render dependencies', () => {
 				throw new Error('failed')
 			})).toThrow('failed')
 
-			runTracked(inner, () => trackGet(data, 'b'), () => false)
 			trackGet(data, 'c')
 		})
 
