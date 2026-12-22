@@ -1,49 +1,82 @@
 import {MiniHeap} from '../structs'
 import {Updatable} from '../types'
-import {AnimationFrame, promisify} from '../utils'
+import {AnimationFrame, IN_DEV, promisify} from '../utils'
 import {untilBarriersComplete} from './barrier-queue'
 
 
-/** Caches things that need to be update. */
+/** Drain updates already in creation order directly and merge out-of-order arrivals by iid. */
 class UpdateHeap {
-	
-	/** Cache existed callbacks. */
-	private set: Set<Updatable> = new Set()
 
-	/** Dynamically sorted callbacks. */
-	private heap: MiniHeap<Updatable>
+	/** All pending updates, including those added during a flush. */
+	private set = new Set<Updatable>()
 
-	constructor() {
-		this.heap = new MiniHeap(function(a, b) {
-			return a.iid - b.iid
-		})
-	}
+	/** 
+	 * Ordered run of updates awaiting execution.
+	 * At most time, the enqueued items already in order,
+	 * so a batch help to cache the start ordered part of the heap.
+	 * Once batch check fail, will cache at the heap.
+	 */
+	private batch: Updatable[] = []
 
+	/** Index of the next pending update in the run. */
+	private index = 0
+
+	/** Earlier arrivals that must preempt part of the ordered run. */
+	private heap = new MiniHeap<Updatable>((a, b) => a.iid - b.iid)
+
+	/** Whether both sources are empty. */
 	isEmpty() {
-		return this.heap.isEmpty()
+		return this.set.size === 0
 	}
 
+	/** Whether this update is already pending. */
 	has(upd: Updatable): boolean {
 		return this.set.has(upd)
 	}
 
+	/** Append ordered work without heap maintenance. */
 	add(upd: Updatable) {
-		this.heap.add(upd)
+		let batch = this.batch
+		if (!batch.length || !this.index && batch[batch.length - 1].iid <= upd.iid) {
+			batch.push(upd)
+		}
+		else {
+			this.heap.add(upd)
+		}
+
 		this.set.add(upd)
 	}
 
+	/** Compare again after async waits in case earlier work arrived. */
 	getHead(): Updatable {
-		return this.heap.getHead()!
+		let next = this.batch[this.index]
+		let earlier = this.heap.getHead()
+
+		return earlier && (!next || earlier.iid < next.iid) ? earlier : next
 	}
 
-	popHead() {
-		let upd = this.heap.popHead()!
+	/** 
+	 * Reuse a selected head only when no wait or enqueue intervened.
+	 * If already know the 
+	 */
+	popHead(upd = this.getHead()) {
+		if (upd === this.batch[this.index]) {
+			if (++this.index === this.batch.length) {
+				this.batch.length = this.index = 0
+			}
+		}
+		else {
+			this.heap.popHead()
+		}
+
 		this.set.delete(upd)
 		return upd
 	}
 
+	/** Drop all queued work. */
 	clear() {
-		this.set = new Set()
+		this.batch.length = this.index = 0
+		this.set.clear()
 		this.heap.clear()
 	}
 }
@@ -69,8 +102,34 @@ const enum QueueUpdatePhase {
 }
 
 
+/** Maximum updates per target before the queue completes. */
+const MAX_UPDATE_PASSES = 100
+
+
 class UpdateQueueClass {
-		
+
+	/** Development-only execution counts, shared by manual and queued updates. */
+	private updatePasses?: Map<Updatable, number>
+
+	/** @internal Detect reactive feedback before a component renders again. */
+	$checkUpdateLimit(upd: Updatable) {
+		let counts = this.updatePasses ??= new Map<Updatable, number>()
+
+		// A manual update enqueued to avoid the queue end immediately and still active to accept.
+		if ((this.phase === QueueUpdatePhase.NotStarted || this.phase === QueueUpdatePhase.CallingCompleteCallbacks)
+			&& !this.completeCallbacks.length && this.heap.isEmpty()
+		) {
+			this.whenComplete(() => {})
+		}
+
+		let passes = (counts.get(upd) ?? 0) + 1
+		if (passes > MAX_UPDATE_PASSES) {
+			throw new Error('Reactive updates did not settle. Check render dependencies.')
+		}
+
+		counts.set(upd, passes)
+	}
+
 	/** Caches all callbacks in order. */
 	readonly heap: UpdateHeap = new UpdateHeap()
 
@@ -217,7 +276,7 @@ class UpdateQueueClass {
 					await this.waitSeveralTicks()
 				}
 				else {
-					this.heap.popHead()
+					this.heap.popHead(upd)
 					this.updateEach(upd)
 				}
 			}
@@ -243,6 +302,11 @@ class UpdateQueueClass {
 
 			
 			this.phase = QueueUpdatePhase.CallingCompleteCallbacks
+			
+			if (IN_DEV) {
+				this.updatePasses?.clear()
+			}
+
 			let callbacks = this.completeCallbacks
 			this.completeCallbacks = []
 

@@ -65,6 +65,17 @@ async function runtime() {
 
 	let results = {
 		notifications,
+		stable: measure(() => runTracked(observer, () => {
+			for (let i = 0; i < 3; i++) {
+				trackGetOne(reads[i], 'scene')
+				trackGetOne(reads[i], 'world')
+				trackGetOne(reads[i], 'scene')
+			}
+		}), 50000),
+		branch: measure(i => runTracked(observer, () => {
+			trackGetOne(reads[i & 1], 'x')
+			trackGetOne(reads[2], 'y')
+		}), 40000),
 		map32: measure(() => runTracked(observer, () => state.map()), 5000),
 		add32: measure(() => state.add(), 90000),
 	}
