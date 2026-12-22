@@ -46,6 +46,36 @@ describe('Test DependencyTracker', () => {
 		expect(other.willUpdate).toHaveBeenCalledTimes(3)
 	})
 
+	it('preserves key order before expanding a wildcard write', () => {
+		let obj = {}
+		let order: string[] = []
+		for (let [iid, key] of ['a', '', 'b', 'c'].entries()) {
+			let observer = {
+				iid,
+				willUpdate() {
+					order.push(key)
+				},
+				update() {},
+			}
+			runTracked(observer, () => trackGetOne(obj, key))
+		}
+
+		trackSet(obj, 'c', 'b', 'c')
+		expect(order).toEqual(['c', 'b', ''])
+
+		order.length = 0
+		trackSet(obj, 'c', '', 'b')
+		expect(order).toEqual(['c', 'a', '', 'b'])
+
+		order.length = 0
+		trackSet(obj, '', 'c')
+		expect(order).toEqual(['a', '', 'b', 'c'])
+
+		order.length = 0
+		trackSet(obj)
+		expect(order).toEqual([''])
+	})
+
 	it('isolates nested writes and snapshots the current grouped notification', () => {
 		let obj = {}
 		let order: number[] = []
@@ -80,6 +110,50 @@ describe('Test DependencyTracker', () => {
 		trackSetOne(obj, 'x')
 		expect(calls).toBe(1)
 		expect(second.willUpdate).toHaveBeenCalledTimes(1)
+	})
+
+	it('keeps the current notification stable when a callback shrinks a Set to an array', () => {
+		let obj = {}
+		let order: number[] = []
+		let targets = Array.from({length: 9}, (_, iid) => ({
+			iid,
+			update() {},
+			willUpdate() {
+				order.push(iid)
+				if (iid === 0) {
+					for (let target of targets.slice(1, 6)) {
+						untrack(target)
+					}
+				}
+			},
+		}))
+
+		for (let target of targets) {
+			runTracked(target, () => trackGet(obj, 'x', 'y'))
+		}
+
+		trackSetOne(obj, 'x')
+		expect(order).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8])
+		order.length = 0
+		trackSet(obj, 'y', 'x', '')
+		expect(order).toEqual([0, 6, 7, 8])
+	})
+
+	it('recognizes individual observers that extend Array or Set', () => {
+		for (let collection of [[], new Set()]) {
+			let obj = {}
+			let first = Object.assign(collection, {iid: 1, update() {}, willUpdate: vi.fn()})
+			let second = {iid: 2, update() {}, willUpdate: vi.fn()}
+			runTracked(first, () => trackGetOne(obj, 'x'))
+			trackSetOne(obj, 'x')
+			runTracked(second, () => trackGetOne(obj, 'x'))
+			trackSetOne(obj, 'x')
+			untrack(second)
+			trackSet(obj, 'x', 'y')
+			expect(first.willUpdate).toHaveBeenCalledTimes(3)
+			expect(second.willUpdate).toHaveBeenCalledOnce()
+			untrack(first)
+		}
 	})
 
 	it('Test DependencyTracker APIs', () => {

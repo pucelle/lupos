@@ -103,7 +103,7 @@ describe('Test UpdateQueue', () => {
 			update() {
 				calls++
 				try {
-					UpdateQueue.$checkUpdateLimit(item)
+					UpdateQueue.$checkUpdateLoop(item)
 				}
 				catch {
 					failures.push(calls)
@@ -127,15 +127,15 @@ describe('Test UpdateQueue', () => {
 		let second = {...first}
 
 		for (let i = 0; i < 100; i++) {
-			UpdateQueue.$checkUpdateLimit(first)
+			UpdateQueue.$checkUpdateLoop(first)
 		}
 
-		expect(() => UpdateQueue.$checkUpdateLimit(first)).toThrow('did not settle')
-		UpdateQueue.$checkUpdateLimit(second)
+		expect(() => UpdateQueue.$checkUpdateLoop(first)).toThrow('did not settle')
+		UpdateQueue.$checkUpdateLoop(second)
 
 		// Do not call untilComplete here, since it schedules a drain itself.
 		await new Promise(resolve => requestAnimationFrame(resolve))
-		UpdateQueue.$checkUpdateLimit(first)
+		UpdateQueue.$checkUpdateLoop(first)
 		await UpdateQueue.untilComplete()
 	})
 

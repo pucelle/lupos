@@ -1,15 +1,19 @@
 import {InternalPairKeysCounter, InternalSetMap} from '../structs/map'
-import {DependencyMap} from './dependency-map'
+import {DependencyMap, groupReads, includesRead, isSingleSubscriber, type Reads, type Subscribers, type Subscriptions} from './dependency-map'
 import {Updatable} from '../types'
 import {UpdateQueue} from '../queue'
 import {IN_DEV} from '../utils'
 
 
+/**
+ * Small renders store alternating receivers and keys until a grouped or ninth distinct read,
+ * then write to dependencies map in a bundle.
+ */
+const MAX_INLINE_READS = 8
+
+
 /** Caches `Dependency <=> Updatable`. */
 const DepMap: DependencyMap = /*#__PURE__*/new DependencyMap()
-
-/** Mark the latest version of objects which are tracking elements. */
-const ElementsDepVersionMap: WeakMap<object, number> = /*#__PURE__*/new WeakMap()
 
 /** Tracker stack list. */
 const trackerStack: (DependencyTracker | null)[] = []
@@ -29,8 +33,8 @@ export function hasSubscribers(obj: object, property?: PropertyKey): boolean {
 	}
 
 	return property === undefined || property === ''
-		? subscriptions.keyCount() > 0
-		: !!(subscriptions.get(property)?.size || subscriptions.get('')?.size)
+		? subscriptions.size > 0
+		: subscriptions.has(property) || subscriptions.has('')
 }
 
 
@@ -73,10 +77,7 @@ export function runUntracked<T>(read: () => T): T {
  * You may use returned tracker object to do snapshot comparing.
  */
 export function beginTrack(updatable: Updatable): DependencyTracker {
-	if (currentTracker || trackerStack.length) {
-		trackerStack.push(currentTracker)
-	}
-
+	trackerStack.push(currentTracker)
 	return currentTracker = new DependencyTracker(updatable)
 }
 
@@ -91,15 +92,10 @@ export function endTrack(meetsError: boolean = false) {
 	}
 
 	if (IN_DEV) {
-		debug_on_track_end(currentTracker!)
+		currentTracker!.$checkDependencyCount()
 	}
 
-	if (trackerStack.length > 0) {
-		currentTracker = trackerStack.pop()!
-	}
-	else {
-		currentTracker = null
-	}
+	currentTracker = trackerStack.pop()!
 }
 
 
@@ -138,7 +134,7 @@ export function trackGetOne(obj: object | null | undefined, property: PropertyKe
 	}
 
 	if (currentTracker) {
-		currentTracker.dependencies.add(obj, property)
+		currentTracker.$read(obj, property)
 	}
 }
 
@@ -204,9 +200,9 @@ export function trackSet(obj: object, ...properties: PropertyKey[]) {
 		else {
 			notifySeveral(subscriptions, properties)
 		}
+		
+		advanceSnapshot(obj, subscriptions)
 	}
-
-	advanceSnapshot(obj)
 }
 
 
@@ -219,41 +215,37 @@ export function trackSetOne(obj: object, property: PropertyKey) {
 	let subscriptions = DepMap.getSubscriptions(obj)
 	if (subscriptions) {
 		notifyOne(subscriptions, property)
+		advanceSnapshot(obj, subscriptions)
 	}
-
-	advanceSnapshot(obj)
 }
 
 
-/** The usual single-key path walks one subscription set without creating a collection. */
-function notifyOne(subscriptions: InternalSetMap<PropertyKey, Updatable>, property: PropertyKey) {
+/** Notify a lone observer directly and snapshot a shared key before callbacks run. */
+function notifyOne(subscriptions: Subscriptions, property: PropertyKey) {
 	if (property === '') {
 		notifySeveral(subscriptions)
 		return
 	}
 
 	let direct = subscriptions.get(property)
-	let wildcard = subscriptions.get('')
+	let wildcard = direct && subscriptions.size === 1 ? undefined : subscriptions.get('')
 
 	if (direct && wildcard) {
 		notifySeveral(subscriptions, [property])
 		return
 	}
 
-	let targets = direct ?? wildcard
-	if (!targets) {
+	let match = direct ?? wildcard
+	if (!match) {
 		return
 	}
 
-	// A callback can remove and re-add itself while other observers keep the set alive.
-	if (targets.size === 1) {
-		for (let target of targets) {
-			target.willUpdate()
-			return
-		}
+	if (isSingleSubscriber(match)) {
+		match.willUpdate()
 	}
 	else {
-		for (let target of [...targets]) {
+		let targets = Array.isArray(match) ? match.slice() : [...match]
+		for (let target of targets) {
 			target.willUpdate()
 		}
 	}
@@ -261,35 +253,61 @@ function notifyOne(subscriptions: InternalSetMap<PropertyKey, Updatable>, proper
 
 
 /** Collect before callbacks can change dependencies or start a nested write. */
-function notifySeveral(subscriptions: InternalSetMap<PropertyKey, Updatable>, properties?: PropertyKey[]) {
+function notifySeveral(subscriptions: Subscriptions, properties?: PropertyKey[]) {
 	let first: Updatable | undefined
 	let rest: Set<Updatable> | undefined
 
-	// Visit wildcard subscriptions last unless an explicit whole-object write covers them.
-	for (let i = 0; i <= (properties?.length ?? 0); i++) {
-		let property = properties?.[i]
-		let whole = !properties || property === ''
-		let targets = whole ? subscriptions.values() : subscriptions.get(property ?? '')
-
-		if (targets) {
-			for (let target of targets) {
-				if (!first) {
-					first = target
-				}
-				else if (target !== first) {
-					rest ??= new Set()
-					rest.add(target)
-				}
-			}
+	/** Repeated keys often address the same single observer. */
+	function add(target: Updatable) {
+		if (!first) {
+			first = target
 		}
-
-		if (whole) {
-			break
+		else if (target !== first) {
+			rest ??= new Set()
+			rest.add(target)
 		}
 	}
 
+	/** Snapshot and deduplicate before any callback can change subscriptions. */
+	function collect(current: Subscribers | undefined) {
+		if (!current) {
+			return
+		}
+
+		if (isSingleSubscriber(current)) {
+			add(current)
+		}
+		else {
+			for (let target of current) {
+				add(target)
+			}
+		}
+	}
+
+	// Keep earlier keys first when a grouped write expands to the whole object.
+	let wholeObject = !properties
+	if (properties) {
+		for (let i = 0; i < properties.length; i++) {
+			let key = properties[i]
+			if (key === '') {
+				wholeObject = true
+				break
+			}
+
+			collect(subscriptions.get(key))
+		}
+	}
+
+	if (wholeObject) {
+		for (let current of subscriptions.values()) {
+			collect(current)
+		}
+	}
+	else {
+		collect(subscriptions.get(''))
+	}
+
 	first?.willUpdate()
-	
 	if (rest) {
 		for (let target of rest) {
 			target.willUpdate()
@@ -299,10 +317,17 @@ function notifySeveral(subscriptions: InternalSetMap<PropertyKey, Updatable>, pr
 
 
 /** Each write operation invalidates an existing element snapshot once. */
-function advanceSnapshot(obj: object) {
-	let version = ElementsDepVersionMap.get(obj)
-	if (version !== undefined) {
-		ElementsDepVersionMap.set(obj, version + 1)
+function advanceSnapshot(obj: object, subscriptions: Subscriptions) {
+	if (subscriptions.version !== undefined) {
+		subscriptions.version++
+	}
+	else if (!subscriptions.size) {
+
+		// A callback may unsubscribe the last observer and take a new snapshot.
+		let current = DepMap.getSubscriptions(obj)
+		if (current?.version !== undefined) {
+			current.version++
+		}
 	}
 }
 
@@ -326,8 +351,30 @@ export class DependencyTracker {
 	/** updatable, to call it's `willUpdate` after any dependency changed. */
 	readonly updatable: Updatable
 
-	/** Each object and accessed property. */
-	readonly dependencies: InternalSetMap<object, PropertyKey> = new InternalSetMap()
+	/** Never share mutable captures between trackers, including nested renders of the same target. */
+	private reads?: Reads
+
+	/** Previously committed scalar reads, borrowed until the first difference. */
+	private previous?: Reads
+
+	/** Length of the matching prefix, in array slots. */
+	private matched = 0
+
+	/** Materialize on grouped reads, large captures or explicit snapshot access. */
+	private collected?: InternalSetMap<object, PropertyKey>
+
+	/** Each object and accessed property in original insertion order. */
+	get dependencies(): InternalSetMap<object, PropertyKey> {
+		if (!this.collected) {
+			let reads = this.reads ?? this.previous
+			this.collected = reads
+				? groupReads(reads, this.reads ? reads.length : this.matched)
+				: new InternalSetMap()
+			this.reads = this.previous = undefined
+		}
+
+		return this.collected
+	}
 
 	/** Whether in tracking. */
 	tracking: boolean = false
@@ -336,10 +383,81 @@ export class DependencyTracker {
 		this.updatable = updatable
 	}
 
-	/** Apply or restore current tracking to global tracking. */
+	/** @internal Deduplicate short runs of scalar reads without allocating a Set per receiver. */
+	$read(obj: object, key: PropertyKey) {
+		if (this.collected) {
+			this.collected.add(obj, key)
+			return
+		}
+
+		let reads = this.reads
+		if (!reads) {
+			let previous = this.previous ??= DepMap.getSequence(this.updatable)
+			if (previous) {
+				let i = this.matched
+
+				if (previous[i] === obj && previous[i + 1] === key) {
+					this.matched += 2
+					return
+				}
+
+				if (includesRead(previous, i, obj, key)) {
+					return
+				}
+
+				reads = i ? previous.slice(0, i) : []
+				this.previous = undefined
+			}
+			else {
+				reads = []
+			}
+
+			this.reads = reads
+		}
+		else if (includesRead(reads, reads.length, obj, key)) {
+			return
+		}
+
+		if (reads.length < MAX_INLINE_READS * 2) {
+			reads.push(obj, key)
+		}
+		else {
+			this.dependencies.add(obj, key)
+		}
+	}
+
+	/** Commit only after a successful render. Shorter runs must drop the stale suffix. */
 	apply() {
-		DepMap.apply(this.updatable, this.dependencies)
+		let previous = this.previous
+
+		if (this.collected) {
+			DepMap.apply(this.updatable, this.collected)
+		}
+		else if (this.reads || previous) {
+			if (this.reads) {
+				this.previous = this.reads
+				this.matched = this.reads.length
+				this.reads = undefined
+			}
+			else if (previous && previous.length !== this.matched) {
+				this.previous = previous.slice(0, this.matched)
+			}
+			
+			DepMap.applySequence(this.updatable, this.previous!)
+		}
+		else {
+			DepMap.deleteUpdatable(this.updatable)
+		}
+		
 		this.tracking = true
+	}
+
+	/** @internal Short captures cannot exceed the diagnostic limit. Keep their maps lazy. */
+	$checkDependencyCount() {
+		let count = this.collected?.keyCount() ?? 0
+		if (count > 500) {
+			console.warn(`Too many dependencies (${count}) captured, try reduce some.`, this.collected)
+		}
 	}
 
 	/** Remove current tracking from global tracking.  */
@@ -363,11 +481,7 @@ export class DependencyTracker {
 
 		for (let [dep, prop] of this.dependencies.flatEntries()) {
 			if (prop === '') {
-				let version = ElementsDepVersionMap.get(dep)
-				if (version === undefined) {
-					ElementsDepVersionMap.set(dep, version = 0)
-				}
-				values.push(version)
+				values.push(DepMap.ensureSubscriptions(dep).version ??= 0)
 			}
 			else {
 				values.push((dep as any)[prop])
@@ -394,7 +508,7 @@ export class DependencyTracker {
 		for (let [dep, prop] of this.dependencies.flatEntries()) {
 			let oldValue = oldValues[index]
 			if (prop === '') {
-				let newVersion = ElementsDepVersionMap.get(dep)
+				let newVersion = DepMap.getSubscriptions(dep)?.version
 				if (newVersion !== oldValue) {
 					return true
 				}
@@ -442,18 +556,6 @@ function debug_on_track_set(obj: object, properties: PropertyKey[]) {
 	//debug_circular_tracking(obj, properties)
 
 	debug_infinite_tracking(obj, properties)
-}
-
-/** This `debug_xxx` functions should be eliminated in production mode. */
-function debug_on_track_end(tracker: DependencyTracker) {
-	debug_tracking_count(tracker)
-}
-
-/** This `debug_xxx` functions should be eliminated in production mode. */
-function debug_tracking_count(tracker: DependencyTracker) {
-	if (tracker.dependencies.keyCount() > 500) {
-		console.warn(`Too many dependencies (${tracker.dependencies.keyCount()}) captured, try reduce some.`, tracker.dependencies)
-	}
 }
 
 /** 

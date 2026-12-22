@@ -103,7 +103,7 @@ const enum QueueUpdatePhase {
 
 
 /** Maximum updates per target before the queue completes. */
-const MAX_UPDATE_PASSES = 100
+const MAX_UPDATES_PER_CYCLE = 100
 
 
 class UpdateQueueClass {
@@ -112,7 +112,7 @@ class UpdateQueueClass {
 	private updatePasses?: Map<Updatable, number>
 
 	/** @internal Detect reactive feedback before a component renders again. */
-	$checkUpdateLimit(upd: Updatable) {
+	$checkUpdateLoop(upd: Updatable) {
 		let counts = this.updatePasses ??= new Map<Updatable, number>()
 
 		// A manual update enqueued to avoid the queue end immediately and still active to accept.
@@ -123,7 +123,7 @@ class UpdateQueueClass {
 		}
 
 		let passes = (counts.get(upd) ?? 0) + 1
-		if (passes > MAX_UPDATE_PASSES) {
+		if (passes > MAX_UPDATES_PER_CYCLE) {
 			throw new Error('Reactive updates did not settle. Check render dependencies.')
 		}
 
