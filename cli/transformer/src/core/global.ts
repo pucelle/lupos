@@ -11,6 +11,7 @@ export class TransformContext {
 	readonly program: ts.Program
 	readonly compileToESM: boolean
 	readonly embedSVG: boolean
+	readonly loadSVG?: TransformerExtras['loadSVG']
 	readonly compilerDiagnosticModifier: CompilerDiagnosticModifier
 	readonly factory: ts.NodeFactory
 	readonly transformationContext: ts.TransformationContext
@@ -21,6 +22,7 @@ export class TransformContext {
 		this.factory = context.factory
 		this.compileToESM = extras.compileToESM
 		this.embedSVG = extras.embedSVG
+		this.loadSVG = extras.loadSVG
 		this.program = extras.program.getProgram()
 		this.compilerDiagnosticModifier = extras.compilerDiagnosticModifier
 

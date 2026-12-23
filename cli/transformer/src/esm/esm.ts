@@ -3,6 +3,25 @@ import path from 'node:path'
 import {defineVisitor, transformSession, Interpolator, InterpolationContentType, transformContext} from '../core'
 
 
+/** TypeScript exposes its resolution cache on the runtime Program. */
+interface ResolutionProgram extends ts.Program {
+	getResolvedModuleFromModuleSpecifier?(
+		specifier: ts.StringLiteral,
+		source: ts.SourceFile
+	): ts.ResolvedModuleWithFailedLookupLocations | undefined
+}
+
+/** Only metadata used to decide whether a package subpath can be rewritten. */
+interface PackageInfo {
+	directory: string
+	hasExports: boolean
+}
+
+
+/** Discard package lookups, including misses, when watch mode changes revision. */
+const packageLookups = new WeakMap<ts.Program, Map<string, PackageInfo | undefined>>()
+
+
 // `import * from './a'` -> `import * from './a.js'`
 // `import * from 'package/out/a'` -> `import * from 'package/out/a.js'`
 defineVisitor([ts.SyntaxKind.ImportDeclaration, ts.SyntaxKind.ExportDeclaration], function(node: ts.ImportDeclaration | ts.ExportDeclaration) {
@@ -15,7 +34,7 @@ defineVisitor([ts.SyntaxKind.ImportDeclaration, ts.SyntaxKind.ExportDeclaration]
 		return
 	}
 
-	let rewritten = rewriteModuleSpecifier(specifier.text)
+	let rewritten = rewriteModuleSpecifier(specifier)
 	if (!rewritten) {
 		return
 	}
@@ -40,7 +59,7 @@ defineVisitor(ts.SyntaxKind.CallExpression, function(node: ts.CallExpression) {
 		return
 	}
 
-	let rewritten = rewriteModuleSpecifier(specifier.text)
+	let rewritten = rewriteModuleSpecifier(specifier)
 	if (!rewritten) {
 		return
 	}
@@ -55,22 +74,22 @@ defineVisitor(ts.SyntaxKind.CallExpression, function(node: ts.CallExpression) {
  * Resolve a source module name and return the runtime name required by native ESM.
  * An undefined result means the original specifier must be preserved.
  */
-function rewriteModuleSpecifier(moduleName: string): string | undefined {
+function rewriteModuleSpecifier(specifier: ts.StringLiteral): string | undefined {
+	let moduleName = specifier.text
+
 	// Already-runnable names must not be resolved and rewritten a second time.
 	if (hasExplicitRuntimeExtension(moduleName) || moduleName.endsWith('.d.ts')) {
 		return undefined
 	}
 
-	let sourceFileName = transformSession.sourceFile.fileName
+	let source = transformSession.sourceFile
+	let program: ResolutionProgram = transformContext.program
 
-	// Use the active program options so paths, moduleResolution, customConditions,
-	// and preserveSymlinks behave exactly as they did during type checking.
-	let resolved = ts.resolveModuleName(
-		moduleName,
-		sourceFileName,
-		transformContext.program.getCompilerOptions(),
-		ts.sys
-	).resolvedModule
+	// Prefer the actual host's answer, including failed resolutions. Older hosts
+	// and synthesized imports may have no cached entry.
+	let result = program.getResolvedModuleFromModuleSpecifier?.(specifier, source)
+		?? ts.resolveModuleName(moduleName, source.fileName, program.getCompilerOptions(), ts.sys)
+	let resolved = result.resolvedModule
 
 	if (!resolved) {
 		return undefined
@@ -80,7 +99,7 @@ function rewriteModuleSpecifier(moduleName: string): string | undefined {
 	// resolved TypeScript/declaration extension to its JavaScript counterpart.
 	if (moduleName.startsWith('.')) {
 		let runtimePath = toRuntimePath(resolved.resolvedFileName)
-		return runtimePath ? pathRelative(sourceFileName, runtimePath) : undefined
+		return runtimePath ? pathRelative(source.fileName, runtimePath) : undefined
 	}
 
 	return rewritePackageSubpath(moduleName, resolved)
@@ -108,7 +127,7 @@ function rewritePackageSubpath(moduleName: string, resolved: ts.ResolvedModuleFu
 	let packageInfo = findPackageInfo(resolved.resolvedFileName, packageName)
 
 	// An exports map owns runtime subpath resolution, so leave those names intact.
-	if (!packageInfo || packageInfo.json.exports !== undefined) {
+	if (!packageInfo || packageInfo.hasExports) {
 		return undefined
 	}
 
@@ -154,16 +173,33 @@ function getPackageName(moduleName: string): string | undefined {
 }
 
 /** Find the owning package instead of assuming the resolved file is under node_modules. */
-function findPackageInfo(resolvedFileName: string, packageName: string): {directory: string, json: {exports?: unknown}} | undefined {
-	let directory = path.dirname(resolvedFileName)
+function findPackageInfo(resolvedFileName: string, packageName: string): PackageInfo | undefined {
+	let program = transformContext.program
+	let cache = packageLookups.get(program)
+	if (!cache) {
+		cache = new Map()
+		packageLookups.set(program, cache)
+	}
 
+	let directory = path.dirname(resolvedFileName)
+	let key = packageName + '\0' + directory
+	if (!cache.has(key)) {
+		cache.set(key, readPackageInfo(directory, packageName))
+	}
+
+	return cache.get(key)
+}
+
+
+/** Walk up from the resolved file until the requested package owns the directory. */
+function readPackageInfo(directory: string, packageName: string): PackageInfo | undefined {
 	while (true) {
 		let packagePath = path.join(directory, 'package.json')
 		if (ts.sys.fileExists(packagePath)) {
 			try {
 				let json = JSON.parse(ts.sys.readFile(packagePath)!) as {name?: string, exports?: unknown}
 				if (json.name === packageName) {
-					return {directory, json}
+					return {directory, hasExports: json.exports !== undefined}
 				}
 			}
 			catch {

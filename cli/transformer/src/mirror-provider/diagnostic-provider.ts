@@ -1,5 +1,6 @@
 import ts from 'typescript'
 import type {CompilerDiagnosticProvider, CompilerDiagnosticProviderFactory} from '../../../compiler/out/patch'
+import {getApplicationSources} from '../../../compiler/out/watch-builder'
 import {
 	getPaintTemplateDiagnostics,
 	mapMirrorSpanToOriginal,
@@ -34,6 +35,16 @@ class LuposMirrorDiagnosticProvider implements CompilerDiagnosticProvider {
 		this.service = getMirrorSemanticService(program, host, previousProgram)
 	}
 
+	/** Libraries and declarations never need diagnostic replacements. */
+	getDiagnosticSources() {
+		return getApplicationSources(this.program)
+	}
+
+	/** Use the original builder's dependency check before constructing the mirror program. */
+	setReusableSources(sources: WeakSet<ts.SourceFile>) {
+		this.service.setReusableSources(sources)
+	}
+
 	getSemanticDiagnostics(sourceFile: ts.SourceFile, cancellationToken?: ts.CancellationToken): readonly ts.Diagnostic[] | null {
 
 		// Arrays and `null` are both terminal cached values; `undefined` alone means
@@ -49,6 +60,10 @@ class LuposMirrorDiagnosticProvider implements CompilerDiagnosticProvider {
 		}
 
 		cancellationToken?.throwIfCancellationRequested()
+
+		if (this.service.hasDeferredDiagnostics(sourceFile)) {
+			return []
+		}
 
 		// Normal emission runs these checks in the transformer. Editors and noEmit builds skip it.
 		let options = this.program.getCompilerOptions()
@@ -78,6 +93,10 @@ class LuposMirrorDiagnosticProvider implements CompilerDiagnosticProvider {
 			.map(diagnostic => mapDiagnostic(diagnostic, document, sourceFile, mirrorSourceFile))
 			.filter((diagnostic): diagnostic is ts.Diagnostic => diagnostic !== null)
 			.concat(structural)
+
+		if (!diagnostics.length) {
+			this.service.markClean(sourceFile)
+		}
 
 		this.diagnosticsCache.set(sourceFile, diagnostics)
 		return diagnostics

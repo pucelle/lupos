@@ -4,6 +4,7 @@
 import ts from 'typescript'
 import * as fs from 'node:fs'
 import {createDiagnosticReporter, createWatchStatusReporter} from './watch'
+import {watchEmbeddedSVGs} from './watch-svg'
 import {hasProperty} from './core'
 import {cleanCachedOutputs} from './clean-cache'
 import {CompilerDiagnosticModifier, CompilerDiagnosticProviderFactory, ExtendedTransformerFactory, patchHost} from '../patch'
@@ -135,19 +136,41 @@ function performWatchCompilation(
 	let watchHost = ts.createWatchCompilerHost(
 		configFileName,
 		compilerOptions,
-		system,
+		{...system, writeFile: createWatchWriter(system)},
 		ts.createEmitAndSemanticDiagnosticsBuilderProgram,
 		reportDiagnostic,
 		createWatchReporter(system, compilerOptions),
 		watchOptions
 	)
 
-	patchHost(watchHost, transformer, toESM, embedSVG, diagModifier, diagnosticProviderFactory)
-	
+	let loadSVG = embedSVG && transformer.getEmbeddedSVGPaths
+		? watchEmbeddedSVGs(watchHost, transformer.getEmbeddedSVGPaths, reportDiagnostic, system)
+		: undefined
+
+	patchHost(watchHost, transformer, toESM, embedSVG, diagModifier, diagnosticProviderFactory, loadSVG)
+
 	ts.createWatchProgram(watchHost)
 
 	return ts.ExitStatus.Success
 }
+
+
+/** Compare against the actual output so deleted or externally edited files are restored. */
+function createWatchWriter(system: ts.System): ts.System['writeFile'] {
+	return (fileName, text, bom) => {
+		if (!fileName.endsWith('.tsbuildinfo') && system.getFileSize && system.fileExists(fileName)) {
+			// TypeScript strips byte order marks when reading. Check the encoded size
+			// as well so toggling emitBOM still replaces the file.
+			let bytes = Buffer.byteLength(text) + (bom ? 3 : 0)
+			if (system.getFileSize(fileName) === bytes && system.readFile(fileName) === text) {
+				return
+			}
+		}
+
+		system.writeFile(fileName, text, bom)
+	}
+}
+
 
 function createWatchReporter(
 	system: ts.System,
@@ -182,14 +205,25 @@ function performCompilation(
 	diagnosticProviderFactory?: CompilerDiagnosticProviderFactory
 ) {
 	let buildHost = ts.createSolutionBuilderHost(
-        system,
-        undefined,
-        reportDiagnostic,
-        ts.createBuilderStatusReporter(system, shouldBePretty(system, compilerOptions))
-    )
+		system,
+		ts.createEmitAndSemanticDiagnosticsBuilderProgram,
+		reportDiagnostic,
+		ts.createBuilderStatusReporter(system, shouldBePretty(system, compilerOptions))
+	)
+
+	// The solution builder doesn't forward noEmitOnError from its build options.
+	if (compilerOptions.noEmitOnError !== undefined) {
+		let createProgram = buildHost.createProgram
+		buildHost.createProgram = (roots, options, ...rest) => {
+			if (options) {
+				options.noEmitOnError = compilerOptions.noEmitOnError
+			}
+			return createProgram(roots, options, ...rest)
+		}
+	}
 
 	patchHost(buildHost, transformer, toESM, embedSVG, diagModifier, diagnosticProviderFactory)
 
-    let builder = ts.createSolutionBuilder(buildHost, projects, buildOptions)
+	let builder = ts.createSolutionBuilder(buildHost, projects, buildOptions)
 	return builder.build()
 }

@@ -6,7 +6,7 @@ import './lupos'
 import './lupos.html'
 import './template'
 import './esm'
-import './svg'
+import {getEmbeddedSVGPaths} from './svg'
 
 
 /** Preserve compiler metadata needed by downstream projects. */
@@ -19,4 +19,4 @@ function afterDeclarations(program: ts.Program): ts.TransformerFactory<ts.Source
 }
 
 
-export default Object.assign(transformer, {afterDeclarations})
+export default Object.assign(transformer, {afterDeclarations, getEmbeddedSVGPaths})

@@ -10,8 +10,10 @@ test('passes the previous program without reading a released builder', () => {
 	let secondProgram = {revision: 2}
 	let builders = [createBuilder(firstProgram), createBuilder(secondProgram)]
 	let previousPrograms = []
+	let forwarded = []
 	let host = {
-		createProgram() {
+		createProgram(...args) {
+			forwarded.push(args)
 			return builders.shift()
 		},
 	}
@@ -27,9 +29,13 @@ test('passes the previous program without reading a released builder', () => {
 		throw new Error('released builder')
 	}
 
-	host.createProgram(undefined, {}, compilerHost, firstBuilder)
+	let diagnostics = [{code: 1234}]
+	let references = [{path: '../lib'}]
+	host.createProgram(undefined, {}, compilerHost, firstBuilder, diagnostics, references)
 
 	assert.deepEqual(previousPrograms, [undefined, firstProgram])
+	assert.equal(forwarded[1][4], diagnostics)
+	assert.equal(forwarded[1][5], references)
 })
 
 

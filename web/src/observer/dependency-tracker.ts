@@ -308,6 +308,7 @@ function notifySeveral(subscriptions: Subscriptions, properties?: PropertyKey[])
 	}
 
 	first?.willUpdate()
+	
 	if (rest) {
 		for (let target of rest) {
 			target.willUpdate()
@@ -448,7 +449,7 @@ export class DependencyTracker {
 		else {
 			DepMap.deleteUpdatable(this.updatable)
 		}
-		
+
 		this.tracking = true
 	}
 

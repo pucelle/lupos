@@ -6,6 +6,37 @@ const {repositoryRoot, compile} = require('./compiler-test-helpers.cjs')
 const test = require('node:test')
 
 
+test('noEmitOnError applies to mirror and transformer diagnostics before writing files', t => {
+	let root = fs.mkdtempSync(path.join(repositoryRoot, '.compiler-no-emit-'))
+	t.after(() => fs.rmSync(root, {recursive: true, force: true}))
+	let options = {
+		module: 'ESNext', moduleResolution: 'Bundler', target: 'ES2024', strict: true,
+		noUnusedLocals: true, types: [], skipLibCheck: true, declaration: true, outDir: 'out',
+	}
+
+	for (let [template, code] of [['<img .src=${123} />', 2322], ['<lu:if></lu:if>', 6210]]) {
+		let args = code === 2322 ? ['--noEmitOnError'] : []
+		options.noEmitOnError = !args.length
+		fs.writeFileSync(path.join(root, 'tsconfig.json'), JSON.stringify({compilerOptions: options, files: ['src.ts']}))
+		fs.writeFileSync(path.join(root, 'src.ts'), "import {html} from 'lupos.html'\nexport const view = html`" + template + "`")
+		let result = compile(root, args)
+		assert.match(result.output, new RegExp('error TS' + code))
+		assert.notEqual(result.status, 0)
+		assert.equal(fs.existsSync(path.join(root, 'out/src.js')), false)
+		assert.equal(fs.existsSync(path.join(root, 'out/src.d.ts')), false)
+	}
+
+	fs.writeFileSync(path.join(root, 'src.ts'), [
+		"import {Component, html} from 'lupos.html'",
+		'class Card extends Component {}',
+		'export const view = html`<Card />`',
+	].join('\n'))
+	let result = compile(root)
+	assert.equal(result.status, 0, result.output)
+	assert.ok(fs.existsSync(path.join(root, 'out/src.js')))
+})
+
+
 test('adds transformer diagnostics and deletes superseded TypeScript diagnostics', () => {
 	let projectDirectory = fs.mkdtempSync(path.join(repositoryRoot, '.compiler-diagnostics-'))
 

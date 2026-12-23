@@ -1,7 +1,8 @@
 import ts from 'typescript'
+import {advanceAffectedFiles, getApplicationSources} from '../../../compiler/out/watch-builder'
 import {buildTypeScriptMirror} from '../lupos-ts-module/ts-mirror/mirror-builder'
 import {MirrorDocument} from '../lupos-ts-module/ts-mirror/types'
-import {createMirrorBuilderProgram} from './mirror-program'
+import {createMirrorBuilderProgram, isMirrorableSourceFile} from './mirror-program'
 
 
 /** The semantic program and source mappings for one original source file. */
@@ -84,11 +85,17 @@ export class MirrorSemanticService {
 	/** Whether the builder's affected-file diagnostics queue has been drained. */
 	private diagnosticsInitialized: boolean = false
 
-	/** Whether the shared mirror builder and all current source contexts exist. */
+	/** Whether the shared mirror builder has loaded its sources. */
 	private initialized: boolean = false
 
 	/** One incremental mirror Program shared by all files in this revision. */
 	private mirrorBuilder: ts.SemanticDiagnosticsBuilderProgram | null = null
+
+	/** Last checked graph, used only as input when a future revision needs a builder. */
+	private deferredBuilder?: ts.SemanticDiagnosticsBuilderProgram
+
+	/** Only successfully mapped, error-free results are safe to carry across revisions. */
+	private cleanMirrors = new WeakSet<ts.SourceFile>()
 
 	/** Original checker, created only when a node has no semantic mirror copy. */
 	private originalChecker: ts.TypeChecker | null = null
@@ -105,23 +112,96 @@ export class MirrorSemanticService {
 	 */
 	private previousService: MirrorSemanticService | null
 
+	/** Changed module names, or null when a global or resolution change can affect any template. */
+	private changedModules?: Set<string> | null
+
+	/** Optional watch optimization. Standalone consumers have only the previous mirror graph. */
+	private reusableSources?: WeakSet<ts.SourceFile>
+
 	constructor(program: ts.Program, host: ts.CompilerHost, previousService?: MirrorSemanticService) {
 		this.program = program
 		this.host = host
-		this.previousService = previousService?.initialized ? previousService : null
+		this.previousService = previousService?.initialized || previousService?.deferredBuilder
+			? previousService
+			: null
+	}
+
+	/** Called after native checking, when TypeScript knows which public signatures changed. */
+	setReusableSources(sources: WeakSet<ts.SourceFile>) {
+		this.reusableSources = sources
+
+		let previous = this.previousService
+		if (!previous || previous.program.getCompilerOptions() !== this.program.getCompilerOptions()
+			|| this.program.getCompilerOptions().assumeChangesOnlyAffectDirectDependencies
+			|| !this.canDeferDiagnostics(previous, sources)
+		) {
+			return
+		}
+
+		// Keep just one builder across any number of unrelated edits. Never use its
+		// checker for current queries, or link a chain of previous services.
+		this.deferredBuilder = previous.deferredBuilder ?? previous.mirrorBuilder!
+		this.cleanMirrors = previous.cleanMirrors
+		this.previousService = null
+	}
+
+	/** Defer only if every current template is unchanged and its dependencies are still valid. */
+	private canDeferDiagnostics(previous: MirrorSemanticService, reusable: WeakSet<ts.SourceFile>) {
+		let found = false
+		for (let source of getApplicationSources(this.program)) {
+			let document = this.getDocument(source)
+			if (document) {
+				if (!reusable.has(source) || !previous.cleanMirrors.has(source)) {
+					return false
+				}
+
+				found = true
+			}
+		}
+
+		return found
+	}
+
+	/** Record success after generated diagnostics have been mapped to original locations. */
+	markClean(source: ts.SourceFile) {
+		this.cleanMirrors.add(source)
+	}
+
+	/** A type query may still request a fresh context after diagnostics were deferred. */
+	hasDeferredDiagnostics(source: ts.SourceFile) {
+		return !!this.deferredBuilder && !!this.documents.get(source)
 	}
 
 	/** Get the same mirror context for both diagnostics and mapped queries. */
 	getContext(source: ts.SourceFile): MirrorSemanticContext | null {
-		if (!this.initialized) {
-			if (!this.getDocument(source)) {
-				return null
-			}
+		let cached = this.contexts.get(source)
+		if (cached !== undefined) {
+			return cached
+		}
 
+		if (!isMirrorableSourceFile(this.program, source)) {
+			return null
+		}
+
+		let document = this.getDocument(source)
+		if (!document) {
+			this.contexts.set(source, null)
+			return null
+		}
+
+		if (!this.initialized) {
 			this.initialize()
 		}
 
-		return this.contexts.get(source) ?? null
+		let program = this.mirrorBuilder!.getProgram()
+		let sourceFile = program.getSourceFile(source.fileName)
+		if (!sourceFile) {
+			return null
+		}
+
+		let context = {document, program, sourceFile, checker: program.getTypeChecker(), nodes: null}
+		this.contexts.set(source, context)
+		return context
 	}
 
 	/** Share preflight results with the mirror host, including negative lookups. */
@@ -135,9 +215,48 @@ export class MirrorSemanticService {
 		if (document === undefined) {
 			document = source.isDeclarationFile ? null : buildTypeScriptMirror(ts, this.program, source)
 		}
+		else if (source.text.includes('`') && this.hasChangedDependency(source)) {
+
+			// A component's host tag, property routing or binding signature can change
+			// without editing the template. Retry negative lookups for newly resolved tags too.
+			let next = buildTypeScriptMirror(ts, this.program, source)
+			if (next?.mirrorText !== document?.mirrorText) {
+				document = next
+			}
+		}
 
 		this.documents.set(source, document)
 		return document
+	}
+
+	/** Follow re-exports, base classes and cycles through TypeScript's previous dependency graph. */
+	private hasChangedDependency(source: ts.SourceFile): boolean {
+		if (this.reusableSources) {
+			return !this.reusableSources.has(source)
+		}
+
+		// Standalone programs and hosts without native reuse information need a
+		// conservative check against the previous builder's transitive imports.
+		if (this.changedModules === undefined) {
+			this.changedModules = getChangedModules(this.previousService!.program, this.program)
+		}
+
+		let changed = this.changedModules
+		if (!changed) {
+			return true
+		}
+
+		if (changed.size === 0) {
+			return false
+		}
+
+		let builder = this.previousService!.mirrorBuilder
+		if (!builder) {
+			return true
+		}
+
+		let previous = builder.getSourceFile(source.fileName)
+		return !previous || builder.getAllDependencies(previous).some(name => changed.has(name))
 	}
 
 	/** Create the shared Program and build mirrors as its host requests sources. */
@@ -145,38 +264,19 @@ export class MirrorSemanticService {
 
 		// Passing the previous builder lets TypeScript reuse unchanged parsed files,
 		// module resolution, and semantic dependency state across watch revisions.
-		let oldMirrorBuilder = this.previousService?.initialized
-			? this.previousService.mirrorBuilder ?? undefined
-			: undefined
+		let oldMirrorBuilder = this.deferredBuilder
+			?? this.previousService?.deferredBuilder
+			?? this.previousService?.mirrorBuilder
+			?? undefined
 
-		let mirrorBuilder = createMirrorBuilderProgram(
+		this.mirrorBuilder = createMirrorBuilderProgram(
 			this.program, this.host, source => this.getDocument(source), oldMirrorBuilder
 		)
 
-		let program = mirrorBuilder.getProgram()
-		let checker = program.getTypeChecker()
-
-		// The mirror host is lazy, so TypeScript may not request every source while
-		// constructing the Program. Complete both caches here; an absent document is
-		// deliberately stored as `null` so later queries do not rebuild it.
-		for (let source of this.program.getSourceFiles()) {
-			let document = this.documents.has(source)
-				? this.documents.get(source)!
-				: this.getPreviousDocument(source) ?? null
-
-			this.documents.set(source, document)
-
-			if (document) {
-				let sourceFile = program.getSourceFile(source.fileName)!
-				this.contexts.set(source, {document, program, sourceFile, checker, nodes: null})
-			}
-			else {
-				this.contexts.set(source, null)
-			}
-		}
-		
-		this.mirrorBuilder = mirrorBuilder
+		this.deferredBuilder = undefined
 		this.previousService = null
+		this.changedModules = null
+		this.reusableSources = undefined
 		this.initialized = true
 	}
 
@@ -190,7 +290,7 @@ export class MirrorSemanticService {
 			// A builder tracks an affected-file queue independently of direct per-file
 			// queries. Advance it once so subsequent queries observe the current graph
 			// and can use TypeScript's cached diagnostics for unaffected files.
-			this.mirrorBuilder!.getSemanticDiagnostics(undefined, cancellationToken)
+			advanceAffectedFiles(this.mirrorBuilder!, cancellationToken)
 			this.diagnosticsInitialized = true
 		}
 
@@ -204,7 +304,7 @@ export class MirrorSemanticService {
 	 */
 	private getPreviousDocument(source: ts.SourceFile): MirrorDocument | null | undefined {
 		let previous = this.previousService
-		if (!previous?.initialized) {
+		if (!previous) {
 			return undefined
 		}
 
@@ -312,6 +412,38 @@ export class MirrorSemanticService {
 		let resolved = this.resolveNode(node)
 		return {...resolved, type: resolved.checker.getTypeAtLocation(resolved.node)}
 	}
+}
+
+
+/** Added or removed files may redirect existing imports, including failed resolutions. */
+function getChangedModules(previous: ts.Program, current: ts.Program): Set<string> | null {
+	if (previous.getSourceFiles().length !== current.getSourceFiles().length
+		|| previous.getCompilerOptions() !== current.getCompilerOptions()
+	) {
+		return null
+	}
+
+	let changed = new Set<string>()
+	for (let source of current.getSourceFiles()) {
+		let old = previous.getSourceFile(source.fileName)
+		if (!old) {
+			return null
+		}
+
+		if (old === source || old.text === source.text) {
+			continue
+		}
+
+		if (!ts.isExternalModule(old) || !ts.isExternalModule(source)
+			|| old.statements.some(ts.isModuleDeclaration) || source.statements.some(ts.isModuleDeclaration)
+		) {
+			return null
+		}
+
+		changed.add(source.fileName)
+	}
+
+	return changed
 }
 
 

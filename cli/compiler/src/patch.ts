@@ -1,4 +1,5 @@
 import ts from 'typescript'
+import {advanceAffectedFiles, getReusableSources, prepareWatchReuse, prepareWatchSignatures} from './watch-builder'
 
 
 /** Extend of TransformerFactory */
@@ -7,10 +8,19 @@ export interface ExtendedTransformerFactory {
 
 	/** Optional declaration metadata emitted by the same transformer. */
 	afterDeclarations?(program: ts.Program): ts.TransformerFactory<ts.SourceFile | ts.Bundle>
+
+	/** External icons that affect this source's emitted JavaScript. */
+	getEmbeddedSVGPaths?(source: ts.SourceFile): string[]
 }
 
 /** Supplies replacement semantic diagnostics without coupling the compiler to Lupos syntax. */
 export interface CompilerDiagnosticProvider {
+	/** Optional subset of program sources that can replace native diagnostics. */
+	getDiagnosticSources?(): readonly ts.SourceFile[]
+
+	/** Files whose native diagnostics survived TypeScript's dependency invalidation. */
+	setReusableSources?(sources: WeakSet<ts.SourceFile>): void
+
 	/** Return `null` when this source has no mirror and native diagnostics should be used. */
 	getSemanticDiagnostics(sourceFile: ts.SourceFile, cancellationToken?: ts.CancellationToken): readonly ts.Diagnostic[] | null
 }
@@ -30,6 +40,9 @@ export interface TransformerExtras {
 	/** If `true`, will embed svg imports to code string inline. */
 	embedSVG: boolean
 
+	/** Watch-scoped loader invalidated on icon changes. */
+	loadSVG?: (fileName: string, load: () => string) => string
+
 	program: ts.BuilderProgram
 	compilerDiagnosticModifier: CompilerDiagnosticModifier
 }
@@ -42,23 +55,45 @@ export function patchHost(
 	compileToESM: boolean,
 	embedSVG: boolean,
 	diagModifier: CompilerDiagnosticModifier,
-	diagnosticProviderFactory?: CompilerDiagnosticProviderFactory
+	diagnosticProviderFactory?: CompilerDiagnosticProviderFactory,
+	loadSVG?: TransformerExtras['loadSVG']
 ) {
 	let originalHostCreateProgram = host.createProgram.bind(host)
 	let programs = new WeakMap<ts.EmitAndSemanticDiagnosticsBuilderProgram, ts.Program>()
+	let skipped = new WeakSet<ts.EmitAndSemanticDiagnosticsBuilderProgram>()
 
-	// Note program may update here.
-	host.createProgram = (rootNames: readonly string[] | undefined, options, compilerHost, oldProgram) => {
+	host.createProgram = (...args) => {
+		let [rootNames, , compilerHost, oldProgram] = args
 		let previousProgram = oldProgram ? programs.get(oldProgram) : undefined
-		let program = originalHostCreateProgram(rootNames, options, compilerHost, oldProgram)
+
+		// A rejected batch consumed the affected-file queue. Retry the entire batch
+		// on the next save, including unchanged files that never reached disk.
+		if (oldProgram && rootNames && skipped.has(oldProgram)) {
+			args[3] = undefined
+		}
+
+		let program = originalHostCreateProgram(...args)
+		if (program === oldProgram) {
+			return program
+		}
+
 		let realProgram = program.getProgram()
 		programs.set(program, realProgram)
+
+		if (compilerHost) {
+			prepareWatchSignatures(ts, program, compilerHost, previousProgram)
+		}
 
 		let diagnosticProvider = compilerHost
 			? diagnosticProviderFactory?.(realProgram, compilerHost, previousProgram)
 			: undefined
 
-		patchProgram(program, extended, compileToESM, embedSVG, diagModifier, diagnosticProvider)
+		if (diagnosticProvider?.setReusableSources && canSplitChecks(program)) {
+			prepareWatchReuse(program, previousProgram)
+		}
+
+		patchProgram(program, extended, compileToESM, embedSVG, diagModifier, diagnosticProvider,
+			compilerHost?.writeFile?.bind(compilerHost), () => skipped.add(program), loadSVG)
 
 		return program
 	}
@@ -72,12 +107,16 @@ export function patchProgram(
 	compileToESM: boolean,
 	embedSVG: boolean,
 	diagModifier: CompilerDiagnosticModifier,
-	diagnosticProvider?: CompilerDiagnosticProvider
+	diagnosticProvider?: CompilerDiagnosticProvider,
+	defaultWrite?: ts.WriteFileCallback,
+	onSkipped?: () => void,
+	loadSVG?: TransformerExtras['loadSVG']
 ) {
 	let standardTransformer: ts.TransformerFactory<ts.SourceFile> = (context: ts.TransformationContext) => {
 		let extras: TransformerExtras = {
 			compileToESM,
 			embedSVG,
+			loadSVG,
 			program: program!,	// Use newly updated program.
 			compilerDiagnosticModifier: diagModifier,
 		}
@@ -96,6 +135,9 @@ export function patchProgram(
 	// supplied its additions and deletions. Both methods are public BuilderProgram
 	// APIs, so this does not depend on TypeScript's internal builder state.
 	program.getSemanticDiagnostics = (sourceFile, cancellationToken) => {
+		if (emitting && program.getCompilerOptions().noEmitOnError) {
+			return []
+		}
 		if (emitting || program.getCompilerOptions().listFilesOnly) {
 			return originalGetSemanticDiagnostics(sourceFile, cancellationToken)
 		}
@@ -103,12 +145,7 @@ export function patchProgram(
 		let diagnostics = sourceFile
 			? diagnosticProvider?.getSemanticDiagnostics(sourceFile, cancellationToken)
 				?? originalGetSemanticDiagnostics(sourceFile, cancellationToken)
-			: replaceMirroredDiagnostics(
-				program,
-				originalGetSemanticDiagnostics(undefined, cancellationToken),
-				diagnosticProvider,
-				cancellationToken
-			)
+			: collectDiagnostics(program, originalGetSemanticDiagnostics, diagnosticProvider, cancellationToken)
 
 		deferredSemanticDiagnostics.set(sourceFile?.fileName ?? '', diagnostics)
 		return []
@@ -123,6 +160,27 @@ export function patchProgram(
 				: existingTransformers?.afterDeclarations,
 		}
 
+		let options = program.getCompilerOptions()
+		let gated = options.noEmitOnError && !options.noEmit
+		let pending: (() => void)[] | undefined
+		let original = program.getProgram()
+		let getSemantic = original.getSemanticDiagnostics
+
+		// TypeScript checks the builder and the underlying Program before running
+		// transforms. Delay only semantic errors until Lupos has added and removed
+		// diagnostics. Syntax, option and declaration checks remain TypeScript's.
+		if (gated) {
+			pending = []
+			if (!deferredSemanticDiagnostics.has('')) {
+				program.getSemanticDiagnostics(undefined, cancellationToken)
+			}
+
+			original.getSemanticDiagnostics = () => []
+			let batch = pending
+			let writer: ts.WriteFileCallback = writeFile ?? defaultWrite ?? ts.sys.writeFile
+			writeFile = (...args) => batch.push(() => writer(...args))
+		}
+
 		emitting = true
 		let emitResult: ts.EmitResult
 		try {
@@ -130,6 +188,9 @@ export function patchProgram(
 		}
 		finally {
 			emitting = false
+			if (gated) {
+				original.getSemanticDiagnostics = getSemantic
+			}
 		}
 
 		let diagnostics = diagModifier.modifyDiagnostics(
@@ -139,33 +200,83 @@ export function patchProgram(
 
 		deferredSemanticDiagnostics.clear()
 
+		if (pending) {
+			if (diagnostics.some(d => d.category === ts.DiagnosticCategory.Error)
+				|| program.getConfigFileParsingDiagnostics().some(d => d.category === ts.DiagnosticCategory.Error)
+			) {
+				onSkipped?.()
+				return {emitSkipped: true, diagnostics}
+			}
+
+			for (let write of pending) {
+				write()
+			}
+		}
+
 		return {...emitResult, diagnostics}
 	}
 }
 
-/** We will totally replace original diagnostics per source file. */
-function replaceMirroredDiagnostics(
-	program: ts.BuilderProgram,
-	nativeDiagnostics: readonly ts.Diagnostic[],
+/** Keep complete native caches for persisted builds, bundled emit and error-gated emit. */
+function canSplitChecks(program: ts.BuilderProgram) {
+	let options = program.getCompilerOptions()
+	return options.watch && !options.outFile && !options.noCheck && !options.noEmitOnError
+		&& !options.incremental && !options.composite
+}
+
+
+/** Advance the native graph before asking the provider which files need mirrors. */
+function collectDiagnostics(
+	program: ts.EmitAndSemanticDiagnosticsBuilderProgram,
+	getNative: ts.BuilderProgram['getSemanticDiagnostics'],
 	provider: CompilerDiagnosticProvider | undefined,
 	cancellationToken?: ts.CancellationToken
 ): readonly ts.Diagnostic[] {
 	if (!provider) {
-		return nativeDiagnostics
+		return getNative(undefined, cancellationToken)
 	}
 
-	let replacements: Map<string, readonly ts.Diagnostic[]> = new Map()
+	let nativeDiagnostics: readonly ts.Diagnostic[] | undefined
+	if (canSplitChecks(program)) {
+		advanceAffectedFiles(program, cancellationToken)
+	}
+	else {
+		nativeDiagnostics = getNative(undefined, cancellationToken)
+	}
 
-	for (let sourceFile of program.getSourceFiles()) {
-		let diagnostics = provider.getSemanticDiagnostics(sourceFile, cancellationToken)
-		if (diagnostics !== null) {
-			replacements.set(sourceFile.fileName, diagnostics)
+	// The native diagnostics queue has drained. Affected files (including indirect
+	// consumers of changed declarations) have now been removed from this set.
+	if (provider.setReusableSources && program.getCompilerOptions().watch) {
+		let reusable = getReusableSources(program)
+		if (reusable) {
+			provider.setReusableSources(reusable)
 		}
 	}
 
-	return nativeDiagnostics
-		.filter(diagnostic => !diagnostic.file || !replacements.has(diagnostic.file.fileName))
-		.concat(...replacements.values())
+	let replacements = new Set<ts.SourceFile>()
+	let results: ts.Diagnostic[] = []
+
+	for (let sourceFile of provider.getDiagnosticSources?.() ?? program.getSourceFiles()) {
+		let diagnostics = provider.getSemanticDiagnostics(sourceFile, cancellationToken)
+		if (diagnostics !== null) {
+			replacements.add(sourceFile)
+			results.push(...diagnostics)
+		}
+	}
+
+	if (nativeDiagnostics) {
+		return nativeDiagnostics.filter(d => !d.file || !replacements.has(d.file)).concat(results)
+	}
+
+	// Even with skipLibCheck the native builder may report resolution diagnostics
+	// for declarations. Only omit files whose diagnostics were replaced above.
+	for (let sourceFile of program.getSourceFiles()) {
+		if (!replacements.has(sourceFile)) {
+			results.push(...getNative(sourceFile, cancellationToken))
+		}
+	}
+
+	return results
 }
 
 
@@ -221,7 +332,6 @@ export class CompilerDiagnosticModifier {
 
 	/** Apply transformer additions and deletions to diagnostics through public APIs. */
 	modifyDiagnostics(program: ts.BuilderProgram, diagnostics: readonly ts.Diagnostic[]): ts.Diagnostic[] {
-		let sourceFileNames = new Set(program.getSourceFiles().map(file => file.fileName))
 		let modified: ts.Diagnostic[] = []
 
 		for (let diag of diagnostics) {
@@ -231,7 +341,7 @@ export class CompilerDiagnosticModifier {
 		}
 
 		for (let [fileName, added] of this.added) {
-			if (sourceFileNames.has(fileName)) {
+			if (program.getSourceFile(fileName)) {
 				modified.push(...added)
 			}
 		}

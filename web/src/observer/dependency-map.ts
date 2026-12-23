@@ -190,7 +190,7 @@ export class DependencyMap {
 	}
 
 	/** Small captures keep ordered pairs without also allocating one Set per receiver. */
-	getSequence(target: Updatable) {
+	getSequence(target: Updatable): Reads | undefined {
 		let previous = this.dependencyMap.get(target)
 		return Array.isArray(previous) ? previous : undefined
 	}

@@ -1,4 +1,5 @@
 import ts from 'typescript'
+import {isApplicationSource as isMirrorableSourceFile, prepareWatchSignatures} from '../../../compiler/out/watch-builder'
 import {MirrorDocument} from '../lupos-ts-module'
 
 
@@ -14,7 +15,7 @@ interface MirrorProgramSetup {
 	options: ts.CompilerOptions
 	host: ts.CompilerHost
 	projectReferences: readonly ts.ProjectReference[] | undefined
-	releaseOldProgram: () => void
+	releaseInputs: () => void
 }
 
 /** TypeScript's incremental builder compares the original host file behind package redirects. */
@@ -43,7 +44,7 @@ export function createMirrorProgram(
 		})
 	}
 	finally {
-		setup.releaseOldProgram()
+		setup.releaseInputs()
 	}
 }
 
@@ -58,7 +59,7 @@ export function createMirrorBuilderProgram(
 	let setup = createMirrorProgramSetup(realProgram, realHost, documents, oldSourceProgram, true)
 
 	try {
-		return ts.createSemanticDiagnosticsBuilderProgram(
+		let builder = ts.createSemanticDiagnosticsBuilderProgram(
 			setup.rootNames,
 			setup.options,
 			setup.host,
@@ -66,18 +67,17 @@ export function createMirrorBuilderProgram(
 			undefined,
 			setup.projectReferences
 		)
+
+		prepareWatchSignatures(ts, builder, setup.host, oldSourceProgram)
+		return builder
 	}
 	finally {
-		setup.releaseOldProgram()
+		setup.releaseInputs()
 	}
 }
 
 /** Whether a source belongs to the application and may require a mirror. */
-export function isMirrorableSourceFile(program: ts.Program, sourceFile: ts.SourceFile): boolean {
-	return !sourceFile.isDeclarationFile
-		&& !program.isSourceFileDefaultLibrary(sourceFile)
-		&& !program.isSourceFileFromExternalLibrary(sourceFile)
-}
+export {isMirrorableSourceFile}
 
 /** Create the shared mirror host and compiler inputs. */
 function createMirrorProgramSetup(
@@ -88,6 +88,7 @@ function createMirrorProgramSetup(
 	requireSourceVersions: boolean
 ): MirrorProgramSetup {
 	let options = realProgram.getCompilerOptions()
+	let originalProgram: ts.Program | undefined = realProgram
 	let provider = typeof documents === 'function' ? documents : null
 	let documentList: MirrorDocument[]
 	if (typeof documents === 'function') {
@@ -113,6 +114,10 @@ function createMirrorProgramSetup(
 	let host: ts.CompilerHost = {
 		...realHost,
 
+		// During structure reuse TypeScript prefers this optional watch-host shortcut.
+		// The original host returns unmirrored files, so use our getSourceFile for both paths.
+		getSourceFileByPath: undefined,
+
 		fileExists(fileName) {
 
 			let cached = existence?.get(fileName)
@@ -121,7 +126,7 @@ function createMirrorProgramSetup(
 			}
 
 			let found = !!documentsByFile.get(canonicalizeFileName(fileName, realHost))
-				|| !!realProgram.getSourceFile(fileName)
+				|| !!originalProgram?.getSourceFile(fileName)
 				|| realHost.fileExists(fileName)
 
 			existence?.set(fileName, found)
@@ -129,7 +134,7 @@ function createMirrorProgramSetup(
 		},
 
 		readFile(fileName) {
-			let original = realProgram.getSourceFile(fileName)
+			let original = originalProgram?.getSourceFile(fileName)
 			let document = getDocument(fileName, original)
 
 			if (document) {
@@ -140,7 +145,7 @@ function createMirrorProgramSetup(
 		},
 
 		getSourceFile(fileName, languageVersion, onError, shouldCreateNewSourceFile) {
-			let original = realProgram.getSourceFile(fileName)
+			let original = originalProgram?.getSourceFile(fileName)
 			let document = getDocument(fileName, original)
 
 			if (document) {
@@ -190,7 +195,7 @@ function createMirrorProgramSetup(
 			return cached
 		}
 
-		let document = sourceFile && provider && isMirrorableSourceFile(realProgram, sourceFile)
+		let document = sourceFile && provider && originalProgram && isMirrorableSourceFile(originalProgram, sourceFile)
 			? provider(sourceFile)
 			: null
 
@@ -204,11 +209,12 @@ function createMirrorProgramSetup(
 		host,
 		projectReferences: realProgram.getProjectReferences(),
 
-		// Source loading is synchronous during Program construction. The retained
-		// compiler host no longer needs the old Program afterwards; clearing it
-		// prevents watch revisions from forming a chain of mirror Programs.
-		releaseOldProgram() {
+		// Source loading is synchronous. A deferred builder can outlive its original
+		// Program, so release both that Program and the callback closing over its service.
+		releaseInputs() {
 			oldProgram = undefined
+			originalProgram = undefined
+			provider = null
 			existence = undefined
 		},
 	}
