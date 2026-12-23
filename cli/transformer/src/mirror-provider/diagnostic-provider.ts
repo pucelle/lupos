@@ -1,6 +1,6 @@
 import ts from 'typescript'
 import type {CompilerDiagnosticProvider, CompilerDiagnosticProviderFactory} from '../../../compiler/out/patch'
-import {getApplicationSources} from '../../../compiler/out/watch-builder'
+import {getApplicationSources, WatchSignatureChange} from '../../../compiler/out/watch-builder'
 import {
 	getPaintTemplateDiagnostics,
 	mapMirrorSpanToOriginal,
@@ -41,8 +41,28 @@ class LuposMirrorDiagnosticProvider implements CompilerDiagnosticProvider {
 	}
 
 	/** Use the original builder's dependency check before constructing the mirror program. */
-	setReusableSources(sources: WeakSet<ts.SourceFile>) {
-		this.service.setReusableSources(sources)
+	setReusableSources(sources: WeakSet<ts.SourceFile>, change?: WatchSignatureChange, token?: ts.CancellationToken) {
+		this.service.setReusableSources(sources, change)
+
+		// Check the boundary first, even when a downstream file precedes it in source order.
+		// The normal pass reads these same results from diagnosticsCache in reporting order.
+		if (change?.copied && change.branches.size) {
+			for (let path of change.branches) {
+				let source = this.program.getSourceFileByPath(path)
+				if (!source || !change.stableImporters.has(path)) {
+					return
+				}
+
+				this.getSemanticDiagnostics(source, token)
+			}
+
+			this.service.restorePrivateDiagnostics()
+		}
+	}
+
+	/** Checked template-only branches may allow declaration reuse after diagnostics. */
+	getPrivateChange() {
+		return this.service.getPrivateChange()
 	}
 
 	getSemanticDiagnostics(sourceFile: ts.SourceFile, cancellationToken?: ts.CancellationToken): readonly ts.Diagnostic[] | null {

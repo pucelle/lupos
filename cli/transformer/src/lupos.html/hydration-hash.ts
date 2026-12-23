@@ -99,6 +99,23 @@ function getPackageRoot(directory: string, program: ts.Program) {
 }
 
 
+/** Tracking decorators are unchanged by a literal edit. Package names can still change independently. */
+export function getDeclarationMetadata(program: ts.Program, source: ts.SourceFile): string | undefined {
+	let hashes = ''
+	for (let statement of source.statements) {
+		if (ts.isModuleDeclaration(statement)) {
+			return undefined
+		}
+
+		if (ts.isClassDeclaration(statement)) {
+			hashes += getComponentHash(statement, program) ?? '-'
+		}
+	}
+
+	return hashes
+}
+
+
 /** Add the hash to emitted class declarations, including declaration-only builds. */
 export function emitComponentDeclarations(program: ts.Program): ts.TransformerFactory<ts.SourceFile | ts.Bundle> {
 	return context => {

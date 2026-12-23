@@ -1,8 +1,9 @@
 import ts from 'typescript'
-import {advanceAffectedFiles, getApplicationSources} from '../../../compiler/out/watch-builder'
+import {advanceAffectedFiles, getApplicationSources, restoreIndirectDiagnostics, WatchSignatureChange} from '../../../compiler/out/watch-builder'
 import {buildTypeScriptMirror} from '../lupos-ts-module/ts-mirror/mirror-builder'
 import {MirrorDocument} from '../lupos-ts-module/ts-mirror/types'
-import {createMirrorBuilderProgram, isMirrorableSourceFile} from './mirror-program'
+import {createMirrorBuilderProgram, isMirrorableSourceFile, MirrorBuilderInput, snapshotMirrorBuilder} from './mirror-program'
+import {isPrivateTemplateImport} from './private-template-import'
 
 
 /** The semantic program and source mappings for one original source file. */
@@ -34,11 +35,15 @@ export interface MappedSemanticNode {
 /**
  * Services are keyed by original Program revision.
  *
- * A Program is immutable, so everything cached by its service remains valid for
- * that complete revision. Weak keys let TypeScript release an old Program and
- * its mirror service together after watch mode advances to a newer revision.
+ * Documents and diagnostics remain valid for the complete revision. Query
+ * indexes are rebuilt on demand after emit. Weak keys let TypeScript release
+ * an old Program and its service together when watch mode advances.
  */
 const Services = new WeakMap<ts.Program, MirrorSemanticService>()
+
+
+/** Keep the builder warm across a file creation and its first follow-up edit. */
+const MIRROR_SNAPSHOT_THRESHOLD = 3
 
 
 /** Get the program-wide service shared by diagnostics and transformation. */
@@ -63,6 +68,12 @@ export function getMirrorSemanticService(
 }
 
 
+/** A declaration-only emit may have no service, so never create one during cleanup. */
+export function releaseMirrorQueryCaches(program: ts.Program) {
+	Services.get(program)?.releaseQueryCaches()
+}
+
+
 /** Builds mirrors once and resolves original nodes in their semantic copies. */
 export class MirrorSemanticService {
 
@@ -82,6 +93,9 @@ export class MirrorSemanticService {
 	/** Mapped and native results belong to this Program revision only. */
 	private resolutions = new WeakMap<ts.Node, MappedSemanticNode>()
 
+	/** Only contexts queried during emit need their temporary indexes released. */
+	private indexedContexts = new Set<MirrorSemanticContext>()
+
 	/** Whether the builder's affected-file diagnostics queue has been drained. */
 	private diagnosticsInitialized: boolean = false
 
@@ -91,8 +105,11 @@ export class MirrorSemanticService {
 	/** One incremental mirror Program shared by all files in this revision. */
 	private mirrorBuilder: ts.SemanticDiagnosticsBuilderProgram | null = null
 
-	/** Last checked graph, used only as input when a future revision needs a builder. */
-	private deferredBuilder?: ts.SemanticDiagnosticsBuilderProgram
+	/** Most recent graph, compacted after repeated unrelated edits. */
+	private deferredBuilder?: MirrorBuilderInput
+
+	/** Let short detours reuse the full builder without paying to compute signatures. */
+	private deferredEdits = 0
 
 	/** Only successfully mapped, error-free results are safe to carry across revisions. */
 	private cleanMirrors = new WeakSet<ts.SourceFile>()
@@ -118,6 +135,12 @@ export class MirrorSemanticService {
 	/** Optional watch optimization. Standalone consumers have only the previous mirror graph. */
 	private reusableSources?: WeakSet<ts.SourceFile>
 
+	/** Current native signature changes, intersected with the mirror queue once it runs. */
+	private signatureChange?: WatchSignatureChange
+
+	/** Direct observations. One edge alone cannot establish safe reuse through every path. */
+	readonly privateTemplateImports = new Map<string, string>()
+
 	constructor(program: ts.Program, host: ts.CompilerHost, previousService?: MirrorSemanticService) {
 		this.program = program
 		this.host = host
@@ -127,22 +150,74 @@ export class MirrorSemanticService {
 	}
 
 	/** Called after native checking, when TypeScript knows which public signatures changed. */
-	setReusableSources(sources: WeakSet<ts.SourceFile>) {
+	setReusableSources(sources: WeakSet<ts.SourceFile>, change?: WatchSignatureChange) {
 		this.reusableSources = sources
+		this.signatureChange = change
 
 		let previous = this.previousService
 		if (!previous || previous.program.getCompilerOptions() !== this.program.getCompilerOptions()
 			|| this.program.getCompilerOptions().assumeChangesOnlyAffectDirectDependencies
-			|| !this.canDeferDiagnostics(previous, sources)
 		) {
 			return
 		}
 
-		// Keep just one builder across any number of unrelated edits. Never use its
-		// checker for current queries, or link a chain of previous services.
-		this.deferredBuilder = previous.deferredBuilder ?? previous.mirrorBuilder!
+		if (change?.copied && change.branches.size) {
+			this.reuseIndirectDocuments(previous, change, sources)
+			return
+		}
+
+		if (!this.canDeferDiagnostics(previous, sources)) {
+			return
+		}
+
+		this.deferredEdits = previous.deferredEdits + 1
+		let builder = previous.deferredBuilder ?? previous.mirrorBuilder!
+		if (this.deferredEdits === MIRROR_SNAPSHOT_THRESHOLD && 'getProgram' in builder) {
+			this.deferredBuilder = snapshotMirrorBuilder(builder, this.host, this.documents, this.program)
+		}
+		else {
+			this.deferredBuilder = builder
+		}
+
 		this.cleanMirrors = previous.cleanMirrors
 		this.previousService = null
+	}
+
+	/**
+	 * Template generation reads the native graph. Refresh all direct boundaries
+	 * first and require identical generated checks for their private tags.
+	 * The secondary checker still validates those tags against the new component.
+	 */
+	private reuseIndirectDocuments(
+		previous: MirrorSemanticService,
+		change: WatchSignatureChange,
+		sources: WeakSet<ts.SourceFile>
+	) {
+		let dependency = this.program.getSourceFileByPath(change.changed)
+		if (!dependency) {
+			return
+		}
+
+		for (let path of change.branches) {
+			let source = this.program.getSourceFileByPath(path)
+			if (!source || !change.stableImporters.has(path) || !previous.cleanMirrors.has(source)) {
+				return
+			}
+
+			let document = this.getDocument(source)
+			if (!document || document !== previous.documents.get(source)
+				|| !isPrivateTemplateImport(this.program, source, dependency, document)
+			) {
+				return
+			}
+		}
+
+		for (let path of change.indirect) {
+			let source = this.program.getSourceFileByPath(path)
+			if (source && previous.documents.has(source)) {
+				sources.add(source)
+			}
+		}
 	}
 
 	/** Defer only if every current template is unchanged and its dependencies are still valid. */
@@ -165,6 +240,51 @@ export class MirrorSemanticService {
 	/** Record success after generated diagnostics have been mapped to original locations. */
 	markClean(source: ts.SourceFile) {
 		this.cleanMirrors.add(source)
+
+		let change = this.signatureChange
+		if (!change) {
+			return
+		}
+
+		let path = (source as ts.SourceFile & {resolvedPath?: ts.Path}).resolvedPath
+		if (path && change.stableImporters.has(path)) {
+			let dependency = this.program.getSourceFileByPath(change.changed)
+			let document = this.documents.get(source)
+			if (dependency && document && isPrivateTemplateImport(this.program, source, dependency, document)) {
+				this.privateTemplateImports.set(source.fileName, dependency.fileName)
+			}
+		}
+	}
+
+	/** All routes must stop at a stable, clean private tag. Leaf importers are emitted normally. */
+	getPrivateChange() {
+		let change = this.signatureChange
+		if (!this.diagnosticsInitialized || !change?.branches.size) {
+			return undefined
+		}
+
+		let dependency = this.program.getSourceFileByPath(change.changed)
+		for (let path of change.branches) {
+			let source = this.program.getSourceFileByPath(path)
+			if (!source || !dependency || this.privateTemplateImports.get(source.fileName) !== dependency.fileName) {
+				return undefined
+			}
+		}
+
+		return change
+	}
+
+	/** The native builder must independently have copied its own diagnostic entries. */
+	restorePrivateDiagnostics() {
+		let change = this.getPrivateChange()
+		if (change && this.mirrorBuilder) {
+			restoreIndirectDiagnostics(this.mirrorBuilder, change, change.indirect)
+		}
+
+		// Failed checks must release any discarded diagnostic arrays as well.
+		if (this.signatureChange) {
+			this.signatureChange.copied = undefined
+		}
 	}
 
 	/** A type query may still request a fresh context after diagnostics were deferred. */
@@ -194,7 +314,7 @@ export class MirrorSemanticService {
 		}
 
 		let program = this.mirrorBuilder!.getProgram()
-		let sourceFile = program.getSourceFile(source.fileName)
+		let sourceFile = findSource(program, source)
 		if (!sourceFile) {
 			return null
 		}
@@ -274,6 +394,7 @@ export class MirrorSemanticService {
 		)
 
 		this.deferredBuilder = undefined
+		this.deferredEdits = 0
 		this.previousService = null
 		this.changedModules = null
 		this.reusableSources = undefined
@@ -290,7 +411,22 @@ export class MirrorSemanticService {
 			// A builder tracks an affected-file queue independently of direct per-file
 			// queries. Advance it once so subsequent queries observe the current graph
 			// and can use TypeScript's cached diagnostics for unaffected files.
-			advanceAffectedFiles(this.mirrorBuilder!, cancellationToken)
+			let native = this.signatureChange
+			let mirror = advanceAffectedFiles(this.mirrorBuilder!, cancellationToken, native?.changed)
+			this.signatureChange = undefined
+			if (native && mirror && native.changed === mirror.changed) {
+				let common = [...native.stableImporters].filter(path => mirror.stableImporters.has(path))
+				let branches = new Set([...native.branches, ...mirror.branches])
+				let indirect = new Set([...native.indirect].filter(path => mirror.indirect.has(path)))
+				this.signatureChange = {
+					changed: native.changed,
+					stableImporters: new Set(common),
+					branches,
+					indirect,
+					copied: mirror.copied,
+				}
+			}
+
 			this.diagnosticsInitialized = true
 		}
 
@@ -308,7 +444,7 @@ export class MirrorSemanticService {
 			return undefined
 		}
 
-		let previousSource = previous.program.getSourceFile(source.fileName)
+		let previousSource = findSource(previous.program, source)
 		if (!previousSource
 			|| previousSource.text !== source.text
 			|| !previous.documents.has(previousSource)
@@ -317,6 +453,17 @@ export class MirrorSemanticService {
 		}
 
 		return previous.documents.get(previousSource)!
+	}
+
+	/** Retain the incremental builder, documents and checkers for later queries. */
+	releaseQueryCaches() {
+		for (let context of this.indexedContexts) {
+			context.nodes = null
+			context.copies = undefined
+		}
+
+		this.indexedContexts.clear()
+		this.resolutions = new WeakMap()
 	}
 
 	/** Resolve a complete node span; ordinary nodes retain their original checker. */
@@ -348,7 +495,12 @@ export class MirrorSemanticService {
 
 	/** Prefer the shortest enclosing copy that contains an exact node of the same kind. */
 	private findCopy(context: MirrorSemanticContext, node: ts.Node, start: number) {
-		let copies = context.copies ??= indexCopies(context.document)
+		if (!context.copies) {
+			this.indexedContexts.add(context)
+			context.copies = indexCopies(context.document)
+		}
+
+		let copies = context.copies
 		let low = 0
 		let high = copies.length
 
@@ -412,6 +564,14 @@ export class MirrorSemanticService {
 		let resolved = this.resolveNode(node)
 		return {...resolved, type: resolved.checker.getTypeAtLocation(resolved.node)}
 	}
+}
+
+
+/** Reuse TypeScript's canonical path when both programs resolve it to the same filename. */
+function findSource(program: ts.Program, source: ts.SourceFile) {
+	let path = (source as ts.SourceFile & {path?: ts.Path}).path
+	let match = path && program.getSourceFileByPath(path)
+	return match && match.fileName === source.fileName ? match : program.getSourceFile(source.fileName)
 }
 
 

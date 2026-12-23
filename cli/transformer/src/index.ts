@@ -1,7 +1,8 @@
 import ts from 'typescript'
 import {transformer} from './core'
 import {emitTrackingDeclarations} from './lupos/decorators/untracked'
-import {emitComponentDeclarations} from './lupos.html/hydration-hash'
+import {emitComponentDeclarations, getDeclarationMetadata} from './lupos.html/hydration-hash'
+import {releaseMirrorQueryCaches} from './mirror-provider/semantic-service'
 import './lupos'
 import './lupos.html'
 import './template'
@@ -19,4 +20,9 @@ function afterDeclarations(program: ts.Program): ts.TransformerFactory<ts.Source
 }
 
 
-export default Object.assign(transformer, {afterDeclarations, getEmbeddedSVGPaths})
+export default Object.assign(transformer, {
+	afterDeclarations,
+	getDeclarationMetadata,
+	afterEmit: releaseMirrorQueryCaches,
+	getEmbeddedSVGPaths,
+})

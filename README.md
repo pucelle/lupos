@@ -165,6 +165,7 @@ function read(position: Observed<Position>) {
 - `-e`: equals `--esm`, compile to esm codes, import paths will be resolved to file path, so outputted codes can do tree shaking easier.
 - `-s`: equals `--svg-embedded`, embed svg imports to string, compress and replace color `#000000` to `currentColor`.
 - `-w`: equals `--watch`, compile in watch mode.
+- `--watch-memory` with `-w` asks V8 to allow 30% heap growth between collections. It can reduce peak memory at the cost of more frequent collections. This process-wide setting leaves explicit Node `--heap-growing-percent` values in effect and sets no hard memory limit.
 - `-c`: equals `--cache`, remove stale `.js` and `.d.ts` files from configured `outDir` and `declarationDir` before compiling (or starting watch mode). Each removed path is logged. Current output mappings, including referenced projects, are preserved; source directories, symlinks, and other file types are not cleaned.
 
 

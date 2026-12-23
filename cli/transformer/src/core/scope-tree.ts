@@ -1,5 +1,5 @@
 import ts from 'typescript'
-import {transformContext} from './global'
+import {DeclarationScopeTree, setDeclarationScopeTree, transformContext} from './global'
 import {VisitTree} from './visit-tree'
 import {InterpolationContentType, Interpolator} from './interpolator'
 import {AccessNode, AssignmentNode, ListMap, ScopeTree} from '../lupos-ts-module'
@@ -9,6 +9,8 @@ import {DeclarationScope} from './scope'
 import {Hashing, HashKey} from './hashing'
 import {mergeSubMutableState, MutableMask, MutableState, MutableConfig, testTransferable, testMutable, canTransferNode} from './helpers/mutable-state'
 
+
+export {DeclarationScopeTree}
 
 
 /** Replace an identifier or this keyword. */
@@ -20,7 +22,7 @@ type NodeReplacer = (
 
 
 /** Manages all the declaration scopes as a tree struct. */
-class ExtendedScopeTree extends ScopeTree<DeclarationScope> {
+export class ExtendedScopeTree extends ScopeTree<DeclarationScope> {
 
 	/** Cache for faster visiting. */
 	private nodeMutableMaskCache: WeakMap<ts.Node, MutableState> = new WeakMap()
@@ -472,11 +474,9 @@ class ExtendedScopeTree extends ScopeTree<DeclarationScope> {
 }
 
 
-export let DeclarationScopeTree: ExtendedScopeTree
-
 defineSourceFilePrepass({
 	initialize: sourceFile => {
-		DeclarationScopeTree = new ExtendedScopeTree()
+		setDeclarationScopeTree(new ExtendedScopeTree())
 		DeclarationScopeTree.initialize(sourceFile)
 	},
 	enter: node => DeclarationScopeTree.toChild(node),

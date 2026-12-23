@@ -1,6 +1,6 @@
 import ts from 'typescript'
 import {Interpolator} from './interpolator'
-import {createTransformSession, setTransformContext} from './global'
+import {TransformContext, withTransformSession} from './global'
 import {runPostVisitCallbacks, runPreVisitCallbacks} from './visitor-callbacks'
 import {runSourceFilePrepass} from './source-file-prepass'
 import {TransformerExtras} from '../../../compiler/out/patch'
@@ -111,37 +111,14 @@ function applyVisitors(node: ts.Node) {
 }
 
 
-/** Transformer entry, it will be call for each transformer. */
+/** Share the helper across files without keeping the last Program in module state. */
 export function transformer(context: ts.TransformationContext, extras: TransformerExtras): ts.Transformer<ts.SourceFile> {
-	setTransformContext(context, extras)
+	let shared = new TransformContext(context, extras)
 
-	return (sourceFile: ts.SourceFile) => {
-		let session = createTransformSession(sourceFile)
-
-		// Before visiting a source file.
-		runPreVisitCallbacks()
-
-		// Pre pass the source file for initializing some scope tree and visit tree.
-		runSourceFilePrepass(sourceFile)
-
-		function visitor(node: ts.Node): ts.Node {
-			let after = applyVisitors(node)
-			ts.visitEachChild(node, visitor, context)
-
-			if (Array.isArray(after)) {
-				for (let callback of after) {
-					callback(node)
-				}
-			}
-			else {
-				after?.(node)
-			}
-
-			return node
-		}
-
-		// Now handle compiling.
+	return sourceFile => withTransformSession(shared, sourceFile, session => {
 		try {
+			runPreVisitCallbacks()
+			runSourceFilePrepass(sourceFile)
 			ts.visitNode(sourceFile, visitor)
 			session.callJustVisitedCallbacks()
 			runPostVisitCallbacks()
@@ -152,5 +129,22 @@ export function transformer(context: ts.TransformationContext, extras: Transform
 			console.warn(`Failed to transform source file "${sourceFile.fileName}"!`)
 			throw err
 		}
+	})
+
+	/** Complete each node's callbacks after visiting its children. */
+	function visitor(node: ts.Node): ts.Node {
+		let after = applyVisitors(node)
+		ts.visitEachChild(node, visitor, context)
+
+		if (Array.isArray(after)) {
+			for (let callback of after) {
+				callback(node)
+			}
+		}
+		else {
+			after?.(node)
+		}
+
+		return node
 	}
 }

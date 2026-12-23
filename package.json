@@ -40,6 +40,7 @@
 		"test:compiler": "npm run build-cli && node --test tests-compiler/*.node-test.cjs",
 		"test:web": "vitest",
 		"benchmark:transformer": "node scripts/benchmark-transformer.mjs",
+		"benchmark:watch": "npm run build-cli && node scripts/benchmark-watch.mjs",
 		"profile:transformer": "node scripts/profile-transformer.mjs",
 		"benchmark:tracking": "node scripts/benchmark-tracking.mjs",
 		"benchmark:templates": "node --expose-gc scripts/benchmark-templates.mjs"

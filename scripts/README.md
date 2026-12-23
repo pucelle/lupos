@@ -17,6 +17,7 @@ packages so their declarations and runtime modules are current.
 | Script | Purpose |
 | --- | --- |
 | [benchmark-transformer.mjs](benchmark-transformer.mjs) | Compare plain TypeScript emit with Lupos on the same program. |
+| [benchmark-watch.mjs](benchmark-watch.mjs) | Measure WoW watch edits and check for retained programs, diagnostics and deleted sources. |
 | [benchmark-phases.mjs](benchmark-phases.mjs) | Compare two compiled transformers on a specific operation. |
 | [benchmark-receivers.mjs](benchmark-receivers.mjs) | Compare tracking of annotated methods, including keyed reads and declaration files. |
 | [benchmark-tracking.mjs](benchmark-tracking.mjs) | Measure tracking operations in nanoseconds and a tracking-heavy emit in milliseconds. |
@@ -51,6 +52,63 @@ The full emit includes TypeScript lowering and printing.
 The tracking benchmark reads the compiled `tests/out/lupos/tracking/execution.js` fixture.
 Refresh it with `test:transformer` if the fixture changed. The template benchmark uses
 Happy DOM and measures creation and updates before insertion into a document or scene.
+
+## Watch performance and memory regressions
+
+Run the following from the Lupos root with a built WoW checkout and its dependencies.
+The command builds the CLI and runs two isolated Node processes with `luc -e -s -w`.
+Both read the real project. Edits, watch events and compiler writes stay in memory.
+The default project is `../../misttrek/wow`. Use `--project` for another WoW checkout.
+
+```powershell
+npm.cmd run benchmark:watch
+npm.cmd run benchmark:watch -- --watch-memory
+npm.cmd run benchmark:watch -- --profile
+npm.cmd run benchmark:watch -- --watch-memory --compare .compiler-profiles/watch-wow.json
+npm.cmd run benchmark:watch -- --edits=4 --project=../../misttrek/wow
+```
+
+Use `--watch-memory` to exercise the same opt-in heap growth setting as
+`luc -e -s -w --watch-memory` in both workers. Compare peak RSS in the timing
+run and retained heap in the separate retention run. The timing summary also records
+P95 latency, major and minor GC counts, and the change in V8 old-space usage from
+startup to the last ordinary edit. Individual old-space samples can fall after GC.
+
+Use `--profile` for a third isolated worker. It counts realpath requests and cache
+hits per build, and samples allocations including collected objects on edit four
+and the public-field addition. Allocation estimates include short-lived objects,
+so they can exceed the live heap. Inspector overhead affects this worker's timing.
+Each profile sample also records scheduled JS files, declaration-only files and
+fresh mirror checks. Subtract `reusedDeclarations` from `declarationsOnly` to
+see how many indirect declarations still need emitting. `privateTemplateImports`
+lists direct imports used only as static tags in private methods. A single edge
+is insufficient for reuse. Both builders must confirm stable signatures for all
+branches leading to indirect consumers. Direct importers still get checked and
+emitted. Missing, modified or metadata-stale declarations are regenerated.
+
+Use `--compare` with a saved report from the same checkout to verify all eight
+output hashes. The command reads the previous report before writing the new one.
+Copy it to a separate path first to keep both sets of measurements.
+
+The default workload increments the first `itemId: number = 0` field in
+`src/components/fishing.ts` 80 times per process. The timing run uses normal V8
+collection. It also adds an unreferenced module, edits it and changes the component's
+public shape. Timings exclude watch debounce, disk writes, assertions and output hashes.
+The first four edits preserve the short workload used in earlier benchmarks.
+
+The retention run adds six declaration-only revisions, performs the field edits,
+then creates and deletes eight files with a known template error. It also adds the
+public field and restores the original source before comparing output. It yields to the
+event loop and forces two collections after each revision. It checks weak references,
+deferred mirror release, diagnostic cleanup, transformer state and emitted output.
+Runs of at least 30 edits also fail when the median retained heap for the last ten
+edits exceeds the median for edits 11–20 by more than 16 MiB. This budget allows
+some V8 warmup. The four-edit smoke run skips only the heap growth check.
+
+Read `.compiler-profiles/watch-wow.json` for each revision. Compare `timing.summary.warmMedianMs`
+across runs on the same machine. The retention samples record heap before collection
+in `heapMiB` and after collection in `retainedMiB`. RSS includes unused memory held
+by the runtime. Only the retention worker explicitly requests collection.
 
 ## Comparing transformer builds
 

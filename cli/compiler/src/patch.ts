@@ -1,5 +1,5 @@
 import ts from 'typescript'
-import {advanceAffectedFiles, getReusableSources, prepareWatchReuse, prepareWatchSignatures} from './watch-builder'
+import {advanceAffectedFiles, getReusableSources, prepareDeclarationEmit, prepareWatchReuse, prepareWatchSignatures, restoreIndirectDiagnostics, WatchDeclarations, WatchSignatureChange, withWatchDependencies} from './watch-builder'
 
 
 /** Extend of TransformerFactory */
@@ -8,6 +8,12 @@ export interface ExtendedTransformerFactory {
 
 	/** Optional declaration metadata emitted by the same transformer. */
 	afterDeclarations?(program: ts.Program): ts.TransformerFactory<ts.SourceFile | ts.Bundle>
+
+	/** Opt in to declaration reuse when only a typed class initializer changes. */
+	getDeclarationMetadata?(program: ts.Program, source: ts.SourceFile): string | undefined
+
+	/** Release temporary transformation state even when emit throws. */
+	afterEmit?(program: ts.Program): void
 
 	/** External icons that affect this source's emitted JavaScript. */
 	getEmbeddedSVGPaths?(source: ts.SourceFile): string[]
@@ -19,7 +25,10 @@ export interface CompilerDiagnosticProvider {
 	getDiagnosticSources?(): readonly ts.SourceFile[]
 
 	/** Files whose native diagnostics survived TypeScript's dependency invalidation. */
-	setReusableSources?(sources: WeakSet<ts.SourceFile>): void
+	setReusableSources?(sources: WeakSet<ts.SourceFile>, change?: WatchSignatureChange, token?: ts.CancellationToken): void
+
+	/** Return a change only after all paths to indirect consumers have been verified. */
+	getPrivateChange?(): WatchSignatureChange | undefined
 
 	/** Return `null` when this source has no mirror and native diagnostics should be used. */
 	getSemanticDiagnostics(sourceFile: ts.SourceFile, cancellationToken?: ts.CancellationToken): readonly ts.Diagnostic[] | null
@@ -56,11 +65,13 @@ export function patchHost(
 	embedSVG: boolean,
 	diagModifier: CompilerDiagnosticModifier,
 	diagnosticProviderFactory?: CompilerDiagnosticProviderFactory,
-	loadSVG?: TransformerExtras['loadSVG']
+	loadSVG?: TransformerExtras['loadSVG'],
+	watchSystem?: ts.System
 ) {
 	let originalHostCreateProgram = host.createProgram.bind(host)
 	let programs = new WeakMap<ts.EmitAndSemanticDiagnosticsBuilderProgram, ts.Program>()
 	let skipped = new WeakSet<ts.EmitAndSemanticDiagnosticsBuilderProgram>()
+	let outputs: WatchDeclarations = new WeakMap()
 
 	host.createProgram = (...args) => {
 		let [rootNames, , compilerHost, oldProgram] = args
@@ -72,7 +83,7 @@ export function patchHost(
 			args[3] = undefined
 		}
 
-		let program = originalHostCreateProgram(...args)
+		let program = createWatchBuilder(originalHostCreateProgram, args, previousProgram)
 		if (program === oldProgram) {
 			return program
 		}
@@ -93,10 +104,20 @@ export function patchHost(
 		}
 
 		patchProgram(program, extended, compileToESM, embedSVG, diagModifier, diagnosticProvider,
-			compilerHost?.writeFile?.bind(compilerHost), () => skipped.add(program), loadSVG)
+			compilerHost?.writeFile?.bind(compilerHost), () => skipped.add(program), loadSVG, watchSystem, outputs)
 
 		return program
 	}
+}
+
+
+/** Keep the old builder arguments out of the long-lived emit callback's closure. */
+function createWatchBuilder(
+	create: ts.CreateProgram<ts.EmitAndSemanticDiagnosticsBuilderProgram>,
+	args: Parameters<typeof create>,
+	previous: ts.Program | undefined
+) {
+	return withWatchDependencies(ts, args[3], previous, () => create(...args))
 }
 
 
@@ -110,7 +131,9 @@ export function patchProgram(
 	diagnosticProvider?: CompilerDiagnosticProvider,
 	defaultWrite?: ts.WriteFileCallback,
 	onSkipped?: () => void,
-	loadSVG?: TransformerExtras['loadSVG']
+	loadSVG?: TransformerExtras['loadSVG'],
+	watchSystem?: ts.System,
+	outputs?: WatchDeclarations
 ) {
 	let standardTransformer: ts.TransformerFactory<ts.SourceFile> = (context: ts.TransformationContext) => {
 		let extras: TransformerExtras = {
@@ -181,16 +204,25 @@ export function patchProgram(
 			writeFile = (...args) => batch.push(() => writer(...args))
 		}
 
+		let declaration = watchSystem && defaultWrite && extended.getDeclarationMetadata
+			&& !targetSourceFile && !writeFile && !emitOnlyDtsFiles && !existingTransformers
+			&& deferredSemanticDiagnostics.get('')?.length === 0
+			? prepareDeclarationEmit(ts, program, watchSystem, defaultWrite, extended.getDeclarationMetadata,
+				diagnosticProvider?.getPrivateChange ? outputs : undefined, diagnosticProvider?.getPrivateChange?.())
+			: undefined
+
 		emitting = true
 		let emitResult: ts.EmitResult
 		try {
-			emitResult = originalEmit(targetSourceFile, writeFile, cancellationToken, emitOnlyDtsFiles, transformers)
+			emitResult = originalEmit(targetSourceFile, declaration?.writer ?? writeFile, cancellationToken, emitOnlyDtsFiles, transformers)
 		}
 		finally {
 			emitting = false
 			if (gated) {
 				original.getSemanticDiagnostics = getSemantic
 			}
+
+			extended.afterEmit?.(original)
 		}
 
 		let diagnostics = diagModifier.modifyDiagnostics(
@@ -199,6 +231,10 @@ export function patchProgram(
 		)
 
 		deferredSemanticDiagnostics.clear()
+
+		if (!emitResult.emitSkipped && !diagnostics.length) {
+			declaration?.commit()
+		}
 
 		if (pending) {
 			if (diagnostics.some(d => d.category === ts.DiagnosticCategory.Error)
@@ -237,8 +273,9 @@ function collectDiagnostics(
 	}
 
 	let nativeDiagnostics: readonly ts.Diagnostic[] | undefined
+	let change: WatchSignatureChange | undefined
 	if (canSplitChecks(program)) {
-		advanceAffectedFiles(program, cancellationToken)
+		change = advanceAffectedFiles(program, cancellationToken)
 	}
 	else {
 		nativeDiagnostics = getNative(undefined, cancellationToken)
@@ -249,7 +286,11 @@ function collectDiagnostics(
 	if (provider.setReusableSources && program.getCompilerOptions().watch) {
 		let reusable = getReusableSources(program)
 		if (reusable) {
-			provider.setReusableSources(reusable)
+			provider.setReusableSources(reusable, change, cancellationToken)
+			let verified = change?.copied && provider.getPrivateChange?.()
+			if (change && verified && verified.changed === change.changed) {
+				restoreIndirectDiagnostics(program, change, verified.indirect)
+			}
 		}
 	}
 
@@ -332,6 +373,17 @@ export class CompilerDiagnosticModifier {
 
 	/** Apply transformer additions and deletions to diagnostics through public APIs. */
 	modifyDiagnostics(program: ts.BuilderProgram, diagnostics: readonly ts.Diagnostic[]): ts.Diagnostic[] {
+		// A watch host owns one project. A solution build shares this modifier
+		// across projects, so absence from one project doesn't imply removal.
+		let watch = program.getCompilerOptions().watch
+		if (watch) {
+			for (let fileName of this.deleted.keys()) {
+				if (!program.getSourceFile(fileName)) {
+					this.deleted.delete(fileName)
+				}
+			}
+		}
+
 		let modified: ts.Diagnostic[] = []
 
 		for (let diag of diagnostics) {
@@ -343,6 +395,12 @@ export class CompilerDiagnosticModifier {
 		for (let [fileName, added] of this.added) {
 			if (program.getSourceFile(fileName)) {
 				modified.push(...added)
+			}
+			else if (watch) {
+
+				// Removed files never reach beforeVisitSourceFile again. Their
+				// diagnostics otherwise keep the entire source tree alive.
+				this.added.delete(fileName)
 			}
 		}
 

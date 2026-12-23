@@ -3,8 +3,10 @@
 
 import ts from 'typescript'
 import * as fs from 'node:fs'
+import {setFlagsFromString} from 'node:v8'
 import {createDiagnosticReporter, createWatchStatusReporter} from './watch'
 import {watchEmbeddedSVGs} from './watch-svg'
+import {withWatchRealpaths} from './watch-realpath'
 import {hasProperty} from './core'
 import {cleanCachedOutputs} from './clean-cache'
 import {CompilerDiagnosticModifier, CompilerDiagnosticProviderFactory, ExtendedTransformerFactory, patchHost} from '../patch'
@@ -15,6 +17,9 @@ const DEFAULT_PROJECTS = ['.']
 
 /** Keep TypeScript's default build settings, including composite project handling. */
 const DEFAULT_BUILD_OPTIONS: ts.BuildOptions = {}
+
+/** Allow less heap growth between collections in opt-in watch processes. */
+const WATCH_HEAP_GROWTH = '--heap-growing-percent=30'
 
 
 export function executeCommandLine(
@@ -38,6 +43,11 @@ export function executeCommandLine(
 		commandLineArgs = commandLineArgs.filter(arg => arg !== '--svg-embedded' && arg !== '-s')
 	}
 
+	let watchMemory = commandLineArgs.includes('--watch-memory')
+	if (watchMemory) {
+		commandLineArgs = commandLineArgs.filter(arg => arg !== '--watch-memory')
+	}
+
 	let commandLine = ts.parseCommandLine(commandLineArgs)
 	let pretty = shouldBePretty(system, commandLine.options)
 	let diagModifier = new CompilerDiagnosticModifier()
@@ -53,6 +63,11 @@ export function executeCommandLine(
 	if (commandLine.options.version) {
 		printVersion(system)
 		return system.exit(ts.ExitStatus.Success)
+	}
+
+	if (watchMemory && !isWatchSet(commandLine.options)) {
+		system.write('--watch-memory requires --watch or -w.' + system.newLine)
+		return system.exit(ts.ExitStatus.DiagnosticsPresent_OutputsSkipped)
 	}
 
 	// Configuration file name (if any)
@@ -72,6 +87,12 @@ export function executeCommandLine(
 	const watchOptions = commandLine.watchOptions
 
 	if (isWatchSet(compilerOptions)) {
+
+		// This V8 setting affects the whole process. Respect explicit Node startup flags.
+		if (watchMemory && !process.execArgv.some(arg => /^--heap[-_]growing[-_]percent(?:=|$)/.test(arg))) {
+			setFlagsFromString(WATCH_HEAP_GROWTH)
+		}
+
 		return performWatchCompilation(
 			system,
 			reportDiagnostic,
@@ -147,9 +168,9 @@ function performWatchCompilation(
 		? watchEmbeddedSVGs(watchHost, transformer.getEmbeddedSVGPaths, reportDiagnostic, system)
 		: undefined
 
-	patchHost(watchHost, transformer, toESM, embedSVG, diagModifier, diagnosticProviderFactory, loadSVG)
+	patchHost(watchHost, transformer, toESM, embedSVG, diagModifier, diagnosticProviderFactory, loadSVG, system)
 
-	ts.createWatchProgram(watchHost)
+	withWatchRealpaths(watchHost, () => ts.createWatchProgram(watchHost))
 
 	return ts.ExitStatus.Success
 }
