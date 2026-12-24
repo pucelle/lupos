@@ -1,5 +1,5 @@
 import {InternalPairKeysCounter, InternalSetMap} from '../structs/map'
-import {DependencyMap, groupReads, includesRead, isSingleSubscriber, type DependencySequence, type Subscribers, type Subscriptions} from './dependency-map'
+import {DependencyMap, groupReads, includesRead, type DependencySequence} from './dependency-map'
 import {Updatable} from '../types'
 import {UpdateQueue} from '../queue'
 import {IN_DEV} from '../utils'
@@ -111,10 +111,6 @@ export function trackGet(obj: object | null | undefined, ...properties: Property
 		return
 	}
 
-	if (IN_DEV) {
-		debug_on_track_get(obj)
-	}
-
 	if (!currentTracker) {
 		return
 	}
@@ -129,10 +125,6 @@ export function trackGetOne(obj: object | null | undefined, property: PropertyKe
 		return
 	}
 
-	if (IN_DEV) {
-		debug_on_track_get(obj)
-	}
-
 	if (currentTracker) {
 		currentTracker.$read(obj, property)
 	}
@@ -145,10 +137,6 @@ export function trackGetOne(obj: object | null | undefined, property: PropertyKe
  * Note that compiler will not generate statements to call this, you must call it manually.
  */
 export function trackGetDeeply(obj: object, maxDepth = 10) {
-	if (IN_DEV) {
-		debug_on_track_get(obj)
-	}
-
 	if (!currentTracker) {
 		return
 	}
@@ -189,147 +177,20 @@ export function trackGetDeeply(obj: object, maxDepth = 10) {
  */
 export function trackSet(obj: object, ...properties: PropertyKey[]) {
 	if (IN_DEV) {
-		debug_on_track_set(obj, properties)
+		debug_repeated_writes(obj, properties)
 	}
 
-	let subscriptions = DepMap.getSubscriptions(obj)
-	if (subscriptions) {
-		if (properties.length === 1) {
-			notifyOne(subscriptions, properties[0])
-		}
-		else {
-			notifySeveral(subscriptions, properties)
-		}
-		
-		advanceSnapshot(obj, subscriptions)
-	}
+	DepMap.notify(obj, properties)
 }
 
 
 /** Notify one key, including observers of the entire receiver. */
 export function trackSetOne(obj: object, property: PropertyKey) {
 	if (IN_DEV) {
-		debug_on_track_set(obj, [property])
+		debug_repeated_writes(obj, [property])
 	}
 
-	let subscriptions = DepMap.getSubscriptions(obj)
-	if (subscriptions) {
-		notifyOne(subscriptions, property)
-		advanceSnapshot(obj, subscriptions)
-	}
-}
-
-
-/** Notify a lone observer directly and snapshot a shared key before callbacks run. */
-function notifyOne(subscriptions: Subscriptions, property: PropertyKey) {
-	if (property === '') {
-		notifySeveral(subscriptions)
-		return
-	}
-
-	let direct = subscriptions.get(property)
-	let wildcard = direct && subscriptions.size === 1 ? undefined : subscriptions.get('')
-
-	if (direct && wildcard) {
-		notifySeveral(subscriptions, [property])
-		return
-	}
-
-	let match = direct ?? wildcard
-	if (!match) {
-		return
-	}
-
-	if (isSingleSubscriber(match)) {
-		match.willUpdate()
-	}
-	else {
-		let targets = Array.isArray(match) ? match.slice() : [...match]
-		for (let target of targets) {
-			target.willUpdate()
-		}
-	}
-}
-
-
-/** Collect before callbacks can change dependencies or start a nested write. */
-function notifySeveral(subscriptions: Subscriptions, properties?: PropertyKey[]) {
-	let first: Updatable | undefined
-	let rest: Set<Updatable> | undefined
-
-	/** Repeated keys often address the same single observer. */
-	function add(target: Updatable) {
-		if (!first) {
-			first = target
-		}
-		else if (target !== first) {
-			rest ??= new Set()
-			rest.add(target)
-		}
-	}
-
-	/** Snapshot and deduplicate before any callback can change subscriptions. */
-	function collect(current: Subscribers | undefined) {
-		if (!current) {
-			return
-		}
-
-		if (isSingleSubscriber(current)) {
-			add(current)
-		}
-		else {
-			for (let target of current) {
-				add(target)
-			}
-		}
-	}
-
-	// Keep earlier keys first when a grouped write expands to the whole object.
-	let wholeObject = !properties
-	if (properties) {
-		for (let i = 0; i < properties.length; i++) {
-			let key = properties[i]
-			if (key === '') {
-				wholeObject = true
-				break
-			}
-
-			collect(subscriptions.get(key))
-		}
-	}
-
-	if (wholeObject) {
-		for (let current of subscriptions.values()) {
-			collect(current)
-		}
-	}
-	else {
-		collect(subscriptions.get(''))
-	}
-
-	first?.willUpdate()
-	
-	if (rest) {
-		for (let target of rest) {
-			target.willUpdate()
-		}
-	}
-}
-
-
-/** Each write operation invalidates an existing element snapshot once. */
-function advanceSnapshot(obj: object, subscriptions: Subscriptions) {
-	if (subscriptions.version !== undefined) {
-		subscriptions.version++
-	}
-	else if (!subscriptions.size) {
-
-		// A callback may unsubscribe the last observer and take a new snapshot.
-		let current = DepMap.getSubscriptions(obj)
-		if (current?.version !== undefined) {
-			current.version++
-		}
-	}
+	DepMap.notifyOne(obj, property)
 }
 
 
@@ -368,9 +229,11 @@ export class DependencyTracker {
 	get dependencies(): InternalSetMap<object, PropertyKey> {
 		if (!this.collected) {
 			let reads = this.reads ?? this.previous
+
 			this.collected = reads
 				? groupReads(reads, this.reads ? reads.length : this.matched)
 				: new InternalSetMap()
+
 			this.reads = this.previous = undefined
 		}
 
@@ -533,67 +396,6 @@ export class DependencyTracker {
 /** Get clear after queue update loop completed. */
 let update_loop_tracking_counter: InternalPairKeysCounter<object, PropertyKey> = /*#__PURE__*/new InternalPairKeysCounter()
 
-/** 
- * Call it to debug after each time set completed.
- * This `debug_xxx` functions should be eliminated in production mode.
- */
-function debug_on_track_get(obj: object) {
-	if (!obj) {
-		console.warn(`'trackGet' source object must exist`, obj)
-	}
-}
-
-/** 
- * Call it to debug after each time set completed.
- * This `debug_xxx` functions should be eliminated in production mode.
- */
-function debug_on_track_set(obj: object, properties: PropertyKey[]) {
-	if (!obj) {
-		console.warn(`'trackSet' source object must exist`, obj)
-	}
-
-	// Get old and modify, and later set is very common.
-	// Comment it because it brings many warnings.
-	//debug_circular_tracking(obj, properties)
-
-	debug_infinite_tracking(obj, properties)
-}
-
-/** 
- * This `debug_xxx` functions should be eliminated in production mode.
- * 
- * To debug like:
- * `
- *   get property
- *   ...
- *   set same property
- * `
- */
-// function debug_circular_tracking(obj: object, properties: PropertyKey[]) {
-// 	if (!currentTracker) {
-// 		return
-// 	}
-
-// 	for (let prop of properties) {
-// 		if (prop === '') {
-// 			if (currentTracker.dependencies.hasKey(obj)) {
-// 				console.warn(`Getting any property and setting property '' in one tracking loop`, obj)
-// 			}
-// 		}
-// 		else {
-// 			if (currentTracker.dependencies.has(obj, prop)) {
-// 				console.warn(`Getting and setting property '${prop as string}' in one tracking loop`, obj)
-// 			}
-// 		}	
-// 	}
-
-// 	// Should also calls elements updatable, low frequency.
-// 	if (!properties.includes('')) {
-// 		if (currentTracker.dependencies.has(obj, '')) {
-// 			console.warn(`Getting property '' and setting any property in one tracking loop`, obj)
-// 		}
-// 	}
-// }
 
 /** 
  * Call it to debug after each time update completed.
@@ -613,7 +415,11 @@ function debug_on_track_set(obj: object, properties: PropertyKey[]) {
  * }
  * `
  */
-function debug_infinite_tracking(obj: object, properties: PropertyKey[]) {
+function debug_repeated_writes(obj: object, properties: PropertyKey[]) {
+	if (!obj) {
+		console.warn(`'trackSet' source object must exist`, obj)
+	}
+	
 	if (update_loop_tracking_counter.keyCount() === 0) {
 		UpdateQueue.whenComplete(() => {
 			update_loop_tracking_counter.clear()

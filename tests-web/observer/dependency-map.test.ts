@@ -78,3 +78,50 @@ test('stable dependencies skip reverse writes while replacements update both sid
 	map.deleteUpdatable(target)
 	expect(map.getSubscriptions(a)).toBeUndefined()
 })
+
+
+test('advances the snapshot once per write after notifying matching observers', () => {
+	let map = new DependencyMap()
+	let obj = {}
+	let key = Symbol()
+	let subscriptions = map.ensureSubscriptions(obj)
+	let versions: number[] = []
+	let target = {iid: 1, update() {}, willUpdate() { versions.push(subscriptions.version!) }}
+	let wildcard = {iid: 2, update() {}, willUpdate: vi.fn()}
+
+	subscriptions.version = 0
+	map.applySequence(target, [obj, 'x', obj, key])
+	map.applySequence(wildcard, [obj, ''])
+
+	map.notifyOne(obj, key)
+	map.notify(obj, ['x'])
+	map.notify(obj, [key, 'x', key])
+	map.notify(obj, [])
+	map.notifyOne(obj, '')
+
+	expect(versions).toEqual([0, 1, 2, 4])
+	expect(wildcard.willUpdate).toHaveBeenCalledTimes(5)
+	expect(subscriptions.version).toBe(5)
+})
+
+
+test('a grouped write advances a replacement snapshot only in the notifying map', () => {
+	let map = new DependencyMap()
+	let other = new DependencyMap()
+	let obj = {}
+	let target = {
+		iid: 1,
+		update() {},
+		willUpdate() {
+			map.deleteUpdatable(target)
+			map.ensureSubscriptions(obj).version = 0
+		},
+	}
+
+	other.ensureSubscriptions(obj).version = 0
+	map.applySequence(target, [obj, 'x', obj, 'y'])
+	map.notify(obj, ['x', 'y'])
+
+	expect(map.getSubscriptions(obj)?.version).toBe(1)
+	expect(other.getSubscriptions(obj)?.version).toBe(0)
+})

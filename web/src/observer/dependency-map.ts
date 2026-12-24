@@ -42,7 +42,7 @@ export function groupReads(reads: DependencySequence, length: number): InternalS
  * 2–8	Updatable[]
  * 9+	Set<Updatable>
  */
-export type Subscribers = Updatable | Updatable[] | Set<Updatable>
+type Subscribers = Updatable | Updatable[] | Set<Updatable>
 
 
 /** Minimum subscribers before upgrade to Set storage. */
@@ -53,7 +53,7 @@ const DEMOTE_TO_ARRAY_AT = 4
 
 
 /** Check is current dependency storage type is a single Updatable. */
-export function isSingleSubscriber(value: Subscribers): value is Updatable {
+function isSingleSubscriber(value: Subscribers): value is Updatable {
 	return 'willUpdate' in value
 }
 
@@ -116,6 +116,100 @@ export class Subscriptions extends Map<PropertyKey, Subscribers> {
 		}
 		else if (current.delete(target) && current.size === DEMOTE_TO_ARRAY_AT) {
 			this.set(key, [...current])
+		}
+	}
+
+	/** Notify a lone observer directly and snapshot a shared key before callbacks run. */
+	notifyOne(property: PropertyKey) {
+		if (property === '') {
+			this.notifySeveral()
+			return
+		}
+
+		let match = this.get(property)
+		if (!match) {
+			match = this.get('')
+			if (!match) {
+				return
+			}
+		}
+		else if (this.size > 1 && this.has('')) {
+			this.notifySeveral([property])
+			return
+		}
+
+		if (isSingleSubscriber(match)) {
+			match.willUpdate()
+		}
+		else {
+			let targets = Array.isArray(match) ? match.slice() : [...match]
+			for (let target of targets) {
+				target.willUpdate()
+			}
+		}
+	}
+
+	/** Collect before callbacks can change dependencies or start a nested write. */
+	notifySeveral(properties?: readonly PropertyKey[]) {
+		let first: Updatable | undefined
+		let rest: Set<Updatable> | undefined
+
+		/** Repeated keys often address the same single observer. */
+		function add(target: Updatable) {
+			if (!first) {
+				first = target
+			}
+			else if (target !== first) {
+				rest ??= new Set()
+				rest.add(target)
+			}
+		}
+
+		/** Collect each observer once before callbacks can change subscriptions. */
+		function collect(current: Subscribers | undefined) {
+			if (!current) {
+				return
+			}
+
+			if (isSingleSubscriber(current)) {
+				add(current)
+			}
+			else {
+				for (let target of current) {
+					add(target)
+				}
+			}
+		}
+
+		// Keep earlier keys first when a grouped write expands to the whole object.
+		let wholeObject = !properties
+		if (properties) {
+			for (let i = 0; i < properties.length; i++) {
+				let key = properties[i]
+				if (key === '') {
+					wholeObject = true
+					break
+				}
+
+				collect(this.get(key))
+			}
+		}
+
+		if (wholeObject) {
+			for (let current of this.values()) {
+				collect(current)
+			}
+		}
+		else {
+			collect(this.get(''))
+		}
+
+		first?.willUpdate()
+
+		if (rest) {
+			for (let target of rest) {
+				target.willUpdate()
+			}
 		}
 	}
 }
@@ -234,6 +328,44 @@ export class DependencyMap {
 
 			if (!next || !includesRead(next, next.length, obj, key)) {
 				this.unsubscribe(obj, key, target)
+			}
+		}
+	}
+
+	/** Notify a grouped write once, even when several keys share observers. */
+	notify(obj: object, properties: readonly PropertyKey[]) {
+		if (properties.length === 1) {
+			this.notifyOne(obj, properties[0])
+		}
+		else {
+			let subscriptions = this.getSubscriptions(obj)
+			if (subscriptions) {
+				subscriptions.notifySeveral(properties)
+				this.advanceSnapshot(obj, subscriptions)
+			}
+		}
+	}
+
+	/** Notify a single key without allocating a property list. */
+	notifyOne(obj: object, property: PropertyKey) {
+		let subscriptions = this.getSubscriptions(obj)
+		if (subscriptions) {
+			subscriptions.notifyOne(property)
+			this.advanceSnapshot(obj, subscriptions)
+		}
+	}
+
+	/** Invalidate an existing wildcard snapshot once per write. */
+	private advanceSnapshot(obj: object, subscriptions: Subscriptions) {
+		if (subscriptions.version !== undefined) {
+			subscriptions.version++
+		}
+		else if (!subscriptions.size) {
+
+			// A callback may unsubscribe the last observer and take a new snapshot.
+			let current = this.getSubscriptions(obj)
+			if (current?.version !== undefined) {
+				current.version++
 			}
 		}
 	}
