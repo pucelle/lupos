@@ -1,5 +1,5 @@
 import {InternalPairKeysCounter, InternalSetMap} from '../structs/map'
-import {DependencyMap, groupReads, includesRead, isSingleSubscriber, type Reads, type Subscribers, type Subscriptions} from './dependency-map'
+import {DependencyMap, groupReads, includesRead, isSingleSubscriber, type DependencySequence, type Subscribers, type Subscriptions} from './dependency-map'
 import {Updatable} from '../types'
 import {UpdateQueue} from '../queue'
 import {IN_DEV} from '../utils'
@@ -353,10 +353,10 @@ export class DependencyTracker {
 	readonly updatable: Updatable
 
 	/** Never share mutable captures between trackers, including nested renders of the same target. */
-	private reads?: Reads
+	private reads?: DependencySequence
 
 	/** Previously committed scalar reads, borrowed until the first difference. */
-	private previous?: Reads
+	private previous?: DependencySequence
 
 	/** Length of the matching prefix, in array slots. */
 	private matched = 0

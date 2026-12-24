@@ -2,14 +2,14 @@ import {InternalSetMap} from '../structs/map'
 import {Updatable} from '../types'
 
 
-/** Unique scalar reads in capture order. Committed sequences are never modified. */
-export type Reads = (object | PropertyKey)[]
+/** One of dependency storage type: sequence. */
+export type DependencySequence = (object | PropertyKey)[]
 
 
-/** Compare keys with the same equality as Set, including NaN. */
-export function includesRead(reads: Reads, length: number, obj: object, key: PropertyKey) {
+/** Compare keys with the reads sequence, ignores matching `NaN`. */
+export function includesRead(reads: DependencySequence, length: number, obj: object, key: PropertyKey): boolean {
 	for (let i = 0; i < length; i += 2) {
-		if (reads[i] === obj && (reads[i + 1] === key || Object.is(reads[i + 1], key))) {
+		if (reads[i] === obj && reads[i + 1] === key) {
 			return true
 		}
 	}
@@ -18,8 +18,11 @@ export function includesRead(reads: Reads, length: number, obj: object, key: Pro
 }
 
 
-/** Group ordered pairs only when a snapshot or a mixed capture requires a map. */
-export function groupReads(reads: Reads, length: number) {
+/** 
+ * Convert a small reads sequence to a dependency map to store more items,
+ * when the reads sequence itself have no enough space.
+ */
+export function groupReads(reads: DependencySequence, length: number): InternalSetMap<object, PropertyKey> {
 	let result = new InternalSetMap<object, PropertyKey>()
 
 	for (let i = 0; i < length; i += 2) {
@@ -30,18 +33,26 @@ export function groupReads(reads: Reads, length: number) {
 }
 
 
-/** Store a single observer directly and preserve insertion order for larger groups. */
+/** 
+ * Keep small subscribers compact and avoid linear searches in large groups.
+ * 
+ * Dependency Storage, reduce about 10% CPU and 20% memory:
+ * 0	No entry
+ * 1	Updatable
+ * 2–8	Updatable[]
+ * 9+	Set<Updatable>
+ */
 export type Subscribers = Updatable | Updatable[] | Set<Updatable>
 
 
-/** Promote on the ninth distinct observer. */
+/** Minimum subscribers before upgrade to Set storage. */
 const MAX_ARRAY_SUBSCRIBERS = 8
 
-/** Leave room for new observers before converting a Set back to an array. */
+/** Maximum subscribers to degrade to sequence from Set storage. */
 const DEMOTE_TO_ARRAY_AT = 4
 
 
-/** An observer can itself extend Array or Set. */
+/** Check is current dependency storage type is a single Updatable. */
 export function isSingleSubscriber(value: Subscribers): value is Updatable {
 	return 'willUpdate' in value
 }
@@ -53,15 +64,7 @@ export class Subscriptions extends Map<PropertyKey, Subscribers> {
 	/** Created lazily when a wildcard dependency is sampled. */
 	version?: number
 
-	/** 
-	 * Keep small groups compact and avoid linear searches in large groups.
-	 * 
-	 * Subscriber count	Storage, reduce about 10% CPU and 20% memory:
-	 * 0	No entry
-	 * 1	Updatable
-	 * 2–8	Updatable[]
-	 * 9+	Set<Updatable>
-	 */
+	/** Add a subscription. may upgrade storage type. */
 	add(key: PropertyKey, target: Updatable) {
 		let current = this.get(key)
 		if (!current) {
@@ -89,7 +92,7 @@ export class Subscriptions extends Map<PropertyKey, Subscribers> {
 		}
 	}
 
-	/** Shrink collections without changing the order of the remaining observers. */
+	/** Delete a subscription. may downgrade storage type. */
 	remove(key: PropertyKey, target: Updatable) {
 		let current = this.get(key)
 
@@ -126,7 +129,7 @@ export class Subscriptions extends Map<PropertyKey, Subscribers> {
 export class DependencyMap {
 
 	/** Caches `Updatable -> Dependency -> Dependency Key`. */
-	private dependencyMap = new WeakMap<Updatable, Reads | InternalSetMap<object, PropertyKey>>()
+	private dependencyMap = new WeakMap<Updatable, DependencySequence | InternalSetMap<object, PropertyKey>>()
 
 	/** Caches `Dependency -> Dependency Key -> Updatable`. */
 	private updatableMap = new WeakMap<object, Subscriptions>()
@@ -190,13 +193,13 @@ export class DependencyMap {
 	}
 
 	/** Small captures keep ordered pairs without also allocating one Set per receiver. */
-	getSequence(target: Updatable): Reads | undefined {
+	getSequence(target: Updatable): DependencySequence | undefined {
 		let previous = this.dependencyMap.get(target)
 		return Array.isArray(previous) ? previous : undefined
 	}
 
 	/** Compare with the current graph, including nested updates of the same target. */
-	applySequence(target: Updatable, next: Reads) {
+	applySequence(target: Updatable, next: DependencySequence) {
 		let previous = this.dependencyMap.get(target)
 		if (previous === next) {
 			return
@@ -224,7 +227,7 @@ export class DependencyMap {
 	}
 
 	/** Drop old scalar keys directly, even when the target disconnects completely. */
-	private removeReads(target: Updatable, previous: Reads, next?: Reads) {
+	private removeReads(target: Updatable, previous: DependencySequence, next?: DependencySequence) {
 		for (let i = 0; i < previous.length; i += 2) {
 			let obj = previous[i] as object
 			let key = previous[i + 1] as PropertyKey

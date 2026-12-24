@@ -1,4 +1,4 @@
-import {trackGet, trackSet} from './dependency-tracker'
+import {trackGet, trackSetOne} from './dependency-tracker'
 
 
 type ProxyOf<T> = T extends object ? T & {ProxySymbol: T} : T
@@ -104,7 +104,7 @@ const PLAIN_OBJECT_PROXY_HANDLER = {
 		o[key] = toValue
 
 		if (fromValue !== toValue) {
-			trackSet(o, key)
+			trackSetOne(o, key)
 		}
 
 		return true
@@ -114,7 +114,7 @@ const PLAIN_OBJECT_PROXY_HANDLER = {
 		let hadKey = Object.prototype.hasOwnProperty.call(o, key)
 		let result = delete o[key]
 		if (result && hadKey) {
-			trackSet(o, key)
+			trackSetOne(o, key)
 		}
 
 		return result
@@ -153,7 +153,7 @@ const ARRAY_PROXY_HANDLER = {
 		a[key] = toValue
 
 		if (fromValue !== toValue) {
-			trackSet(a, '')
+			trackSetOne(a, '')
 		}
 
 		return true
@@ -163,7 +163,7 @@ const ARRAY_PROXY_HANDLER = {
 		let hadKey = Object.prototype.hasOwnProperty.call(a, key)
 		let result = delete a[key]
 		if (result && hadKey) {
-			trackSet(a, '')
+			trackSetOne(a, '')
 		}
 
 		return result
@@ -178,7 +178,7 @@ const ARRAY_PROXY_METHODS: any = {
 		let result = Array.prototype.push.call(this, ...values)
 
 		if (values.length > 0) {
-			trackSet(this, '')
+			trackSetOne(this, '')
 		}
 
 		return result
@@ -188,7 +188,7 @@ const ARRAY_PROXY_METHODS: any = {
 		let result = Array.prototype.unshift.call(this, ...values)
 
 		if (values.length > 0) {
-			trackSet(this, '')
+			trackSetOne(this, '')
 		}
 
 		return result
@@ -199,7 +199,7 @@ const ARRAY_PROXY_METHODS: any = {
 		let result = Array.prototype.pop.call(this)
 
 		if (count > 0) {
-			trackSet(this, '')
+			trackSetOne(this, '')
 		}
 
 		return proxyOf(result)
@@ -210,7 +210,7 @@ const ARRAY_PROXY_METHODS: any = {
 		let result = Array.prototype.shift.call(this)
 
 		if (count > 0) {
-			trackSet(this, '')
+			trackSetOne(this, '')
 		}
 
 		return proxyOf(result)
@@ -220,7 +220,7 @@ const ARRAY_PROXY_METHODS: any = {
 		let result = Array.prototype.splice.apply(this, args as [number, number, ...any[]])
 
 		if (result.length > 0 || args.length > 2) {
-			trackSet(this, '')
+			trackSetOne(this, '')
 		}
 
 		return proxyOf(result)
@@ -228,7 +228,7 @@ const ARRAY_PROXY_METHODS: any = {
 
 	reverse(this: any[]) {
 		Array.prototype.reverse.call(this)
-		trackSet(this, '')
+		trackSetOne(this, '')
 		
 		return ProxyMap.get(this)!
 	},
@@ -266,7 +266,7 @@ const MAP_PROXY_HANDLER = {
 				let changed = !a.has(mapKey) || a.get(mapKey) !== value
 				a.set(mapKey, value)
 				if (changed) {
-					trackSet(a, '')
+					trackSetOne(a, '')
 				}
 				return ProxyMap.get(a)
 			}) as any
@@ -276,7 +276,7 @@ const MAP_PROXY_HANDLER = {
 			return ((mapKey: any) => {
 				let deleted = a.delete(unwrapProxy(mapKey))
 				if (deleted) {
-					trackSet(a, '')
+					trackSetOne(a, '')
 				}
 				return deleted
 			}) as any
@@ -286,7 +286,7 @@ const MAP_PROXY_HANDLER = {
 			return (() => {
 				if (a.size > 0) {
 					a.clear()
-					trackSet(a, '')
+					trackSetOne(a, '')
 				}
 			}) as any
 		}
@@ -322,7 +322,7 @@ const SET_PROXY_HANDLER = {
 				let changed = !a.has(value)
 				a.add(value)
 				if (changed) {
-					trackSet(a, '')
+					trackSetOne(a, '')
 				}
 				return ProxyMap.get(a)
 			}) as any
@@ -332,7 +332,7 @@ const SET_PROXY_HANDLER = {
 			return ((value: any) => {
 				let deleted = a.delete(unwrapProxy(value))
 				if (deleted) {
-					trackSet(a, '')
+					trackSetOne(a, '')
 				}
 				return deleted
 			}) as any
@@ -342,7 +342,7 @@ const SET_PROXY_HANDLER = {
 			return (() => {
 				if (a.size > 0) {
 					a.clear()
-					trackSet(a, '')
+					trackSetOne(a, '')
 				}
 			}) as any
 		}

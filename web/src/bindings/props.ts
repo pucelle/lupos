@@ -1,4 +1,4 @@
-import {trackSet} from '../observer'
+import {trackSetOne} from '../observer'
 
 
 /** Compare the declared property with a writable copy, excluding readonly fields and getters. */
@@ -113,6 +113,6 @@ function assignProp(target: object, key: string, value: unknown, observed: boole
 	}
 
 	if (observed) {
-		trackSet(target, key)
+		trackSetOne(target, key)
 	}
 }
