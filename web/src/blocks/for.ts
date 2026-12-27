@@ -1,5 +1,6 @@
 import {runTracked, trackGet} from '../observer'
 import {getEditRecord} from '../structs'
+import {InternalSetMap} from '../structs/map'
 import type {Updatable} from '../types'
 
 
@@ -11,7 +12,7 @@ export type ForBlockRenderFn<T, R> = (item: T, index: number) => R
 
 
 /** Capture inputs and reconcile keys without taking ownership of the host's nodes or queue entry. */
-export class ForBlock<T, R> {
+export class ForBlock<T, R, Row = never> {
 
 	/** The actual component part or range marker owns the queue identity. */
 	private owner: Updatable
@@ -33,6 +34,13 @@ export class ForBlock<T, R> {
 
 	/** Committed only after the host applies all rows successfully. */
 	private oldKeys: readonly unknown[] = []
+
+	/** 
+	 * Cache the asynchronous removals.
+	 * So the removal can be canceled or finish immediately.
+	 * Duplicate keys keep their insertion order.
+	 */
+	private leaving?: InternalSetMap<unknown, {row: Row}>
 
 	constructor(owner: Updatable, context: unknown, policy: 'template' | 'occurrence') {
 		this.owner = owner
@@ -111,6 +119,51 @@ export class ForBlock<T, R> {
 		return getEditRecord(this.oldKeys, keys, this.policy === 'template' && this.key == null, this.policy)
 	}
 
+	/** 
+	 * For synchronous removals, it finish immediately, even previously same task pending.
+	 * For asynchronous removal, use `{row}` as key to persist the leaving. 
+	 */
+	releaseRow(index: number, row: Row, pending: Promise<unknown> | void, dispose: (row: Row) => void) {
+		if (!pending) {
+			dispose(row)
+			return
+		}
+
+		let key = this.oldKeys[index]
+		let leaving = this.leaving ??= new InternalSetMap()
+
+		// The same row may leave again before a cancelled transition settles.
+		let entry = {row}
+		leaving.add(key, entry)
+
+		let finish = () => {
+			if (leaving.has(key, entry)) {
+				leaving.delete(key, entry)
+				dispose(row)
+			}
+		}
+
+		pending.then(finish, finish)
+	}
+
+	/** Reclaim the first compatible row by key and cancel its leaving. */
+	takeLeaving(key: unknown, accepts?: (row: Row) => boolean): Row | undefined {
+		let leaving = this.leaving
+		let entries = leaving?.get(key)
+
+		if (leaving && entries) {
+			for (let entry of entries) {
+				if (!accepts || accepts(entry.row)) {
+					leaving.delete(key, entry)
+
+					return entry.row
+				}
+			}
+		}
+
+		return undefined
+	}
+
 	/** Commit independent key snapshots after hydration or a successful update. */
 	commit(keys: readonly unknown[]) {
 		this.oldKeys = keys
@@ -121,5 +174,6 @@ export class ForBlock<T, R> {
 		this.data = []
 		this.oldKeys = []
 		this.key = undefined
+		this.leaving = undefined
 	}
 }
