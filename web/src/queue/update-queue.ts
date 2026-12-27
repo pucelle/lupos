@@ -167,23 +167,6 @@ class UpdateQueueClass {
 		}
 	}
 
-	/** Wait for a queued update or one enqueued by observers in the current turn. */
-	whenUpdated(target: Updatable, subscribe: (callback: () => void) => void, callback: () => void) {
-		if (this.hasEnqueued(target)) {
-			subscribe(callback)
-		}
-		else {
-			queueMicrotask(() => {
-				if (this.hasEnqueued(target)) {
-					subscribe(callback)
-				}
-				else {
-					callback()
-				}
-			})
-		}
-	}
-
 	/** Whether another queued update must run before observing settled output. */
 	get hasPendingUpdates() {
 		return !this.heap.isEmpty()
