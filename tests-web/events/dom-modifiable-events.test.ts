@@ -1,5 +1,17 @@
-import {DOMModifiableEvents} from '../../web/src'
+import {DOMModifiableEvents, EventModifiers} from '../../web/src'
 import {describe, expect, it, vi} from 'vitest'
+
+
+describe('EventModifiers', () => {
+	it('shares immutable settings while preserving the original modifier list', () => {
+		let names = EventModifiers.prepareStatic('left', 'self', 'once')
+		expect(names).toEqual(['left', 'self', 'once'])
+		expect(names.prepared).toEqual(EventModifiers.prepare(names))
+		expect(Object.isFrozen(names)).toBe(true)
+		expect(Object.isFrozen(names.prepared)).toBe(true)
+		expect(names.slice()).not.toHaveProperty('prepared')
+	})
+})
 
 
 describe('DOMModifiableEvents', () => {
@@ -47,6 +59,33 @@ describe('DOMModifiableEvents', () => {
 		expect(handler).toHaveBeenCalledOnce()
 		expect(ancestor).toHaveBeenCalledTimes(2)
 		parent.remove()
+	})
+
+	it('filters pointer aliases and control keys before consuming once', () => {
+		let el = document.createElement('div')
+		let handler = vi.fn()
+		DOMModifiableEvents.on(el, 'pointermove', ['native', 'main', 'secondary', 'Ctrl+', 'once'], handler)
+
+		for (let button of [1, -1, 2, 0]) {
+			el.dispatchEvent(new MouseEvent('pointermove', {button, ctrlKey: true}))
+		}
+		expect(handler).toHaveBeenCalledOnce()
+		expect(handler.mock.calls[0][0].button).toBe(2)
+	})
+
+	it('matches a wheel direction regardless of its position among modifiers', () => {
+		let el = document.createElement('div')
+		let handler = vi.fn()
+		DOMModifiableEvents.on(el, 'wheel', ['native', 'Ctrl+', 'down', 'once'], handler)
+
+		for (let deltaY of [-1, 0, 1, 2]) {
+			// Happy DOM's WheelEvent constructor drops the inherited mouse fields.
+			let event = new WheelEvent('wheel', {deltaY})
+			Object.defineProperty(event, 'ctrlKey', {value: true})
+			el.dispatchEvent(event)
+		}
+		expect(handler).toHaveBeenCalledOnce()
+		expect(handler.mock.calls[0][0].deltaY).toBe(1)
 	})
 
 	it('filters checked and unchecked change events', () => {

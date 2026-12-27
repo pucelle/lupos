@@ -1,5 +1,6 @@
 import ts from 'typescript'
 import {componentDeclarations, hasComponentEvent} from '../../component-input'
+import {emitEventModifiers} from '../../event-modifiers'
 import {SlotParserBase} from './base'
 import {Modifier, transformContext} from '../../../core'
 import {requiresEventHost, TemplateSlotPlaceholder} from '../../../lupos-ts-module'
@@ -167,16 +168,12 @@ export class EventSlotParser extends SlotParserBase {
 	/** Keep transferred methods direct and dynamic values behind the existing latest callback. */
 	private outputEntry(): ts.Expression[] {
 		let factory = transformContext.factory
-		let entries: ts.Expression[] = [
+
+		return [
 			factory.createStringLiteral(this.name),
 			this.latestVariableNames ? this.outputLatestHandler() : this.outputValue().joint,
+			...emitEventModifiers(this.modifiers ?? [], 'html'),
 		]
-
-		if (this.modifiers?.length) {
-			entries.push(factory.createArrayLiteralExpression(this.modifiers.map(name => factory.createStringLiteral(name))))
-		}
-		
-		return entries
 	}
 
 	override outputUpdate() {

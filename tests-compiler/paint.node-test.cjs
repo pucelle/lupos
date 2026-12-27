@@ -602,9 +602,9 @@ test('paint gesture phases preserve options, modifiers and callback payloads alo
 	], (result, read) => {
 		assert.equal(result.status, 0, result.output)
 		let js = read()
-		assert.match(js, /new PaintEventBinding\(.+?"slide:translate".+?\["stop"\]/)
+		assert.match(js, /const (\$modifiers_\d+) = .*?\$eventModifiers\("stop"\);[\s\S]*?new PaintEventBinding\(.+?"slide:translate".+?\1\)/)
 		assert.match(js, /new PaintPartDelegator\(PaintOnBinding,/)
-		assert.match(js, /new Events\(.+?"slide:translate".+?\["once"\]/)
+		assert.match(js, /const (\$modifiers_\d+) = .*?\$eventModifiers\("once"\);[\s\S]*?new Events\(.+?"slide:translate".+?\1\]/)
 	})
 })
 

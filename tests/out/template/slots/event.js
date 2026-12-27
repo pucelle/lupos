@@ -1,5 +1,5 @@
 import { Component, TemplateSlot, SlotPosition, OnBinding, PartDelegator, CompiledTemplateResult, TemplateMaker, HTMLMaker, DynamicComponentBlock, Events } from 'lupos.html';
-import { trackGetOne, trackSetOne } from "lupos";
+import { trackGetOne, trackSetOne, $eventModifiers } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<div com=\"Qd-d\"></div>");
 /*
 <root>
@@ -142,6 +142,7 @@ const $html_6 = /*#__PURE__*/ new HTMLMaker("<div></div>");
         ]
     };
 });
+const $modifiers_1 = /*#__PURE__*/ $eventModifiers("prevent");
 const $html_7 = /*#__PURE__*/ new HTMLMaker("<button></button>");
 /*
 <root>
@@ -151,7 +152,7 @@ const $html_7 = /*#__PURE__*/ new HTMLMaker("<button></button>");
     let $latest_0 = NaN;
     let $locator = $html_7.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $binding_0 = new Events($node_0, $context, ["click", $context.handleEvent, "mousedown", $context.handleAnotherEvent, ["prevent"], "mouseup", (...args) => {
+    let $binding_0 = new Events($node_0, $context, ["click", $context.handleEvent, "mousedown", $context.handleAnotherEvent, $modifiers_1, "mouseup", (...args) => {
             $latest_0.call($context, ...args);
         }]);
     return {
@@ -210,6 +211,7 @@ const $html_7 = /*#__PURE__*/ new HTMLMaker("<button></button>");
         ]
     };
 });
+const $modifiers_2 = /*#__PURE__*/ $eventModifiers("prevent");
 /*
 <root>
     <div @click.prevent=${this.handleEvent} />
@@ -217,7 +219,7 @@ const $html_7 = /*#__PURE__*/ new HTMLMaker("<button></button>");
 */ const $template_10 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
     let $locator = $html_6.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $binding_0 = new Events($node_0, $context, ["click", $context.handleEvent, ["prevent"]]);
+    let $binding_0 = new Events($node_0, $context, ["click", $context.handleEvent, $modifiers_2]);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),

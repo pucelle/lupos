@@ -1,4 +1,4 @@
-import {applyEventModifiers, BUTTON_NAME_MODIFIERS, mouseEventFilter, wheelEventFilter} from './event-modifiers'
+import {applyPrepared, BUTTON_NAME_MODIFIERS, type Names, prepare} from './event-modifiers'
 import * as DOMEvents from './dom-events'
 import {ControlKeyCode, getShortcutKey, getShortcutCode, ShortcutKey} from './event-keys'
 import {EventType, InferEventHandler} from './types'
@@ -76,15 +76,7 @@ const EVENT_FILTERS = {
 	keydown: keyEventFilter,
 	keyup: keyEventFilter,
 	keypress: keyEventFilter,
-	pointerdown: mouseEventFilter,
-	pointerup: mouseEventFilter,
-	mousedown: mouseEventFilter,
-	mousemove: mouseEventFilter,
-	mouseup: mouseEventFilter,
-	click: mouseEventFilter,
-	dblclick: mouseEventFilter,
 	change: changeEventFilter,
-	wheel: wheelEventFilter,
 }
 
 
@@ -95,12 +87,12 @@ const EVENT_FILTERS = {
 export function on<T extends EventType>(
 	el: EventTarget,
 	type: T,
-	modifiers: EventModifierByType<T>[] | null,
+	modifiers: readonly EventModifierByType<T>[] | null,
 	handler: InferEventHandler<T>,
 	scope: any = null,
 	options: DOMEvents.DOMEventOptions = {}
 ) {
-	let names = modifiers as string[] | null
+	let names: Names | null = modifiers
 
 	// A document listener runs too late to stop propagation to native ancestors.
 	let native = names?.includes('native') || names?.includes('stop')
@@ -127,22 +119,22 @@ export function on<T extends EventType>(
 
 
 /** Wrap handler to filter by modifiers. */
-function wrapHandler(el: EventTarget, type: string, modifiers: string[] | null, handler: EventHandler, scope: any, capture: boolean): EventHandler {
-	let filterModifiers = modifiers?.filter(m => !GLOBAL_EVENT_MODIFIERS.includes(m as any))
+function wrapHandler(el: EventTarget, type: string, modifiers: Names | null, handler: EventHandler, scope: any, capture: boolean): EventHandler {
+	let filter = Object.hasOwn(EVENT_FILTERS, type) ? EVENT_FILTERS[type as keyof typeof EVENT_FILTERS] : undefined
+	let names = modifiers ?? []
+	let filters = filter && names.filter(name => !GLOBAL_EVENT_MODIFIERS.includes(name as any))
+	let settings = names.prepared ?? prepare(names)
 
 	return function wrappedHandler(e: Event) {
-		if (filterModifiers && filterModifiers.length > 0) {
-			let filterFn = EVENT_FILTERS[type as keyof typeof EVENT_FILTERS]
-			if (!filterFn(e as any, filterModifiers)) {
-				return
-			}
-		}
-
-		if (modifiers && !applyEventModifiers(el, e, modifiers)) {
+		if (filter && filters?.length && !filter(e as any, filters)) {
 			return
 		}
 
-		if (modifiers && modifiers.includes('once')) {
+		if (!applyPrepared(el, e, settings, e as MouseEvent)) {
+			return
+		}
+
+		if (settings.once) {
 			DOMEvents.off(el, type as EventType, wrappedHandler, scope, capture)
 		}
 

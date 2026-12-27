@@ -1,4 +1,6 @@
 import { Component, CompiledTemplateResult, TemplateMaker, SlotPosition, Events, HTMLMaker } from 'lupos.html';
+import { $eventModifiers } from "lupos";
+const $modifiers_1 = /*#__PURE__*/ $eventModifiers("native", "stop");
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<div com=\"JR86\"></div>");
 /*
 <root>
@@ -8,7 +10,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div com=\"JR86\"></div>");
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $com_0 = new Control($node_0);
-    let $binding_0 = new Events($node_0, $context, ["click", e => e.clientX, ["native", "stop"], "keydown", e => e.key, ["native"], "mouseup", e => e.button]);
+    let $binding_0 = new Events($node_0, $context, ["click", e => e.clientX, $modifiers_1, "keydown", e => e.key, ["native"], "mouseup", e => e.button]);
     $com_0.on("click", id => id.toFixed(), $context);
     return {
         el: $locator.el,

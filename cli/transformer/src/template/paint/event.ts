@@ -1,5 +1,6 @@
 import ts from 'typescript'
 import {HTMLAttribute, TemplateSlotPlaceholder} from '../../lupos-ts-module'
+import {emitEventModifiers} from '../event-modifiers'
 import type {PaintTemplateEmitter} from './emitter'
 
 
@@ -13,7 +14,7 @@ export function emitEvent(ctx: PaintTemplateEmitter, target: ts.Identifier, attr
 	let [event, ...modifiers] = attr.name.slice(1).split('.')
 	let method = ctx.receiverMethod(ctx.valueNodes[index])
 	let name = ctx.f.createStringLiteral(event)
-	let options = ctx.bindingOptions(modifiers)
+	let options = emitEventModifiers(modifiers, 'paint')
 
 	if (method) {
 		entries.push(name, method, ...options)
