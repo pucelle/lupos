@@ -2,6 +2,8 @@ import {addDelegated, removeDelegated} from './delegated-events'
 import {addNative, removeNative} from './native-events'
 import type {EventType, InferEventHandler} from './types'
 
+export {removeNative as offNative} from './native-events'
+
 
 /** Use delegate: false when native ordering or non-bubbling dispatch is required. */
 export interface DOMEventOptions extends AddEventListenerOptions {
@@ -26,7 +28,7 @@ const DELEGATED_TYPES = /*#__PURE__*/new Set<string>([
 ])
 
 
-/** Register a listener and preserve its original identity for off(). */
+/** Register a listener and report whether it was delegated. */
 export function on<T extends EventType>(
 	el: EventTarget,
 	type: T,
@@ -34,7 +36,7 @@ export function on<T extends EventType>(
 	scope: any = null,
 	options?: DOMEventOptions
 ) {
-	bindEvent(el, type, handler, scope, handler, options)
+	return bindEvent(el, type, handler, scope, handler, options)
 }
 
 
@@ -93,9 +95,11 @@ export function bindEvent(
 ) {
 	if (canDelegate(el, type, options)) {
 		addDelegated(el, type, handler, scope, boundHandler, !!options?.once)
+		return true
 	}
 	else {
 		addNative(el, type, handler, scope, boundHandler, options)
+		return false
 	}
 }
 

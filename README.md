@@ -329,6 +329,8 @@ Finally it comes out, [ff-ui](https://github.com/pucelle/ff-ui) and some interna
 
 `DOMEvents.on` and `DOMEvents.once` share one listener per document and event type for common bubbling events on connected light-DOM elements. These include click, mouse and pointer button events, keyboard events, input, change, focusin, focusout, submit and reset. Capture, passive, abortable, high-frequency and unsupported events use native listeners. So do window, document, detached and shadow-tree targets.
 
+The shared listener stays installed for the document's lifetime. It looks up handlers on the event path and keeps no list of elements. Calling `off` removes the matching handler from its target without removing the shared listener. `DOMEvents.on` and `DOMModifiableEvents.on` return `true` for delegated registration and `false` for native registration.
+
 ```ts
 DOMEvents.on(button, 'click', handleClick, component)
 DOMEvents.on(button, 'mousedown', handleDown, component, {delegate: false})

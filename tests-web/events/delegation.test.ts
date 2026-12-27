@@ -19,13 +19,14 @@ afterEach(() => {
 
 
 describe('Document event delegation', () => {
-	it('shares one root listener per document and type and releases the original root after detachment', () => {
-		let {child, parent} = pair()
+	it('reuses one listener per document and type even after every target has been removed', () => {
+		let root = document.implementation.createHTMLDocument()
+		let {child, parent} = pair(root)
 		let other = document.implementation.createHTMLDocument()
 		let second = pair(other).child
 		let own = vi.spyOn(child, 'addEventListener')
-		let add = vi.spyOn(document, 'addEventListener')
-		let remove = vi.spyOn(document, 'removeEventListener')
+		let add = vi.spyOn(root, 'addEventListener')
+		let remove = vi.spyOn(root, 'removeEventListener')
 		let separate = vi.spyOn(other, 'addEventListener')
 		let fn = vi.fn()
 		for (let target of [child, parent, second]) {
@@ -43,7 +44,33 @@ describe('Document event delegation', () => {
 		expect(remove).not.toHaveBeenCalled()
 		DOMEvents.off(parent, 'click', fn)
 		DOMEvents.off(second, 'click', fn)
-		expect(remove).toHaveBeenCalledWith('click', expect.any(Function))
+		root.body.append(parent)
+		child.click()
+		expect(fn).toHaveBeenCalledTimes(3)
+
+		DOMEvents.once(child, 'click', fn)
+		child.click()
+		child.click()
+		expect(fn).toHaveBeenCalledTimes(4)
+		expect(add.mock.calls.filter(([type]) => type === 'click')).toHaveLength(1)
+		expect(remove).not.toHaveBeenCalled()
+	})
+
+	it('keeps delegated callbacks on the element across removal and reinsertion', () => {
+		let {child, parent} = pair()
+		let handler = vi.fn()
+		expect(DOMEvents.on(child, 'click', handler)).toBe(true)
+
+		child.remove()
+		child.click()
+		expect(handler).not.toHaveBeenCalled()
+		parent.append(child)
+		child.click()
+		expect(handler).toHaveBeenCalledOnce()
+
+		DOMEvents.off(child, 'click', handler)
+		child.click()
+		expect(handler).toHaveBeenCalledOnce()
 	})
 
 	it('leaves capture, passive, signals and explicit opt-outs native', () => {

@@ -44,8 +44,8 @@ const EVENTS = Symbol('lupos.events')
 type Target = Element & {[EVENTS]?: ElementEvents}
 
 
-/** Each document owns one native listener per active type, without retaining elements. */
-const ROOTS = /*#__PURE__*/new WeakMap<Document, Map<string, number>>()
+/** Install each bubbling listener once for the lifetime of its document for event delegating. */
+const ROOTS = /*#__PURE__*/new WeakMap<Document, Set<string>>()
 
 
 /** Register without binding the common method or allocating a listener object for it. */
@@ -62,16 +62,17 @@ export function addDelegated(
 
 	if (events.root !== root) {
 		for (let name in events.handlers) {
-			release(events.root, name)
-			retain(root, name)
+			ensureListener(root, name)
 		}
+		
 		events.root = root
 	}
 
 	let entry = events.handlers[type]
 	if (!entry) {
-		retain(root, type)
+		ensureListener(root, type)
 		events.size++
+
 		if (scope === events.scope && handler === callback && !once) {
 			events.handlers[type] = handler
 			return
@@ -88,7 +89,10 @@ export function addDelegated(
 
 	let item = {handler, scope, callback, once}
 	if (typeof entry === 'function') {
-		events.handlers[type] = [{handler: entry, scope: events.scope, callback: entry, once: false}, item]
+		events.handlers[type] = [
+			{handler: entry, scope: events.scope, callback: entry, once: false},
+			item,
+		]
 	}
 	else if (entry) {
 		entry.push(item)
@@ -99,37 +103,16 @@ export function addDelegated(
 }
 
 
-/** Count active elements for this type, independent of their listener counts. */
-function retain(root: Document, type: string) {
-	let counts = ROOTS.get(root)
-	if (!counts) {
-		ROOTS.set(root, counts = new Map())
+/** The shared dispatcher looks up handlers on the event path, never in a target list. */
+function ensureListener(root: Document, type: string) {
+	let types = ROOTS.get(root)
+	if (!types) {
+		ROOTS.set(root, types = new Set())
 	}
 
-	let count = counts.get(type) ?? 0
-	if (!count) {
+	if (!types.has(type)) {
 		root.addEventListener(type, dispatch)
-	}
-
-	counts.set(type, count + 1)
-}
-
-
-/** Release the document listener after the last explicit removal. */
-function release(root: Document, type: string) {
-	let counts = ROOTS.get(root)!
-	let count = counts.get(type)!
-
-	if (count === 1) {
-		root.removeEventListener(type, dispatch)
-		counts.delete(type)
-
-		if (!counts.size) {
-			ROOTS.delete(root)
-		}
-	}
-	else {
-		counts.set(type, count - 1)
+		types.add(type)
 	}
 }
 
@@ -167,7 +150,6 @@ export function removeDelegated(target: EventTarget, type: string, handler: unkn
 
 /** Drop the shared scope when the last type is released. */
 function clearType(el: Target, events: ElementEvents, type: string) {
-	release(events.root, type)
 	delete events.handlers[type]
 
 	if (--events.size === 0) {

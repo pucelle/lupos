@@ -83,6 +83,57 @@ describe('Shared template runtime', () => {
 		expect(() => paint.renderItems()).toThrow('Duplicate key')
 	})
 
+	test('retains duplicate rows in order and ignores completion of a reversed leave', async () => {
+		let owner = {iid: 1, willUpdate: vi.fn(), update: vi.fn()}
+		let loop = new ForBlock<number, number, string>(owner, null, 'occurrence')
+		let dispose = vi.fn()
+		let first = Promise.withResolvers<void>()
+		let second = Promise.withResolvers<void>()
+		let again = Promise.withResolvers<void[]>()
+
+		loop.commit([2, 2])
+		loop.releaseRow(0, 'first', first.promise, dispose)
+		loop.releaseRow(1, 'second', second.promise, dispose)
+		loop.commit([])
+		expect(loop.takeLeaving(2)).toBe('first')
+		expect(loop.takeLeaving(2)).toBe('second')
+
+		loop.commit([2])
+		loop.releaseRow(0, 'first', again.promise, dispose)
+		first.resolve()
+		second.resolve()
+		await Promise.resolve()
+		expect(dispose).not.toHaveBeenCalled()
+
+		again.resolve([])
+		await Promise.resolve()
+		expect(dispose).toHaveBeenCalledExactlyOnceWith('first')
+		expect(loop.takeLeaving(2)).toBeUndefined()
+	})
+
+	test('releases synchronous rows immediately and skips incompatible leaving templates', async () => {
+		let owner = {iid: 1, willUpdate: vi.fn(), update: vi.fn()}
+		let loop = new ForBlock<number, number, string>(owner, null, 'template')
+		let dispose = vi.fn()
+		let wait = Promise.withResolvers<void>()
+
+		loop.commit([1, 2])
+		loop.releaseRow(0, 'sync', undefined, dispose)
+		expect(dispose).toHaveBeenCalledExactlyOnceWith('sync')
+		expect(loop.takeLeaving(1)).toBeUndefined()
+
+		loop.releaseRow(1, 'old', wait.promise, dispose)
+		loop.commit([2])
+		loop.releaseRow(0, 'new', wait.promise, dispose)
+		expect(loop.takeLeaving(2, row => row === 'new')).toBe('new')
+		loop.dispose()
+		expect(loop.takeLeaving(2)).toBeUndefined()
+
+		wait.reject(new Error('interrupted'))
+		await Promise.resolve()
+		expect(dispose.mock.calls).toEqual([['sync'], ['old']])
+	})
+
 	test('replacing A with B and back to A settles once and ignores the stale rejection', async () => {
 		let a = Promise.withResolvers<number>()
 		let b = Promise.withResolvers<number>()

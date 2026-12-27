@@ -118,12 +118,11 @@ export function on<T extends EventType>(
 
 	// A direct listener without filters needs no callback wrapper.
 	if (names?.length === 1 && names[0] === 'native') {
-		DOMEvents.on(el, type, handler, scope, options)
-		return
+		return DOMEvents.on(el, type, handler, scope, options)
 	}
 
 	let wrappedHandler = wrapHandler(el, type, names, handler as EventHandler, scope, !!options.capture)
-	DOMEvents.bindEvent(el, type, handler, scope, wrappedHandler, options)
+	return DOMEvents.bindEvent(el, type, handler, scope, wrappedHandler, options)
 }
 
 
