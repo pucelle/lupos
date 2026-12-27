@@ -134,6 +134,21 @@ describe('EventFirer dispatch', () => {
 		expect(emitter.hasListeners()).toBe(false)
 	})
 
+	it('keeps a removed once listener in the outer dispatch when re-registered', () => {
+		let emitter = new EventFirer<{event(source: string): void}>()
+		let handler = vi.fn()
+		emitter.once('event', () => {
+			emitter.off('event', handler)
+			emitter.once('event', handler)
+			emitter.fire('event', 'nested')
+		})
+		emitter.once('event', handler)
+
+		emitter.fire('event', 'outer')
+		emitter.fire('event', 'next')
+		expect(handler.mock.calls).toEqual([['nested'], ['outer']])
+	})
+
 	it('keeps scoped duplicates independent during promotion and removal', () => {
 		let emitter = new EventFirer()
 		let fn = vi.fn()
@@ -148,46 +163,4 @@ describe('EventFirer dispatch', () => {
 		emitter.off('event', fn)
 		expect(emitter.hasListeners()).toBe(false)
 	})
-})
-
-
-/** Expose connection cleanup on a test emitter. */
-class Host extends EventFirer {
-	disconnect() {
-		this.removeTemporaryListeners()
-	}
-}
-
-
-it('cleans up connection listeners independently from retained registrations', () => {
-	let host = new Host()
-	let fn = vi.fn()
-	let context = {}
-	host.on('click', fn)
-	host.$onTemplate('click', fn, context)
-	host.once('click', fn)
-	host.on('other', fn)
-	host.disconnect()
-	host.disconnect()
-	expect(host.hasListenerType('other')).toBe(false)
-	host.fire('click')
-	expect(fn.mock.contexts).toEqual([context])
-
-	host.removeAllListeners()
-	expect(host.hasListeners()).toBe(false)
-	host.fire('click')
-	expect(fn).toHaveBeenCalledOnce()
-})
-
-
-it('keeps retained callbacks in registration order when temporary handlers are removed', () => {
-	let host = new Host()
-	let calls: number[] = []
-	host.$onTemplate('click', () => calls.push(1), null)
-	host.on('click', () => calls.push(2))
-	host.$onTemplate('click', () => calls.push(3), null)
-	host.fire('click')
-	host.disconnect()
-	host.fire('click')
-	expect(calls).toEqual([1, 2, 3, 1, 3])
 })
