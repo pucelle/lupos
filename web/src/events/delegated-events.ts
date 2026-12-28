@@ -22,8 +22,11 @@ interface Listener {
 /** A single receiver is shared by all ordinary component methods on an element. */
 interface ElementEvents {
 
-	/** Original document, also used when removing a detached target. */
-	root: Document
+	/** 
+	 * The document root current event attaching.
+	 * Use it for delegated event root validation.
+	 */
+	root: Document | null
 
 	/** Default receiver for direct function entries. */
 	scope: any
@@ -61,11 +64,7 @@ export function addDelegated(
 	let events: ElementEvents = el[EVENTS] ??= {root, scope, handlers: {}, size: 0}
 
 	if (events.root !== root) {
-		for (let name in events.handlers) {
-			ensureListener(root, name)
-		}
-		
-		events.root = root
+		moveListeners(el, events, root)
 	}
 
 	let entry = events.handlers[type]
@@ -100,6 +99,45 @@ export function addDelegated(
 	else {
 		events.handlers[type] = [item]
 	}
+}
+
+
+/** Refresh delegation root after re-connected. */
+export function refreshDelegation(el: Target) {
+	let events = el[EVENTS]
+	if (events) {
+		let owner = el.ownerDocument
+		let root = el.getRootNode() === owner ? owner : null
+
+		if (events.root !== root) {
+			moveListeners(el, events, root)
+		}
+	}
+}
+
+
+/** Validate event root document, and move root if needed. */
+function moveListeners(el: Target, events: ElementEvents, root: Document | null) {
+	for (let type in events.handlers) {
+		if (!events.root) {
+			el.removeEventListener(type, dispatchLocal)
+		}
+
+		if (root) {
+			ensureListener(root, type)
+		}
+		else {
+			el.addEventListener(type, dispatchLocal)
+		}
+	}
+
+	events.root = root
+}
+
+
+/** As the fixed event scope binder to dispatch grouped event. */
+function dispatchLocal(this: Element, event: Event) {
+	dispatchGroup(event, event.type, this)
 }
 
 
@@ -150,6 +188,10 @@ export function removeDelegated(target: EventTarget, type: string, handler: unkn
 
 /** Drop the shared scope when the last type is released. */
 function clearType(el: Target, events: ElementEvents, type: string) {
+	if (!events.root) {
+		el.removeEventListener(type, dispatchLocal)
+	}
+
 	delete events.handlers[type]
 
 	if (--events.size === 0) {

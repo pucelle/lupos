@@ -2,7 +2,7 @@ import {addDelegated, removeDelegated} from './delegated-events'
 import {addNative, removeNative} from './native-events'
 import type {EventType, InferEventHandler} from './types'
 
-export {removeDelegated as offDelegated} from './delegated-events'
+export {removeDelegated as offDelegated, refreshDelegation} from './delegated-events'
 export {removeNative as offNative} from './native-events'
 
 

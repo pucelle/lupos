@@ -1,4 +1,4 @@
-import type {Binding} from './bindings'
+import type {Binding, Disposable} from './bindings'
 
 
 /** Values of Part Callback Parameter. */
@@ -172,46 +172,93 @@ export function disconnectParts(
 }
 
 
-/** It delegate a part, and this part itself may be deleted or appended again. */
-export class PartDelegator implements Part {
+/** A host may supply compatibility hooks for bindings without a complete Part implementation. */
+type DelegatedBinding = Binding & Partial<Part> & Partial<Disposable>
 
-	protected bindingMaker: () => Binding & Part
-	protected onBindingUpdated: ((binding: Binding & Part | null) => void) | undefined = undefined
+
+/** Own a conditional binding independently of its host's physical connection. */
+export class PartDelegator<B extends DelegatedBinding = DelegatedBinding> implements Part {
+
+	protected bindingMaker: () => B
+	protected onBindingUpdated?(binding: B | null): void
 
 	protected connectedState: PartConnectedState = PartConnectedState.Disconnected
 
 	/** Identity of the current disconnect, invalidated by a reconnect. */
 	private pendingDisconnect?: Promise<void>
 
-	protected activated: boolean = false
-	protected binding: Binding & Part | null = null
+	protected activated = false
+	protected binding: B | null = null
 
-	constructor(bindingMaker: () => Binding & Part, onUpdated?: (binding: Binding & Part | null) => void) {
+	constructor(bindingMaker: () => B, onUpdated?: (binding: B | null) => void) {
 		this.bindingMaker = bindingMaker
 		this.onBindingUpdated = onUpdated
 	}
 
+	/** Changing a guard also updates the reference stored by a cached template. */
 	update(activated: boolean, ...bindParams: any[]) {
 		if (activated) {
-			if (!this.binding) {
-				this.binding = this.bindingMaker()
+			if (this.activated) {
+				this.updateBinding(bindParams)
+				return
 			}
 
-			this.updateBinding(bindParams)
-
-			if (!this.activated && this.connectedState === PartConnectedState.Connected) {
-				this.binding.afterConnectCallback(PartCallbackParameterMask.FromOwnStateChange | PartCallbackParameterMask.AsDirectNode)
-				this.onBindingUpdated?.(this.binding)
+			this.binding ??= this.bindingMaker()
+			try {
+				this.updateBinding(bindParams)
+				if (this.connectedState === PartConnectedState.Connected) {
+					this.connectBinding(DIRECT_PART_CHANGE)
+				}
 			}
+			catch (error) {
+				this.releaseBinding()
+				throw error
+			}
+
+			this.activated = true
+			this.onBindingUpdated?.(this.binding)
+		}
+		else if (this.activated) {
+			this.activated = false
+			this.deactivateBinding()
+		}
+	}
+
+	/** Disposal replaces physical disconnection when only the guard changes. */
+	protected deactivateBinding() {
+		if (this.binding!.dispose) {
+			this.releaseBinding()
 		}
 		else {
-			if (this.activated && this.binding && this.connectedState === PartConnectedState.Connected) {
-				this.binding.beforeDisconnectCallback(PartCallbackParameterMask.FromOwnStateChange | PartCallbackParameterMask.AsDirectNode)
-				this.onBindingUpdated?.(null)
+			if (this.connectedState === PartConnectedState.Connected) {
+				this.disconnectBinding(DIRECT_PART_CHANGE)
 			}
-		}
 
-		this.activated = activated
+			this.onBindingUpdated?.(null)
+		}
+	}
+
+	/** Drop ownership before publishing the change or running user cleanup. */
+	protected releaseBinding() {
+		let binding = this.binding!
+		this.binding = null
+		
+		try {
+			this.onBindingUpdated?.(null)
+		}
+		finally {
+			binding.dispose?.()
+		}
+	}
+
+	/** Forward attachment to the current binding. */
+	protected connectBinding(param: PartCallbackParameterMask | 0) {
+		this.binding!.afterConnectCallback?.(param)
+	}
+
+	/** Preserve any asynchronous leave requested by the binding. */
+	protected disconnectBinding(param: PartCallbackParameterMask | 0) {
+		return this.binding!.beforeDisconnectCallback?.(param)
 	}
 
 	/** Static HTML bindings have no argument update. Other hosts can accept zero parameters. */
@@ -228,7 +275,7 @@ export class PartDelegator implements Part {
 
 		this.pendingDisconnect = undefined
 		if (this.activated) {
-			this.binding?.afterConnectCallback(param | PartCallbackParameterMask.FromOwnStateChange)
+			this.connectBinding(param | PartCallbackParameterMask.FromOwnStateChange)
 		}
 
 		this.connectedState = PartConnectedState.Connected
@@ -243,7 +290,7 @@ export class PartDelegator implements Part {
 
 		// Must ensure part truly release, so should union `FromOwnStateChange`.
 		let promise = this.activated
-			? this.binding?.beforeDisconnectCallback(param | PartCallbackParameterMask.FromOwnStateChange)
+			? this.disconnectBinding(param | PartCallbackParameterMask.FromOwnStateChange)
 			: undefined
 
 		// When disconnecting, also broadcast it internally to pick up the promises.

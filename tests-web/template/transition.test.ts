@@ -17,6 +17,41 @@ class Effect extends TransitionBindingBase<number> {
 }
 
 
+describe('Conditional parts', () => {
+	test('clears cached references and discards only disposable bindings', () => {
+		let dispose = vi.fn()
+		let disconnect = vi.fn()
+		let publish = vi.fn()
+		let make = vi.fn(() => ({dispose, beforeDisconnectCallback: disconnect, afterConnectCallback: vi.fn()}))
+		let part = new PartDelegator(make, publish)
+		part.update(true)
+		expect(publish).toHaveBeenLastCalledWith(make.mock.results[0].value)
+		part.update(false)
+		part.update(false)
+		expect(publish).toHaveBeenLastCalledWith(null)
+		expect(dispose).toHaveBeenCalledOnce()
+
+		part.afterConnectCallback(0)
+		part.update(true)
+		part.update(false)
+		expect(make).toHaveBeenCalledTimes(2)
+		expect(dispose).toHaveBeenCalledTimes(2)
+		expect(disconnect).not.toHaveBeenCalled()
+	})
+
+	test('reuses a transition binding after a guard change', () => {
+		let make = vi.fn(() => new Effect())
+		let part = new PartDelegator(make)
+		part.afterConnectCallback(0)
+		part.update(true, 1)
+		part.update(false)
+		part.update(true, 2)
+		expect(make).toHaveBeenCalledOnce()
+		expect(make.mock.results[0].value.transition.leave).toHaveBeenCalledOnce()
+	})
+})
+
+
 describe('Shared transition parts', () => {
 	test('a superseded disconnect cannot complete the next leave', async () => {
 		let effect = new Effect()
