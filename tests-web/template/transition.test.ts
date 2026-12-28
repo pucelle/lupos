@@ -73,20 +73,6 @@ describe('Conditional parts', () => {
 		expect(connect).toHaveBeenCalledTimes(2)
 	})
 
-	test('a failed connection can be retried with the same binding', () => {
-		let connect = vi.fn().mockImplementationOnce(() => {
-			throw new Error('connection failed')
-		})
-		let make = vi.fn(() => ({afterConnectCallback: connect}))
-		let part = new PartDelegator(make)
-
-		part.update(true)
-		expect(() => part.afterConnectCallback(0)).toThrow('connection failed')
-		part.afterConnectCallback(0)
-		expect(make).toHaveBeenCalledOnce()
-		expect(connect).toHaveBeenCalledTimes(2)
-	})
-
 	test('reuses a transition binding after a guard change', () => {
 		let make = vi.fn(() => new Effect())
 		let part = new PartDelegator(make)

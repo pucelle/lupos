@@ -286,13 +286,7 @@ export class PartDelegator<B extends DelegatedBinding = DelegatedBinding> implem
 		this.connectedState = PartConnectedState.Connected
 
 		if (this.activated) {
-			try {
-				this.connectBinding(param | PartCallbackParameterMask.FromOwnStateChange)
-			}
-			catch (error) {
-				this.connectedState = PartConnectedState.Disconnected
-				throw error
-			}
+			this.connectBinding(param | PartCallbackParameterMask.FromOwnStateChange)
 		}
 	}
 
