@@ -36,7 +36,7 @@ export function emitElement(ctx: PaintTemplateEmitter, node: HTMLNode, parent: t
 	}
 	else if (children.length && info.component && rendersPaintContent(ctx, info.declarations[0])) {
 		let projection = ctx.construct('PaintProjection', [target])
-		ctx.parts.push(projection)
+		ctx.addPart(projection, target)
 		ctx.updates.push(ctx.call(projection, 'update', [emitProjection(ctx, node)]))
 	}
 	else {
@@ -65,7 +65,7 @@ function emitDynamicElement(ctx: PaintTemplateEmitter, node: HTMLNode, parent: t
 		args.push(emitProjection(ctx, node))
 	}
 
-	ctx.parts.push(block)
+	ctx.addPart(block, slot)
 	ctx.updates.push(ctx.call(block, 'update', args))
 }
 

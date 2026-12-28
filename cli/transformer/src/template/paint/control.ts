@@ -75,7 +75,7 @@ export function emitKeyed(ctx: PaintTemplateEmitter, node: HTMLNode, parent: ts.
 /** The shared block owns its retained branches. Placement belongs to the paint slot. */
 export function updateBlock(ctx: PaintTemplateEmitter, name: string, slot: ts.Identifier, args: ts.Expression[]) {
 	let block = ctx.construct('Paint' + name, [slot])
-	ctx.parts.push(block)
+	ctx.addPart(block)
 	ctx.updates.push(ctx.call(block, 'update', args))
 }
 
@@ -142,7 +142,7 @@ export function emitLoop(ctx: PaintTemplateEmitter, node: HTMLNode, parent: ts.I
 		output.push(ctx.call(block, 'updateRenderFn', [method ?? ctx.input(index)]))
 	}
 
-	ctx.parts.push(block)
+	ctx.addPart(block)
 	ctx.append(parent, block)
 	ctx.updates.push(ctx.call(block, 'updateData', [data]))
 }
@@ -173,7 +173,7 @@ export function emitAwaitContent(ctx: PaintTemplateEmitter, node: HTMLNode, pare
 	}
 
 	let block = ctx.construct('PaintAwaitBlock')
-	ctx.parts.push(block)
+	ctx.addPart(block)
 	ctx.append(parent, block)
 	
 	let promise = ctx.input(index)

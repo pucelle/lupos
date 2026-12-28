@@ -1,5 +1,6 @@
 import ts from 'typescript'
 import {DeclarationScopeTree, Hashing, HashKey, Interpolator, Modifier, transformContext, VisitTree} from '../../core'
+import {PartPositionType} from '../../enums'
 import {TemplateBasis} from '../../lupos-ts-module'
 import {canReuseValue, foldLiteral, isStaticLiteral} from '../expression'
 import {notifyInputs} from '../component-input'
@@ -37,8 +38,13 @@ export abstract class PaintUpdateEmitter extends TemplateBasis {
 	/** Real root nodes and variable-length root fragments. */
 	readonly roots: ts.Identifier[] = []
 
-	/** Bindings requiring cleanup when the template is discarded. */
-	readonly parts: ts.Identifier[] = []
+	/** Compiler-only targets determine which bindings belong to direct roots. */
+	private parts: [ts.Identifier, ts.Identifier | null][] = []
+
+	/** Omit the target for receivers that only need disposal. */
+	addPart(part: ts.Identifier, target: ts.Identifier | null = null) {
+		this.parts.push([part, target])
+	}
 
 	/** Only expressions that must run at the call site, in source order. */
 	private inputs: (() => ts.Expression)[] = []
@@ -259,6 +265,19 @@ export abstract class PaintUpdateEmitter extends TemplateBasis {
 		return id
 	}
 
+	/** The template registers a compiled receiver once all target inputs are available. */
+	constructPart(name: string, target: ts.Identifier, parameters: ts.Expression[], arity: number) {
+		while (parameters.length < arity) {
+			parameters.push(this.f.createIdentifier('undefined'))
+		}
+
+		parameters.push(this.f.createFalse())
+		let part = this.construct(name, parameters)
+		this.addPart(part, target)
+
+		return part
+	}
+
 	/** Attach static descendants before any root enters a live scene. */
 	append(parent: ts.Identifier | null, child: ts.Identifier) {
 		if (parent) {
@@ -293,7 +312,15 @@ export abstract class PaintUpdateEmitter extends TemplateBasis {
 		]
 
 		if (this.parts.length) {
-			fields.push(f.createPropertyAssignment('parts', f.createArrayLiteralExpression(this.parts)))
+			let roots = new Set(this.roots)
+			
+			let parts = this.parts.map(([part, target]) => {
+				let position = !target ? f.createNull()
+					: f.createNumericLiteral(binder || roots.has(target) ? PartPositionType.DirectNode : PartPositionType.Normal)
+				return f.createArrayLiteralExpression([part, position])
+			})
+
+			fields.push(f.createPropertyAssignment('parts', f.createArrayLiteralExpression(parts)))
 		}
 
 		if (this.updates.length) {

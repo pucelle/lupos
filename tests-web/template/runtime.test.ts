@@ -1,7 +1,7 @@
 import {describe, expect, test, vi} from 'vitest'
 import {
 	AwaitBlock, CacheableKeyedBlock, CompiledTemplateResult, ForBlock, PerFrameTransition,
-	SlotContentType, Template, updateTemplateResultList,
+	DIRECT_PART_CHANGE, PartCallbackParameterMask, PartPositionType, SlotContentType, Template, updateTemplateResultList,
 } from '../../web/src'
 
 
@@ -13,6 +13,43 @@ class Instance extends Template<string> {
 
 
 describe('Shared template runtime', () => {
+	test('a stale leave cannot disconnect a restored template or visit cleanup-only entries', async () => {
+		let leave = Promise.withResolvers<void>()
+		let root = {afterConnectCallback: vi.fn(), beforeDisconnectCallback: vi.fn().mockReturnValueOnce(leave.promise)}
+		let nested = {afterConnectCallback: vi.fn(), beforeDisconnectCallback: vi.fn()}
+		let cleanup = {dispose: vi.fn()}
+		let instance = new Instance('test', null, [
+			[root, PartPositionType.DirectChildNode],
+			[cleanup, null],
+			[nested, PartPositionType.Normal],
+		])
+
+		instance.afterConnectCallback(DIRECT_PART_CHANGE)
+		instance.afterConnectCallback(DIRECT_PART_CHANGE)
+		expect(root.afterConnectCallback).toHaveBeenCalledExactlyOnceWith(DIRECT_PART_CHANGE)
+		expect(nested.afterConnectCallback).toHaveBeenCalledExactlyOnceWith(PartCallbackParameterMask.FromOwnStateChange)
+
+		let pending = instance.beforeDisconnectCallback(DIRECT_PART_CHANGE)
+		instance.afterConnectCallback(DIRECT_PART_CHANGE)
+		leave.resolve()
+		await pending
+		expect(instance.beforeDisconnectCallback(DIRECT_PART_CHANGE)).toBeUndefined()
+		expect(root.beforeDisconnectCallback).toHaveBeenCalledTimes(2)
+		expect(cleanup.dispose).not.toHaveBeenCalled()
+	})
+
+	test('a failed connection can retry the same retained template', () => {
+		let part = {
+			afterConnectCallback: vi.fn().mockImplementationOnce(() => { throw new Error('failed connection') }),
+			beforeDisconnectCallback: vi.fn(),
+		}
+		let instance = new Instance('test', null, [[part, PartPositionType.Normal]])
+
+		expect(() => instance.afterConnectCallback(0)).toThrow('failed connection')
+		instance.afterConnectCallback(0)
+		expect(part.afterConnectCallback).toHaveBeenCalledTimes(2)
+	})
+
 	test('keeps emitted HTML slot numbers stable', () => {
 		expect([
 			SlotContentType.TemplateResult, SlotContentType.TemplateResultList, SlotContentType.Text,

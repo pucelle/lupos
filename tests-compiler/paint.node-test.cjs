@@ -500,8 +500,8 @@ test('paint imports its own transition binding and emits local and global phase 
 	], (result, read) => {
 		assert.equal(result.status, 0, result.output)
 		let js = read()
-		assert.match(js, /new PaintPartDelegator\(PaintTransitionBinding, [^\n]+\["enter", "global"\]\)/)
-		assert.match(js, /new PaintPartDelegator\(PaintTransitionBinding, [^\n]+\["leave"\]\)/)
+		assert.match(js, /new PaintPartDelegator\(PaintTransitionBinding, [^\n]+\["enter", "global"\], false\)/)
+		assert.match(js, /new PaintPartDelegator\(PaintTransitionBinding, [^\n]+\["leave"\], false\)/)
 		assert.doesNotMatch(js, /lupos\.html/)
 	})
 })
@@ -607,6 +607,17 @@ test('HTML and Paint :props infer their own targets and reserve explicit inputs'
 })
 
 
+test('paint emits positioned bindings in source order, including nested targets', () => {
+	compilePaint([
+		"import {paint, Rect, PaintGroup} from 'lupos.paint'",
+		'export const view = paint`<PaintGroup :ref=${() => {}}><Rect @select=${() => {}} /></PaintGroup>`',
+	], (result, read) => {
+		assert.equal(result.status, 0, result.output)
+		assert.match(read(), /parts: \[\[\$paint_\d+, 1\], \[\$paint_\d+, 0\]\]/)
+	})
+})
+
+
 test('props require no lifecycle parts, including when a reference follows', () => {
 	compilePaint([
 		"import {paint, Rect} from 'lupos.paint'",
@@ -619,7 +630,7 @@ test('props require no lifecycle parts, including when a reference follows', () 
 		assert.equal(result.status, 0, result.output)
 		let js = read()
 		assert.doesNotMatch(js, /new (?:Paint)?PartDelegator\(/)
-		assert.match(js, /let (\$paint_\d+) = new PaintRefBinding\([\s\S]*?parts: \[\1\]/)
+		assert.match(js, /let (\$paint_\d+) = new PaintRefBinding\([\s\S]*?parts: \[\[\1, 1\]\]/)
 		assert.match(js, /let (\$binding_\d+) = new RefBinding\([\s\S]*?parts: \[\s*\[\1, 1\]\s*\]/)
 	})
 })
@@ -650,7 +661,7 @@ test('paint gesture phases preserve options, modifiers and callback payloads alo
 	], (result, read) => {
 		assert.equal(result.status, 0, result.output)
 		let js = read()
-		assert.match(js, /const (\$modifiers_\d+) = .*?\$eventModifiers\("stop"\);[\s\S]*?new PaintEventBinding\(.+?"slide:translate".+?\1\)/)
+		assert.match(js, /const (\$modifiers_\d+) = .*?\$eventModifiers\("stop"\);[\s\S]*?new PaintEventBinding\(.+?"slide:translate".+?\1, false\)/)
 		assert.match(js, /new PaintPartDelegator\(PaintOnBinding,/)
 		assert.match(js, /const (\$modifiers_\d+) = .*?\$eventModifiers\("once"\);[\s\S]*?new Events\(.+?"slide:translate".+?\1\]/)
 	})

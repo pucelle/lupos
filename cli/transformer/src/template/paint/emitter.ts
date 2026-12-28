@@ -94,7 +94,7 @@ export class PaintTemplateEmitter extends PaintUpdateEmitter {
 		}
 
 		let slot = this.construct('PaintTemplateSlot', args)
-		this.parts.push(slot)
+		this.addPart(slot, slot)
 
 		if (!parent) {
 			this.roots.push(slot)

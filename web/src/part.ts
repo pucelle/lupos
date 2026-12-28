@@ -152,15 +152,23 @@ export function getTemplatePartParameter(param: PartCallbackParameterMask | 0, p
 export const DIRECT_PART_CHANGE = PartCallbackParameterMask.FromOwnStateChange | PartCallbackParameterMask.AsDirectNode
 
 
+/** A positioned connection or a receiver that only needs permanent disposal. */
+export type TemplatePart = readonly [Part, PartPositionType] | readonly [Disposable, null]
+
+
 /** Broadcast disconnects in parallel, preserving synchronous removal when no part waits. */
 export function disconnectParts(
-	parts: Iterable<readonly [Part, PartPositionType]>,
+	parts: Iterable<TemplatePart>,
 	param: PartCallbackParameterMask | 0
 ): Promise<void> | void {
 	let pending: Promise<void>[] | undefined
 	
-	for (let [part, position] of parts) {
-		let promise = part.beforeDisconnectCallback(getTemplatePartParameter(param, position))
+	for (let entry of parts) {
+		if (entry[1] === null) {
+			continue
+		}
+
+		let promise = entry[0].beforeDisconnectCallback(getTemplatePartParameter(param, entry[1]))
 		if (promise) {
 			(pending ??= []).push(promise)
 		}
