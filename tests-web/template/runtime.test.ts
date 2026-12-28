@@ -65,6 +65,23 @@ describe('Shared template runtime', () => {
 		expect(cleanup.dispose).not.toHaveBeenCalled()
 	})
 
+	test('a physical disconnect during a leave stops the previous traversal', () => {
+		let first = {afterConnectCallback: vi.fn(), beforeDisconnectCallback: vi.fn()}
+		let second = {afterConnectCallback: vi.fn(), beforeDisconnectCallback: vi.fn()}
+		let instance = new Instance('test', null, [
+			first, PartPositionType.DirectChildNode,
+			second, PartPositionType.DirectChildNode,
+		])
+
+		instance.afterConnectCallback(0)
+		first.beforeDisconnectCallback.mockImplementationOnce(() => {
+			instance.beforeDisconnectCallback(PartCallbackParameterMask.MoveImmediately)
+		})
+
+		expect(instance.beforeDisconnectCallback(DIRECT_PART_CHANGE)).toBeUndefined()
+		expect(second.beforeDisconnectCallback.mock.calls).toEqual([[PartCallbackParameterMask.MoveImmediately]])
+	})
+
 	test('stops a flat connection when a receiver disconnects its template', () => {
 		let first = {afterConnectCallback: vi.fn(), beforeDisconnectCallback: vi.fn()}
 		let next = {afterConnectCallback: vi.fn(), beforeDisconnectCallback: vi.fn()}

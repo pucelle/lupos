@@ -48,7 +48,8 @@ export abstract class Template<M, C = unknown> implements Part {
 	/** Release compiled parts or a live subtree, waiting only for asynchronous leaves. */
 	static disconnectParts(
 		parts: FlatTemplateParts | IterableIterator<TemplatePart>,
-		param: PartCallbackParameterMask | 0
+		param: PartCallbackParameterMask | 0,
+		owner?: Template<unknown>
 	): Promise<void> | void {
 		let pending: Promise<void>[] | undefined
 
@@ -59,6 +60,12 @@ export abstract class Template<M, C = unknown> implements Part {
 		}
 		else {
 			for (let i = 0; i < parts.length; i += 2) {
+				
+				// A leave callback can finish physical removal before the next receiver.
+				if (owner && owner.connectedState === PartConnectedState.Disconnected) {
+					break
+				}
+
 				let part = parts[i] as TemplatePart[0]
 				let position = parts[i + 1] as TemplatePart[1]
 				pending = Template.disconnectPart(part, position, param, pending)
@@ -116,8 +123,8 @@ export abstract class Template<M, C = unknown> implements Part {
 			return
 		}
 
-		let pending = this.parts && Template.disconnectParts(this.parts, param)
-		if (this.connectedState === PartConnectedState.Disconnecting) {
+		let pending = this.parts && Template.disconnectParts(this.parts, param, this)
+		if (this.connectedState !== PartConnectedState.Connected) {
 			return pending
 		}
 

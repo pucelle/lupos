@@ -2,6 +2,22 @@ import ts from 'typescript'
 import {Packer, transformContext} from '../core'
 
 
+/** Forward activation and release of a delegated binding to its lexical reference. */
+export function createBindingRefCallback(ref: ts.Identifier) {
+	let f = transformContext.factory
+	let binding = f.createIdentifier('binding')
+	let setter = f.createPropertyAccessExpression(ref, 'setRefValue')
+	let call = f.createCallExpression(setter, undefined, [binding])
+
+	return f.createArrowFunction(
+		undefined, undefined,
+		[f.createParameterDeclaration(undefined, undefined, binding)],
+		undefined, undefined,
+		f.createBlock([f.createExpressionStatement(call)], true)
+	)
+}
+
+
 /** Literal keys in source evaluation order, without spreads or accessors. */
 export interface FixedEntry {
 	name: string

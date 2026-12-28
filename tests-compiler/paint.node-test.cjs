@@ -349,6 +349,7 @@ test('paint constructs only unreferenced unconditional update-only bindings dire
 		assert.equal((js.match(/new brush\(/g) ?? []).length, 1)
 		assert.match(js, /\?\?= new brush\([^)]+\)\)\.update\(\$values\[/)
 		assert.equal((js.match(/new PaintPartDelegator\(brush,/g) ?? []).length, 3)
+		assert.match(js, /let (\$paint_\d+) = new PaintRefBinding\(null, \$context\);[\s\S]*?new PaintPartDelegator\(brush, [^\n]*undefined, binding => \{\s*\1\.setRefValue\(binding\);/)
 		for (let name of ['inherited', 'connectOnly', 'leaveOnly', 'selected']) {
 			assert.ok(js.includes('new PaintPartDelegator(' + name + ','), name)
 		}
@@ -607,15 +608,17 @@ test('HTML and Paint :props infer their own targets and reserve explicit inputs'
 })
 
 
-test('paint emits one flat binding list in scene order, including nested targets', () => {
+test('paint emits positioned effects and listeners for each independent root', () => {
 	compilePaint([
 		"import {paint, Rect, PaintGroup} from 'lupos.paint'",
-		'export const view = paint`<PaintGroup :ref=${() => {}}><Rect @select=${() => {}} /></PaintGroup>`',
+		'export const view = paint`<PaintGroup :ref=${() => {}}><Rect @select=${() => {}} /></PaintGroup><Rect :ref=${() => {}} />`',
 	], (result, read) => {
 		assert.equal(result.status, 0, result.output)
 		let js = read()
-		assert.match(js, /let (\$paint_\d+) = new PaintRefBinding\([\s\S]*?let (\$paint_\d+) = new PaintEventBinding\([\s\S]*?bindings: \[\1, \2\]/)
-		assert.doesNotMatch(js, /parts:|undefined, false/)
+		assert.match(js, /let (\$paint_\d+) = new PaintRefBinding\([\s\S]*?let (\$paint_\d+) = new PaintEventBinding\([\s\S]*?new PaintRootTemplate\(\$paint_\d+, \[\1, 1\], \[\2\]\)/)
+		assert.match(js, /let (\$paint_\d+) = new PaintRefBinding\((\$paint_\d+), \$context\);\s*\2\.\$rootPart = \1;/)
+		assert.equal((js.match(/new PaintRootTemplate\(/g) ?? []).length, 1)
+		assert.doesNotMatch(js, /bindings:|undefined, false/)
 	})
 })
 
@@ -647,7 +650,7 @@ test('props require no lifecycle parts, including when a reference follows', () 
 		assert.equal(result.status, 0, result.output)
 		let js = read()
 		assert.doesNotMatch(js, /new (?:Paint)?PartDelegator\(/)
-		assert.match(js, /let (\$paint_\d+) = new PaintRefBinding\([\s\S]*?bindings: \[\1\]/)
+		assert.match(js, /let (\$paint_\d+) = new PaintRefBinding\([\s\S]*?new PaintRootTemplate\(\$paint_\d+, \[\1, 1\]\)/)
 		assert.match(js, /let (\$binding_\d+) = new RefBinding\([\s\S]*?parts: \[\s*\1,\s*1\s*\]/)
 	})
 })

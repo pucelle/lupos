@@ -2,7 +2,7 @@ import ts from 'typescript'
 import {Interpolator, Modifier, Packer} from '../../core'
 import {ObservedChecker, TrackingAreaTree, TrackingAreaTypeMask, TrackingPatch} from '../../lupos'
 import {getPaintBindingArguments, getPaintRefAssignment, isPaintBinding, PAINT_INTERNAL_BINDINGS, HTMLAttribute, HTMLNode, TemplateSlotPlaceholder} from '../../lupos-ts-module'
-import {foldLiteral, isStaticLiteral, fixedEntries} from '../expression'
+import {createBindingRefCallback, foldLiteral, isStaticLiteral, fixedEntries} from '../expression'
 import {getExplicitProperties, hasBindingReference, trackMembersOf} from '../props'
 import {componentMember, isPlainInput} from '../component-input'
 import type {PaintTemplateEmitter} from './emitter'
@@ -10,7 +10,7 @@ import type {PaintElementInfo} from './node'
 import {emitEvent, flushEvents} from './event'
 
 
-/** A delegated binding manages its reference. Props publish their update-only receiver directly. */
+/** Delegators receive a predeclared ref. Props publish their update-only receiver directly. */
 type BindingSource = ts.Identifier | {props: ts.Expression}
 
 
@@ -39,8 +39,13 @@ export function emitAttributes(ctx: PaintTemplateEmitter, node: HTMLNode, target
 			previous = emitProps(ctx, node, target, attr, info)
 		}
 		else {
-			let direct = info.index === null && !hasBindingReference(node, attr)
-			previous = emitBinding(ctx, target, attr, direct)
+			// A literal update can activate the binding before the ref attribute is emitted.
+			let next = node.attrs?.find(item => item.start > attr.start && item.name !== ':ref' && isPaintBinding(item.name))
+			previous = next?.name === ':ref.binding'
+				? ctx.construct('PaintRefBinding', [ctx.f.createNull(), ctx.f.createIdentifier('$context')])
+				: undefined
+
+			emitBinding(ctx, target, attr, info.index === null && !previous, previous)
 		}
 	}
 
@@ -164,14 +169,16 @@ function emitReference(ctx: PaintTemplateEmitter, target: ts.Identifier, attr: H
 		return
 	}
 
-	let args = [target, ctx.f.createIdentifier('$context')]
-	if (source && !('props' in source)) {
-		args.push(source)
+	let binding = source && !('props' in source)
+		? source
+		: ctx.construct('PaintRefBinding', [target, ctx.f.createIdentifier('$context')])
+
+	ctx.registerPart(binding, target)
+	
+	if (attr.name === ':ref') {
+		ctx.elementRef = binding
 	}
-
-	let binding = ctx.constructPart('PaintRefBinding', args)
-
-	if (source && 'props' in source) {
+	else if (source && 'props' in source) {
 		ctx.updates.push(ctx.call(binding, 'setRefValue', [source.props]))
 	}
 
@@ -251,7 +258,7 @@ function emitAttribute(ctx: PaintTemplateEmitter, target: ts.Identifier, attr: H
 
 /** Bind a lexical constructor and evaluate guarded arguments only while active. */
 function emitBinding(
-	ctx: PaintTemplateEmitter, target: ts.Identifier, attr: HTMLAttribute, allowDirect: boolean
+	ctx: PaintTemplateEmitter, target: ts.Identifier, attr: HTMLAttribute, allowDirect: boolean, ref?: ts.Identifier
 ) {
 	let conditional = attr.name.startsWith('?')
 	let [name, ...modifiers] = attr.name.slice(conditional ? 2 : 1).split('.')
@@ -262,7 +269,6 @@ function emitBinding(
 	let parameters: ts.Expression[] = [target, ctx.f.createIdentifier('$context')]
 	parameters.push(...ctx.bindingOptions(modifiers))
 
-	let binding: ts.Identifier | undefined
 	let receiver: ts.Expression
 
 	if (direct) {
@@ -274,8 +280,15 @@ function emitBinding(
 		}
 
 		parameters.unshift(ctx.f.createIdentifier(internal?.name ?? name))
-		binding = ctx.constructPart('PaintPartDelegator', parameters)
-		receiver = binding
+		
+		if (ref) {
+			if (!modifiers.length) {
+				parameters.push(ctx.f.createIdentifier('undefined'))
+			}
+			parameters.push(createBindingRefCallback(ref))
+		}
+
+		receiver = ctx.constructPart('PaintPartDelegator', target, parameters, internal?.name === 'PaintOnBinding')
 	}
 
 	let parsed = TemplateSlotPlaceholder.parseTemplateContent(attr.value ?? '', attr.quoted)
@@ -309,7 +322,7 @@ function emitBinding(
 				else {
 					ctx.updates.push(update)
 				}
-				return binding
+				return
 			}
 		}
 
@@ -363,7 +376,6 @@ function emitBinding(
 	else {
 		ctx.updates.push(update)
 	}
-	return binding
 }
 
 

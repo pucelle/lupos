@@ -1,5 +1,6 @@
 import ts from 'typescript'
 import {HTMLNode, LUPOS_KNOWN_INTERNAL_BINDINGS} from '../../../lupos-ts-module'
+import {createBindingRefCallback} from '../../expression'
 import {PartType, TreeParser} from '../tree'
 import {BindingSlotParser} from '../slots'
 import {Modifier, DeclarationScopeTree, transformContext} from '../../../core'
@@ -298,43 +299,10 @@ export class BindingBase {
 				newBinding
 			)
 
-			// () => (binding) => {$ref_0.setRefValue(binding)}
-			let refOnUpdated: ts.ArrowFunction | null = null
+			let refOnUpdated = this.refBindingVariableName
+				? createBindingRefCallback(transformContext.factory.createIdentifier(this.refBindingVariableName))
+				: null
 
-			if (this.refBindingVariableName) {
-
-				// () => (binding) => {$ref_0.setRefValue(binding)}
-				refOnUpdated = transformContext.factory.createArrowFunction(
-					undefined,
-					undefined,
-					[transformContext.factory.createParameterDeclaration(
-						undefined,
-						undefined,
-						transformContext.factory.createIdentifier('binding'),
-						undefined,
-						undefined,
-						undefined
-					)],
-					undefined,
-					transformContext.factory.createToken(ts.SyntaxKind.EqualsGreaterThanToken),
-					transformContext.factory.createBlock(
-						[
-							transformContext.factory.createExpressionStatement(transformContext.factory.createCallExpression(
-								transformContext.factory.createPropertyAccessExpression(
-									transformContext.factory.createIdentifier(this.refBindingVariableName!),
-									transformContext.factory.createIdentifier('setRefValue')
-								),
-								undefined,
-								[
-									transformContext.factory.createIdentifier('binding')
-								]
-							))
-						],
-						true
-					)
-				)
-			}
-			
 			// let $delegator_0 = new PartDelegator(...)
 			let delegatorPart = this.slot.createVariableAssignment(
 				this.delegatorVariableName!,

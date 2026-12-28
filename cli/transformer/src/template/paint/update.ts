@@ -38,8 +38,17 @@ export abstract class PaintUpdateEmitter extends TemplateBasis {
 	/** Real root nodes and variable-length root fragments. */
 	readonly roots: ts.Identifier[] = []
 
-	/** Static receivers are already in scene preorder. */
-	private bindings: ts.Identifier[] = []
+	/** Physical parts are grouped by static root, in template order. */
+	private bindings: [ts.Expression, ts.Identifier][] = []
+
+	/** Events must surround all other callbacks, including logical leaves. */
+	private listeners: ts.Identifier[] = []
+
+	/** A lone element ref can serve as the physical root's only part. */
+	elementRef?: ts.Identifier
+
+	/** A plain component needs no template if this root has no bindings. */
+	private hasBindings = false
 
 	/** Compiler-only targets determine which bindings belong to direct roots. */
 	private parts: [ts.Identifier, ts.Identifier | null][] = []
@@ -268,12 +277,63 @@ export abstract class PaintUpdateEmitter extends TemplateBasis {
 		return id
 	}
 
-	/** Record template-owned receivers in scene order. */
-	constructPart(name: string, parameters: ts.Expression[]) {
+	/** Collect a receiver without storing its target on the runtime binding. */
+	constructPart(name: string, target: ts.Identifier, parameters: ts.Expression[], listener = false) {
 		let part = this.construct(name, parameters)
-		this.bindings.push(part)
-
+		this.registerPart(part, target, listener)
 		return part
+	}
+
+	/** Register in attribute order even when a binding needs its ref during initialization. */
+	registerPart(part: ts.Identifier, target: ts.Identifier, listener = false) {
+		if (listener) {
+			this.listeners.push(part)
+		}
+		else {
+			this.bindings.push([part, target])
+		}
+		this.hasBindings = true
+	}
+
+	/** Place component connection after its own refs, before descendant parts. */
+	addComponent(target: ts.Identifier) {
+		this.bindings.push([this.f.createPropertyAccessExpression(target, '$connectionPart'), target])
+	}
+
+	/** Each root is physically inserted or removed as one unit. */
+	finishRoot(root: ts.Identifier, dynamic = false) {
+		let ref = this.elementRef
+		if (ref && !dynamic && !this.listeners.length && this.bindings.length === 1 && this.bindings[0][1] === root) {
+			this.assign(root, '$rootPart', ref, false)
+			this.addPart(ref)
+		}
+		else if (this.hasBindings) {
+			let f = this.f
+			let parts: ts.Expression[] = []
+			
+			for (let [part, target] of this.bindings) {
+				parts.push(part, f.createNumericLiteral(target === root ? PartPositionType.DirectNode : PartPositionType.Normal))
+			}
+
+			if (dynamic) {
+				let hook = f.createPropertyAccessExpression(root, '$connectionPart')
+				let entry = f.createArrayLiteralExpression([hook, f.createNumericLiteral(PartPositionType.DirectNode)])
+				let check = f.createCallExpression(f.createPropertyAccessExpression(root, 'isComponent'), undefined, [])
+				parts.push(f.createSpreadElement(f.createConditionalExpression(check, undefined, entry, undefined, f.createArrayLiteralExpression())))
+			}
+
+			let args: ts.Expression[] = [root, parts.length ? f.createArrayLiteralExpression(parts) : f.createIdentifier('undefined')]
+			if (this.listeners.length) {
+				args.push(f.createArrayLiteralExpression(this.listeners.slice()))
+			}
+
+			this.addPart(this.construct('PaintRootTemplate', args))
+		}
+
+		this.elementRef = undefined
+		this.bindings.length = 0
+		this.listeners.length = 0
+		this.hasBindings = false
 	}
 
 	/** Attach static descendants before any root enters a live scene. */
@@ -308,10 +368,6 @@ export abstract class PaintUpdateEmitter extends TemplateBasis {
 		let fields: ts.ObjectLiteralElementLike[] = [
 			f.createPropertyAssignment('roots', f.createArrayLiteralExpression(this.roots)),
 		]
-
-		if (this.bindings.length) {
-			fields.push(f.createPropertyAssignment('bindings', f.createArrayLiteralExpression(this.bindings)))
-		}
 
 		if (this.parts.length) {
 			let roots = new Set(this.roots)
