@@ -42,13 +42,14 @@ export function emitAttributes(ctx: PaintTemplateEmitter, node: HTMLNode, target
 				}
 			}
 
-			if (attr.name === ':props' && !hasBindingReference(node, attr)
+			let referenced = hasBindingReference(node, attr)
+			if (attr.name === ':props' && !referenced
 				&& emitFixedProps(ctx, target, attr, excluded)
 			) {
 				continue
 			}
 
-			previous = emitBinding(ctx, target, attr, excluded)
+			previous = emitBinding(ctx, target, attr, excluded, info.index === null && !referenced)
 		}
 	}
 
@@ -178,26 +179,33 @@ function emitAttribute(ctx: PaintTemplateEmitter, target: ts.Identifier, attr: H
 
 
 /** Bind a lexical constructor and evaluate guarded arguments only while active. */
-function emitBinding(ctx: PaintTemplateEmitter, target: ts.Identifier, attr: HTMLAttribute, excluded: string[]) {
+function emitBinding(
+	ctx: PaintTemplateEmitter, target: ts.Identifier, attr: HTMLAttribute, excluded: string[], allowDirect: boolean
+) {
 	let conditional = attr.name.startsWith('?')
 	let [name, ...modifiers] = attr.name.slice(conditional ? 2 : 1).split('.')
 	let internal = PAINT_INTERNAL_BINDINGS[name]
 
-	if (internal) {
-		Modifier.addImport(internal.name, 'lupos.paint')
-	}
-	else {
-		ctx.retainReference(name)
-	}
-
-	let parameters: ts.Expression[] = [
-		ctx.f.createIdentifier(internal?.name ?? name), target, ctx.f.createIdentifier('$context'),
-	]
-
+	let reference = internal ? undefined : ctx.retainReference(name)
+	let direct = !conditional && allowDirect && reference && isUpdateOnly(ctx, reference)
+	let parameters: ts.Expression[] = [target, ctx.f.createIdentifier('$context')]
 	parameters.push(...ctx.bindingOptions(name === 'props' ? excluded : modifiers))
 
-	let binding = ctx.construct('PaintPartDelegator', parameters)
-	ctx.parts.push(binding)
+	let binding: ts.Identifier | undefined
+	let receiver: ts.Expression
+	if (direct) {
+		receiver = directBinding(ctx, name, parameters)
+	}
+	else {
+		if (internal) {
+			Modifier.addImport(internal.name, 'lupos.paint')
+		}
+
+		parameters.unshift(ctx.f.createIdentifier(internal?.name ?? name))
+		binding = ctx.construct('PaintPartDelegator', parameters)
+		ctx.parts.push(binding)
+		receiver = binding
+	}
 
 	let parsed = TemplateSlotPlaceholder.parseTemplateContent(attr.value ?? '', attr.quoted)
 	let index = parsed.valueIndices?.[0]?.index
@@ -226,7 +234,7 @@ function emitBinding(ctx: PaintTemplateEmitter, target: ts.Identifier, attr: HTM
 			let bag = ctx.f.createUniqueName('$props')
 			ctx.init.push(ctx.declare(bag, values[1], ts.NodeFlags.Const))
 			let guard = ctx.deferred(() => Interpolator.outputSelfUnique(values[0]) as ts.Expression)
-			ctx.updates.push(ctx.call(binding, 'update', [guard, bag]))
+			ctx.updates.push(ctx.call(receiver, 'update', [guard, bag]))
 			return binding
 		}
 
@@ -235,7 +243,7 @@ function emitBinding(ctx: PaintTemplateEmitter, target: ts.Identifier, attr: HTM
 			let rest = values.slice(1).map(node => ctx.stableArgument(node))
 			if (rest.every(item => item !== null)) {
 				let guard = ctx.readInput(values[0])
-				let update = ctx.call(binding, 'update', [guard, ...rest])
+				let update = ctx.call(receiver, 'update', [guard, ...rest])
 				if (name === 'on') {
 					ctx.whenChanged(start, [update])
 				}
@@ -279,9 +287,13 @@ function emitBinding(ctx: PaintTemplateEmitter, target: ts.Identifier, attr: HTM
 				args, ts.SyntaxKind.QuestionQuestionToken, ctx.f.createArrayLiteralExpression()
 			)),
 		]
-		: [ctx.f.createTrue(), ...(args as ts.ArrayLiteralExpression).elements]
+		: [...(args as ts.ArrayLiteralExpression).elements]
 
-	let update = ctx.call(binding, 'update', params)
+	if (!conditional && !direct) {
+		params.unshift(ctx.f.createTrue())
+	}
+
+	let update = ctx.call(receiver, 'update', params)
 	
 	if (start === ctx.reads.length) {
 		ctx.init.push(update)
@@ -293,4 +305,31 @@ function emitBinding(ctx: PaintTemplateEmitter, target: ts.Identifier, attr: HTM
 		ctx.updates.push(update)
 	}
 	return binding
+}
+
+
+/** Only a known update-only class can skip registration and permanent cleanup. */
+function isUpdateOnly(ctx: PaintTemplateEmitter, reference: ts.Node) {
+	let declaration = ctx.helper.symbol.resolveDeclaration(reference, ts.isClassDeclaration)
+	if (!declaration || ts.getDecorators(declaration)?.length) {
+		return false
+	}
+
+	let type = ctx.helper.types.typeOf(declaration)
+	let update = type.getProperty('update')
+
+	return !!update && !(update.flags & ts.SymbolFlags.Optional)
+		&& !type.getProperty('afterConnectCallback')
+		&& !type.getProperty('beforeDisconnectCallback')
+		&& !type.getProperty('dispose')
+}
+
+
+/** Construct at the first update so earlier property writes are visible to the constructor. */
+function directBinding(ctx: PaintTemplateEmitter, name: string, parameters: ts.Expression[]) {
+	let binding = ctx.f.createUniqueName('$binding')
+	ctx.init.push(ctx.declare(binding, undefined, ts.NodeFlags.Let))
+
+	let create = ctx.f.createNewExpression(ctx.f.createIdentifier(name), undefined, parameters)
+	return ctx.f.createBinaryExpression(binding, ts.SyntaxKind.QuestionQuestionEqualsToken, create)
 }

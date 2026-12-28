@@ -326,6 +326,36 @@ test('paint emits named outlets, lazy bindings and pending content with mapped t
 })
 
 
+test('paint constructs only unreferenced unconditional update-only bindings directly', () => {
+	compilePaint([
+		"import {paint, Rect} from 'lupos.paint'",
+		'class brush { constructor(_el: Rect) {} update(_n: number) {} }',
+		'class retained extends brush { dispose() {} }',
+		'class inherited extends retained {}',
+		'class connectOnly extends brush { afterConnectCallback() {} }',
+		'class leaveOnly extends brush { beforeDisconnectCallback() {} }',
+		'export function view(size: number, selected: typeof brush, Tag: typeof Rect) {',
+		' return paint`',
+		'  <Rect :brush=${size} />',
+		'  <Rect ?:brush=${size > 0, size} />',
+		'  <Rect :brush=${size} :ref.binding=${() => {}} />',
+		'  <${Tag} :brush=${size} />',
+		'  <Rect :inherited=${size} :connectOnly=${size} :leaveOnly=${size} :selected=${size} />',
+		' `',
+		'}',
+	], (result, read) => {
+		assert.equal(result.status, 0, result.output)
+		let js = read()
+		assert.equal((js.match(/new brush\(/g) ?? []).length, 1)
+		assert.match(js, /\?\?= new brush\([^)]+\)\)\.update\(\$values\[/)
+		assert.equal((js.match(/new PaintPartDelegator\(brush,/g) ?? []).length, 3)
+		for (let name of ['inherited', 'connectOnly', 'leaveOnly', 'selected']) {
+			assert.ok(js.includes('new PaintPartDelegator(' + name + ','), name)
+		}
+	})
+})
+
+
 test('paint rejects invalid binding arguments, slot placement and promise results', () => {
 	compilePaint([
 		"import {paint, Rect, Row} from 'lupos.paint'",

@@ -66,6 +66,8 @@ export abstract class PaintUpdateEmitter extends TemplateBasis {
 				Modifier.persistImport(reference)
 			}
 		}
+
+		return reference
 	}
 
 	/** Only a declared receiver method can move without capturing a changing render local. */
@@ -268,13 +270,13 @@ export abstract class PaintUpdateEmitter extends TemplateBasis {
 	}
 
 	/** Emit an ordinary node or binding method call. */
-	call(target: ts.Identifier, name: string, args: ts.Expression[]) {
+	call(target: ts.Expression, name: string, args: ts.Expression[]) {
 		let method = this.f.createPropertyAccessExpression(target, name)
 		return this.f.createExpressionStatement(this.f.createCallExpression(method, undefined, args))
 	}
 
 	/** Declare a variable at the maker or initializer scope. */
-	declare(id: ts.Identifier, value: ts.Expression, flags: ts.NodeFlags) {
+	declare(id: ts.Identifier, value: ts.Expression | undefined, flags: ts.NodeFlags) {
 		let declaration = this.f.createVariableDeclaration(id, undefined, undefined, value)
 		return this.f.createVariableStatement(undefined, this.f.createVariableDeclarationList([declaration], flags))
 	}
