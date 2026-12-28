@@ -55,6 +55,38 @@ describe('Conditional parts', () => {
 		expect(disconnect).not.toHaveBeenCalled()
 	})
 
+	test('a binding can disconnect its host during connection and reconnect once', () => {
+		let connect = vi.fn()
+		let disconnect = vi.fn()
+		let part = new PartDelegator(() => ({
+			afterConnectCallback: connect,
+			beforeDisconnectCallback: disconnect,
+		}))
+		connect.mockImplementationOnce(() => part.beforeDisconnectCallback(0))
+
+		part.update(true)
+		part.afterConnectCallback(0)
+		expect(disconnect).toHaveBeenCalledOnce()
+
+		part.afterConnectCallback(0)
+		part.afterConnectCallback(0)
+		expect(connect).toHaveBeenCalledTimes(2)
+	})
+
+	test('a failed connection can be retried with the same binding', () => {
+		let connect = vi.fn().mockImplementationOnce(() => {
+			throw new Error('connection failed')
+		})
+		let make = vi.fn(() => ({afterConnectCallback: connect}))
+		let part = new PartDelegator(make)
+
+		part.update(true)
+		expect(() => part.afterConnectCallback(0)).toThrow('connection failed')
+		part.afterConnectCallback(0)
+		expect(make).toHaveBeenCalledOnce()
+		expect(connect).toHaveBeenCalledTimes(2)
+	})
+
 	test('reuses a transition binding after a guard change', () => {
 		let make = vi.fn(() => new Effect())
 		let part = new PartDelegator(make)

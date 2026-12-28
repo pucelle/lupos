@@ -204,8 +204,10 @@ export class PartDelegator<B extends DelegatedBinding = DelegatedBinding> implem
 			}
 
 			this.binding ??= this.bindingMaker()
+
 			try {
 				this.updateBinding(bindParams)
+				
 				if (this.connectedState === PartConnectedState.Connected) {
 					this.connectBinding(DIRECT_PART_CHANGE)
 				}
@@ -271,12 +273,19 @@ export class PartDelegator<B extends DelegatedBinding = DelegatedBinding> implem
 			return
 		}
 
+		// A binding may synchronously disconnect its host from inside the hook.
 		this.pendingDisconnect = undefined
-		if (this.activated) {
-			this.connectBinding(param | PartCallbackParameterMask.FromOwnStateChange)
-		}
-
 		this.connectedState = PartConnectedState.Connected
+
+		if (this.activated) {
+			try {
+				this.connectBinding(param | PartCallbackParameterMask.FromOwnStateChange)
+			}
+			catch (error) {
+				this.connectedState = PartConnectedState.Disconnected
+				throw error
+			}
+		}
 	}
 
 	beforeDisconnectCallback(param: PartCallbackParameterMask | 0): Promise<void> | void {
@@ -299,8 +308,8 @@ export class PartDelegator<B extends DelegatedBinding = DelegatedBinding> implem
 		// Wait for disconnecting.
 		else if (promise) {
 			this.connectedState = PartConnectedState.Disconnecting
-
 			this.pendingDisconnect = promise
+
 			return promise.then(() => {
 				if (this.pendingDisconnect === promise) {
 					this.pendingDisconnect = undefined
