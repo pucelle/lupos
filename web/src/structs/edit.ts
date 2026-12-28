@@ -38,10 +38,7 @@ export interface EditRecord {
 }
 
 
-/**
- * Paint matches repeated identities by occurrence and minimizes moves.
- * HTML preserves its established insertion boundaries and optional row recycling.
- */
+/** Match rows using host-specific identity rules, then minimize moves across all retained rows. */
 export function getEditRecord<T>(
 	previous: readonly T[],
 	next: readonly T[],
@@ -54,11 +51,11 @@ export function getEditRecord<T>(
 		return next.map((_, toIndex) => ({type: EditType.Insert, fromIndex: -1, toIndex, insertIndex: 0}))
 	}
 
-	let {matches, used, stable} = policy === 'template'
+	let {matches, used} = policy === 'template'
 		? matchTemplates(previous, next, willReuse)
 		: matchOccurrences(previous, next)
 
-	return createRecords(matches, used, previous.length, willReuse, stable)
+	return createRecords(matches, used, previous.length, willReuse, policy === 'template')
 }
 
 
@@ -85,7 +82,7 @@ function matchOccurrences<T>(previous: readonly T[], next: readonly T[]) {
 		return index
 	})
 
-	return {matches, used, stable: undefined}
+	return {matches, used}
 }
 
 
@@ -98,7 +95,6 @@ function matchTemplates<T>(previous: readonly T[], next: readonly T[], willReuse
 
 	let matches = new Array<number>(next.length).fill(-1)
 	let used = new Set<number>()
-	let destinations: number[] = []
 	let overlap = 0
 
 	for (let i = 0; i < previous.length; i++) {
@@ -108,7 +104,6 @@ function matchTemplates<T>(previous: readonly T[], next: readonly T[], willReuse
 			if (matches[at] < 0) {
 				matches[at] = i
 				used.add(i)
-				destinations.push(at)
 			}
 		}
 	}
@@ -116,37 +111,9 @@ function matchTemplates<T>(previous: readonly T[], next: readonly T[], willReuse
 	if (willReuse && overlap / (previous.length + 1) < 0.2) {
 		matches.fill(-1)
 		used.clear()
-		return {matches, used, stable: undefined}
 	}
 
-	return {matches, used, stable: stableTemplateIndices(destinations)}
-}
-
-
-/** Keep HTML's original choice of stable runs so moves and part callbacks keep their order. */
-function stableTemplateIndices(destinations: number[]) {
-	let stable = new Set<number>()
-	let last = -1
-
-	for (let start = 0; start < destinations.length;) {
-		let end = start + 1
-		while (end < destinations.length && destinations[end] > destinations[end - 1]) {
-			end++
-		}
-
-		if (destinations[start] > last || end - start > stable.size) {
-			if (destinations[start] <= last) {
-				stable.clear()
-			}
-			for (let i = start; i < end; i++) {
-				stable.add(destinations[i])
-			}
-			last = destinations[end - 1]
-		}
-		start = end
-	}
-
-	return stable
+	return {matches, used}
 }
 
 
@@ -156,10 +123,11 @@ function createRecords(
 	used: Set<number>,
 	length: number,
 	willReuse: boolean,
-	stable?: Set<number>
+	preferMatched: boolean
 ) {
-	let reused = new Set<number>()
+	let reused: Set<number> | undefined
 	if (willReuse) {
+		reused = new Set<number>()
 		let index = 0
 		for (let i = 0; i < matches.length && index < length; i++) {
 			if (matches[i] !== -1) {
@@ -178,31 +146,36 @@ function createRecords(
 		}
 	}
 
-	stable ??= stableIndices(matches)
-	let records: EditRecord[] = []
+	// Follow the stable sequence backwards as we fill the records.
+	let {lastStable, links} = stableIndices(matches, preferMatched ? reused : undefined)
+	let records = new Array<EditRecord>(matches.length)
 	let boundary = -1
 
 	for (let i = matches.length - 1; i >= 0; i--) {
 		let fromIndex = matches[i]
+		let isStable = i === lastStable
 		let type: EditType
 
 		if (fromIndex < 0) {
 			type = EditType.Insert
 		}
-		else if (stable.has(i)) {
-			type = reused.has(fromIndex) ? EditType.LeaveModify : EditType.Leave
+		else if (isStable) {
+			type = reused?.has(fromIndex) ? EditType.LeaveModify : EditType.Leave
 		}
 		else {
-			type = reused.has(fromIndex) ? EditType.MoveModify : EditType.Move
+			type = reused?.has(fromIndex) ? EditType.MoveModify : EditType.Move
 		}
 
-		records.push({type, fromIndex, toIndex: i, insertIndex: stable.has(i) ? -1 : boundary})
-		if (stable.has(i)) {
+		records[i] = {type, fromIndex, toIndex: i, insertIndex: isStable ? -1 : boundary}
+		if (isStable) {
 			boundary = fromIndex
+			lastStable = links[i]
 		}
 	}
 
-	records.reverse()
+	if (used.size === length) {
+		return records
+	}
 
 	for (let i = 0; i < length; i++) {
 		if (!used.has(i)) {
@@ -215,9 +188,10 @@ function createRecords(
 
 
 /** Find the longest increasing subsequence of matched source indices to minimize moves. */
-function stableIndices(matches: number[]) {
+function stableIndices(matches: number[], reused?: Set<number>) {
+	let lastStable = -1
 	let tails: number[] = []
-	let links: number[] = []
+	let links = new Array<number>(matches.length)
 
 	for (let i = 0; i < matches.length; i++) {
 		let value = matches[i]
@@ -227,8 +201,14 @@ function stableIndices(matches: number[]) {
 
 		let low = 0
 		let high = tails.length
+
+		// An ordered run extends the longest sequence without searching.
+		if (high > 0 && matches[tails[high - 1]] < value) {
+			low = high
+		}
+
 		while (low < high) {
-			let mid = Math.floor((low + high) / 2)
+			let mid = low + ((high - low) >>> 1)
 			if (matches[tails[mid]] < value) {
 				low = mid + 1
 			}
@@ -237,14 +217,14 @@ function stableIndices(matches: number[]) {
 			}
 		}
 
-		links[i] = tails[low - 1] ?? -1
+		// On an equal-length tie, keep a matched HTML row in place over a recycled one.
+		if (low === tails.length || low === tails.length - 1 && !reused?.has(value)) {
+			lastStable = i
+		}
+
+		links[i] = low > 0 ? tails[low - 1] : -1
 		tails[low] = i
 	}
 
-	let stable = new Set<number>()
-	for (let i = tails.at(-1) ?? -1; i >= 0; i = links[i]) {
-		stable.add(i)
-	}
-
-	return stable
+	return {lastStable, links}
 }

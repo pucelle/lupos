@@ -11,6 +11,32 @@ describe('List edit records', () => {
 		expect(records.at(-1)).toMatchObject({fromIndex: 0, toIndex: 3, insertIndex: -1})
 	})
 
+	test('keeps the longest stable sequence for a keyed HTML permutation', () => {
+		let previous = [...'ABCDEF']
+		let next = [...'ACBDFE']
+		let edits = getEditRecord(previous, next, false, 'template')
+		let moves = edits.filter(edit => edit.type === EditType.Move)
+		expect(moves.map(edit => previous[edit.fromIndex])).toEqual(['C', 'F'])
+		expect(moves.map(edit => previous[edit.insertIndex])).toEqual(['B', 'E'])
+	})
+
+	test('keeps recycled HTML rows in place when their neighbours stay ordered', () => {
+		let records = getEditRecord([...'ABC'], [...'AXC'], true, 'template')
+		expect(records.map(record => record.type)).toEqual([
+			EditType.Leave, EditType.LeaveModify, EditType.Leave,
+		])
+		expect(records[1].fromIndex).toBe(1)
+	})
+
+	test('minimizes moves across mixed keyed HTML insertions and deletions', () => {
+		let records = getEditRecord([...'ABCDEF'], [...'ACBDFX'], false, 'template')
+		expect(records.filter(record => record.type === EditType.Move)).toEqual([
+			{type: EditType.Move, fromIndex: 2, toIndex: 1, insertIndex: 1},
+		])
+		expect(records[5].type).toBe(EditType.Insert)
+		expect(records[6]).toMatchObject({type: EditType.Delete, fromIndex: 4})
+	})
+
 	test('keeps HTML insertion boundaries for empty and nonempty lists', () => {
 		let empty = getEditRecord([], ['a', 'b'], true, 'template')
 		expect(empty.map(edit => edit.insertIndex)).toEqual([0, 0])
