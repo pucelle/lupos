@@ -1,4 +1,4 @@
-import { Component, TemplateSlot, SlotPosition, OnBinding, PartDelegator, CompiledTemplateResult, TemplateMaker, HTMLMaker, DynamicComponentBlock, Events } from 'lupos.html';
+import { Component, TemplateSlot, SlotPosition, OnBinding, PartDelegator, CompiledTemplateResult, TemplateMaker, HTMLMaker, DynamicComponentBlock, Events, EventBinding } from 'lupos.html';
 import { trackGetOne, trackSetOne, $eventModifiers } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<div com=\"Qd-d\"></div>");
 /*
@@ -135,17 +135,15 @@ const $html_7 = /*#__PURE__*/ new HTMLMaker("<button></button>");
     <button @click=${this.handleEvent} @mousedown.prevent=${this.handleAnotherEvent} @mouseup=${this.booleanValue ? this.handleEvent : this.handleAnotherEvent} />
 </root>
 */ const $template_7 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $latest_0 = NaN;
+    let $binding_1 = new EventBinding($context);
     let $locator = $html_7.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $binding_0 = new Events($node_0, $context, ["click", $context.handleEvent, "mousedown", $context.handleAnotherEvent, $modifiers_1, "mouseup", (...args) => {
-            $latest_0.call($context, ...args);
-        }]);
+    let $binding_0 = new Events($node_0, $context, ["click", $context.handleEvent, "mousedown", $context.handleAnotherEvent, $modifiers_1, "mouseup", $binding_1]);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
         update($values) {
-            $latest_0 = $values[0];
+            $binding_1.handler = $values[0];
         },
         parts: [$binding_0, 1]
     };
@@ -210,17 +208,15 @@ const $modifiers_2 = /*#__PURE__*/ $eventModifiers("prevent");
     <div @click=${this.booleanValue ? this.handleEvent : this.handleAnotherEvent} />
 </root>
 */ const $template_11 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $latest_0 = NaN;
+    let $binding_1 = new EventBinding($context);
     let $locator = $html_6.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $binding_0 = new Events($node_0, $context, ["click", (...args) => {
-            $latest_0.call($context, ...args);
-        }]);
+    let $binding_0 = new Events($node_0, $context, ["click", $binding_1]);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
         update($values) {
-            $latest_0 = $values[0];
+            $binding_1.handler = $values[0];
         },
         parts: [$binding_0, 1]
     };
@@ -279,22 +275,20 @@ const $html_15 = /*#__PURE__*/ new HTMLMaker("<div><!--vLqE--></div>");
     </div>
 </root>
 */ const $template_15 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $latest_0 = NaN, $latest_1 = NaN;
+    let $latest_0 = NaN, $binding_1 = new EventBinding($context);
     let $locator = $html_15.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $node_1 = $locator.getMarker("vLqE");
     let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("vLqE"));
-    let $binding_0 = new Events($node_0, $context, ["click", (...args) => {
-            $latest_0.call($context, ...args);
-        }]);
+    let $binding_0 = new Events($node_0, $context, ["click", $binding_1]);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
         update($values) {
-            $latest_0 = $values[0];
-            if ($latest_1 !== $values[1]) {
+            $binding_1.handler = $values[0];
+            if ($latest_0 !== $values[1]) {
                 $slot_0.update($values[1]);
-                $latest_1 = $values[1];
+                $latest_0 = $values[1];
             }
         },
         parts: [$binding_0, 1, $slot_0, 0]
@@ -319,17 +313,15 @@ const $html_15 = /*#__PURE__*/ new HTMLMaker("<div><!--vLqE--></div>");
     <div @click=${onClick} />
 </root>
 */ const $template_17 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
-    let $latest_0 = NaN;
+    let $binding_1 = new EventBinding($context);
     let $locator = $html_6.make($hydrates);
     let $node_0 = $locator.childAt(0);
-    let $binding_0 = new Events($node_0, $context, ["click", (...args) => {
-            $latest_0.call($context, ...args);
-        }]);
+    let $binding_0 = new Events($node_0, $context, ["click", $binding_1]);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
         update($values) {
-            $latest_0 = $values[0];
+            $binding_1.handler = $values[0];
         },
         parts: [$binding_0, 1]
     };

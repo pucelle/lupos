@@ -1,6 +1,6 @@
 import ts from 'typescript'
 import {HTMLAttribute, TemplateSlotPlaceholder} from '../../lupos-ts-module'
-import {emitEventModifiers} from '../event-modifiers'
+import {emitEventModifiers, emitHandlerAssignment} from '../event-modifiers'
 import type {PaintTemplateEmitter} from './emitter'
 
 
@@ -26,7 +26,8 @@ export function emitEvent(ctx: PaintTemplateEmitter, target: ts.Identifier, attr
 			target, name, ctx.f.createIdentifier('$context'), ...options,
 		], true)
 		
-		ctx.assign(binding, 'handler', ctx.input(index), true, false, ctx.reads.length - 1)
+		let assignment = emitHandlerAssignment(binding, ctx.input(index))
+		ctx.whenChanged(ctx.reads.length - 1, [ctx.f.createExpressionStatement(assignment)])
 	}
 }
 

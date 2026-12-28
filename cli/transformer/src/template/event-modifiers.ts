@@ -2,6 +2,13 @@ import ts from 'typescript'
 import {DeclarationScopeTree, Modifier, transformContext} from '../core'
 
 
+/** Update a fixed listener without changing its registration or once state. */
+export function emitHandlerAssignment(binding: ts.Identifier, handler: ts.Expression) {
+	let factory = transformContext.factory
+	return factory.createAssignment(factory.createPropertyAccessExpression(binding, 'handler'), handler)
+}
+
+
 /** Share the filter settings of one static declaration across its template instances. */
 export function emitEventModifiers(names: readonly string[], host: 'paint' | 'html'): ts.Expression[] {
 	if (!names.length) {

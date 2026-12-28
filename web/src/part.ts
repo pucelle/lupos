@@ -167,7 +167,10 @@ type DelegatedBinding = Binding & Partial<Part> & Partial<Disposable>
 /** Own a conditional binding independently of its host's physical connection. */
 export class PartDelegator<B extends DelegatedBinding = DelegatedBinding> implements Part {
 
+	/** Function to make a binding instance. */
 	protected bindingMaker: () => B
+
+	/** Delegate the binding update parameters. */
 	protected onBindingUpdated?(binding: B | null): void
 
 	protected connectedState: PartConnectedState = PartConnectedState.Disconnected
@@ -175,7 +178,10 @@ export class PartDelegator<B extends DelegatedBinding = DelegatedBinding> implem
 	/** Identity of the current disconnect, invalidated by a reconnect. */
 	private pendingDisconnect?: Promise<void>
 
+	/** Whether should active the binding. */
 	protected activated = false
+
+	/** Current binding instance. */
 	protected binding: B | null = null
 
 	constructor(bindingMaker: () => B, onUpdated?: (binding: B | null) => void) {

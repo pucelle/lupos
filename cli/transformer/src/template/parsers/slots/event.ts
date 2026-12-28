@@ -1,6 +1,6 @@
 import ts from 'typescript'
 import {componentDeclarations, hasComponentEvent} from '../../component-input'
-import {emitEventModifiers} from '../../event-modifiers'
+import {emitEventModifiers, emitHandlerAssignment} from '../../event-modifiers'
 import {SlotParserBase} from './base'
 import {Modifier, transformContext} from '../../../core'
 import {requiresEventHost, TemplateSlotPlaceholder} from '../../../lupos-ts-module'
@@ -18,9 +18,11 @@ export class EventSlotParser extends SlotParserBase {
 	/** For `@@comEvent`. */
 	private forceComponentTargetType: boolean = false
 
-	/** $latest_0 */
-	private latestVariableNames: (string | null)[] | null = null
+	/** A stable listener for an expression evaluated on each update. */
+	private binding?: ts.Identifier
 
+	/** Local callback when several replaceable listeners share an element. */
+	private latest?: ts.Identifier
 
 	/** Indicates whether attach to target component or element. */
 	private targetType: 'component' | 'element' = 'element'
@@ -28,11 +30,6 @@ export class EventSlotParser extends SlotParserBase {
 	override preInit() {
 		if (this.prefix === '@@') {
 			this.forceComponentTargetType = TemplateSlotPlaceholder.isComponent(this.node.tagName!)
-		}
-
-		// Will try to turn event handler to be static handler.
-		if (this.isAnyValueCantTransfer()) {
-			this.latestVariableNames = this.makeGroupOfLatestNames()
 		}
 
 		this.targetType = this.checkTargetType()
@@ -77,53 +74,39 @@ export class EventSlotParser extends SlotParserBase {
 		}
 	}
 
+	/** Allocate a stable listener independently of the host registration. */
+	private prepareBinding() {
+		Modifier.addImport('EventBinding', 'lupos.html')
+
+		let factory = transformContext.factory
+		let name = this.tree.makeUniqueBindingName()
+
+		let init = factory.createNewExpression(factory.createIdentifier('EventBinding'), undefined, [
+			this.tree.createContextIdentifier(),
+		])
+
+		this.tree.declareVariable(name, init)
+		this.binding = factory.createIdentifier(name)
+	}
+
 	/** Register component listeners once per instance, including replaceable callbacks. */
 	private outputComponentInit() {
 		let factory = transformContext.factory
 		let component = this.tree.getRefedComponentName(this.node)!
 		let method = this.modifiers?.includes('once') ? 'once' : 'on'
-		
-		let args = this.latestVariableNames
-			? [this.outputLatestHandler()]
+
+		if (this.isAnyValueCantTransfer()) {
+			this.prepareBinding()
+		}
+
+		let args = this.binding
+			? [factory.createPropertyAccessExpression(this.binding, 'handle'), this.binding]
 			: [this.outputValue().joint, this.tree.createContextIdentifier()]
 
 		return factory.createCallExpression(
 			factory.createPropertyAccessExpression(factory.createIdentifier(component), method),
 			undefined,
 			[factory.createStringLiteral(this.name), ...args]
-		)
-	}
-
-	private outputLatestHandler(): ts.ArrowFunction {
-
-		// (...args) => {$latest_0.call($context, ...args)}
-		return transformContext.factory.createArrowFunction(
-			undefined,
-			undefined,
-			[transformContext.factory.createParameterDeclaration(
-				undefined,
-				transformContext.factory.createToken(ts.SyntaxKind.DotDotDotToken),
-				transformContext.factory.createIdentifier('args'),
-				undefined,
-				undefined,
-				undefined
-			)],
-			undefined,
-			transformContext.factory.createToken(ts.SyntaxKind.EqualsGreaterThanToken),
-			transformContext.factory.createBlock(
-				[transformContext.factory.createExpressionStatement(transformContext.factory.createCallExpression(
-					transformContext.factory.createPropertyAccessExpression(
-						transformContext.factory.createIdentifier(this.latestVariableNames![0]!),
-						transformContext.factory.createIdentifier('call')
-					),
-					undefined,
-					[
-						this.tree.createContextIdentifier(),
-						transformContext.factory.createSpreadElement(transformContext.factory.createIdentifier('args'))
-					]
-				))],
-				true
-			)
 		)
 	}
 
@@ -137,6 +120,18 @@ export class EventSlotParser extends SlotParserBase {
 		Modifier.addImport('Events', 'lupos.html')
 
 		let factory = transformContext.factory
+		let dynamic = group.slots.filter(slot => slot.isAnyValueCantTransfer())
+
+		// Several local assignments are faster than writing to separate binding objects.
+		if (dynamic.length === 1) {
+			dynamic[0].prepareBinding()
+		}
+		else {
+			for (let slot of dynamic) {
+				slot.latest = factory.createIdentifier(this.tree.makeUniqueLatestName())
+			}
+		}
+
 		let entries = group.slots.flatMap(slot => slot.outputEntry())
 		let binding = factory.createNewExpression(factory.createIdentifier('Events'), undefined, [
 			factory.createIdentifier(this.getRefedNodeName()),
@@ -147,24 +142,41 @@ export class EventSlotParser extends SlotParserBase {
 		return this.createVariableAssignment(group.name, binding, false)
 	}
 
-	/** Keep transferred methods direct and dynamic values behind the existing latest callback. */
+	/** Keep transferable methods direct and register replaceable handlers in the same group. */
 	private outputEntry(): ts.Expression[] {
 		let factory = transformContext.factory
 
 		return [
 			factory.createStringLiteral(this.name),
-			this.latestVariableNames ? this.outputLatestHandler() : this.outputValue().joint,
+			this.latest ? this.outputLocalHandler(this.latest) : this.binding ?? this.outputValue().joint,
 			...emitEventModifiers(this.modifiers ?? [], 'html'),
 		]
 	}
 
+	/** Forward all DOM or gesture arguments through the current group-local callback. */
+	private outputLocalHandler(latest: ts.Identifier) {
+		let factory = transformContext.factory
+		let rest = factory.createToken(ts.SyntaxKind.DotDotDotToken)
+		let call = factory.createPropertyAccessChain(latest, factory.createToken(ts.SyntaxKind.QuestionDotToken), 'call')
+		
+		let invoke = factory.createCallChain(call, undefined, undefined, [
+			this.tree.createContextIdentifier(),
+			factory.createSpreadElement(factory.createIdentifier('args')),
+		])
+
+		return factory.createArrowFunction(
+			undefined, undefined, [factory.createParameterDeclaration(undefined, rest, 'args')],
+			undefined, undefined, invoke
+		)
+	}
+
 	override outputUpdate() {
-		if (this.latestVariableNames) {
-			return transformContext.factory.createBinaryExpression(
-				transformContext.factory.createIdentifier(this.latestVariableNames[0]!),
-				transformContext.factory.createToken(ts.SyntaxKind.EqualsToken),
-				this.outputValue().joint
-			)
+		if (this.latest) {
+			return transformContext.factory.createAssignment(this.latest, this.outputValue().joint)
+		}
+
+		if (this.binding) {
+			return emitHandlerAssignment(this.binding, this.outputValue().joint)
 		}
 
 		return []
