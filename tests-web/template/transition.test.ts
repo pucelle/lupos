@@ -18,6 +18,22 @@ class Effect extends TransitionBindingBase<number> {
 
 
 describe('Conditional parts', () => {
+	test('calls an available update with no arguments and accepts static parts', () => {
+		let update = vi.fn()
+		let part = new PartDelegator(() => ({update}))
+		part.update(true)
+		part.update(true)
+		part.update(false)
+		expect(update.mock.calls).toEqual([[], []])
+
+		let afterConnectCallback = vi.fn()
+		let fixed = new PartDelegator(() => ({afterConnectCallback}))
+		fixed.afterConnectCallback(0)
+		fixed.update(true)
+		fixed.update(true)
+		expect(afterConnectCallback).toHaveBeenCalledExactlyOnceWith(DIRECT_PART_CHANGE)
+	})
+
 	test('clears cached references and discards only disposable bindings', () => {
 		let dispose = vi.fn()
 		let disconnect = vi.fn()

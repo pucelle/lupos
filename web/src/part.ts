@@ -172,7 +172,7 @@ export function disconnectParts(
 }
 
 
-/** A host may supply compatibility hooks for bindings without a complete Part implementation. */
+/** Bindings can participate in connection changes and permanent cleanup independently. */
 type DelegatedBinding = Binding & Partial<Part> & Partial<Disposable>
 
 
@@ -261,11 +261,9 @@ export class PartDelegator<B extends DelegatedBinding = DelegatedBinding> implem
 		return this.binding!.beforeDisconnectCallback?.(param)
 	}
 
-	/** Static HTML bindings have no argument update. Other hosts can accept zero parameters. */
+	/** Call an available update even when the guard is the only argument. */
 	protected updateBinding(params: any[]) {
-		if (params.length > 0) {
-			this.binding!.update!(...params)
-		}
+		this.binding!.update?.(...params)
 	}
 
 	afterConnectCallback(param: PartCallbackParameterMask | 0) {
