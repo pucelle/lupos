@@ -174,11 +174,8 @@ function emitReference(ctx: PaintTemplateEmitter, target: ts.Identifier, attr: H
 		: ctx.construct('PaintRefBinding', [target, ctx.f.createIdentifier('$context')])
 
 	ctx.registerPart(binding, target)
-	
-	if (attr.name === ':ref') {
-		ctx.elementRef = binding
-	}
-	else if (source && 'props' in source) {
+
+	if (source && 'props' in source) {
 		ctx.updates.push(ctx.call(binding, 'setRefValue', [source.props]))
 	}
 
@@ -280,7 +277,7 @@ function emitBinding(
 		}
 
 		parameters.unshift(ctx.f.createIdentifier(internal?.name ?? name))
-		
+
 		if (ref) {
 			if (!modifiers.length) {
 				parameters.push(ctx.f.createIdentifier('undefined'))
@@ -366,7 +363,7 @@ function emitBinding(
 	}
 
 	let update = ctx.call(receiver, 'update', params)
-	
+
 	if (start === ctx.reads.length) {
 		ctx.init.push(update)
 	}

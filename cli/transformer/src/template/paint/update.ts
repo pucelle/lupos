@@ -38,23 +38,14 @@ export abstract class PaintUpdateEmitter extends TemplateBasis {
 	/** Real root nodes and variable-length root fragments. */
 	readonly roots: ts.Identifier[] = []
 
-	/** Physical parts are grouped by static root, in template order. */
-	private bindings: [ts.Expression, ts.Identifier][] = []
-
-	/** Events must surround all other callbacks, including logical leaves. */
+	/** Keep listeners installed until the final leave event. */
 	private listeners: ts.Identifier[] = []
 
-	/** A lone element ref can serve as the physical root's only part. */
-	elementRef?: ts.Identifier
-
-	/** A plain component needs no template if this root has no bindings. */
-	private hasBindings = false
-
 	/** Compiler-only targets determine which bindings belong to direct roots. */
-	private parts: [ts.Identifier, ts.Identifier | null][] = []
+	private parts: [ts.Expression, ts.Identifier | null][] = []
 
 	/** Omit the target for receivers that only need disposal. */
-	addPart(part: ts.Identifier, target: ts.Identifier | null = null) {
+	addPart(part: ts.Expression, target: ts.Identifier | null = null) {
 		this.parts.push([part, target])
 	}
 
@@ -290,50 +281,13 @@ export abstract class PaintUpdateEmitter extends TemplateBasis {
 			this.listeners.push(part)
 		}
 		else {
-			this.bindings.push([part, target])
+			this.addPart(part, target)
 		}
-		this.hasBindings = true
 	}
 
 	/** Place component connection after its own refs, before descendant parts. */
 	addComponent(target: ts.Identifier) {
-		this.bindings.push([this.f.createPropertyAccessExpression(target, '$connectionPart'), target])
-	}
-
-	/** Each root is physically inserted or removed as one unit. */
-	finishRoot(root: ts.Identifier, dynamic = false) {
-		let ref = this.elementRef
-		if (ref && !dynamic && !this.listeners.length && this.bindings.length === 1 && this.bindings[0][1] === root) {
-			this.assign(root, '$rootPart', ref, false)
-			this.addPart(ref)
-		}
-		else if (this.hasBindings) {
-			let f = this.f
-			let parts: ts.Expression[] = []
-			
-			for (let [part, target] of this.bindings) {
-				parts.push(part, f.createNumericLiteral(target === root ? PartPositionType.DirectNode : PartPositionType.Normal))
-			}
-
-			if (dynamic) {
-				let hook = f.createPropertyAccessExpression(root, '$connectionPart')
-				let entry = f.createArrayLiteralExpression([hook, f.createNumericLiteral(PartPositionType.DirectNode)])
-				let check = f.createCallExpression(f.createPropertyAccessExpression(root, 'isComponent'), undefined, [])
-				parts.push(f.createSpreadElement(f.createConditionalExpression(check, undefined, entry, undefined, f.createArrayLiteralExpression())))
-			}
-
-			let args: ts.Expression[] = [root, parts.length ? f.createArrayLiteralExpression(parts) : f.createIdentifier('undefined')]
-			if (this.listeners.length) {
-				args.push(f.createArrayLiteralExpression(this.listeners.slice()))
-			}
-
-			this.addPart(this.construct('PaintRootTemplate', args))
-		}
-
-		this.elementRef = undefined
-		this.bindings.length = 0
-		this.listeners.length = 0
-		this.hasBindings = false
+		this.addPart(this.f.createPropertyAccessExpression(target, '$connectionPart'), target)
 	}
 
 	/** Attach static descendants before any root enters a live scene. */
@@ -369,15 +323,27 @@ export abstract class PaintUpdateEmitter extends TemplateBasis {
 			f.createPropertyAssignment('roots', f.createArrayLiteralExpression(this.roots)),
 		]
 
-		if (this.parts.length) {
+		if (this.listeners.length) {
+			fields.push(f.createPropertyAssignment('listeners', f.createArrayLiteralExpression(this.listeners)))
+		}
+
+		if (this.parts.length || binder && this.listeners.length) {
 			let roots = new Set(this.roots)
 			let parts: ts.Expression[] = []
 
 			for (let [part, target] of this.parts) {
 				let position = !target ? f.createNull()
 					: f.createNumericLiteral(binder || roots.has(target) ? PartPositionType.DirectNode : PartPositionType.Normal)
-				
+
 				parts.push(part, position)
+			}
+
+			if (binder) {
+				let target = f.createIdentifier('$node')
+				let hook = f.createPropertyAccessExpression(target, '$connectionPart')
+				let entry = f.createArrayLiteralExpression([hook, f.createNumericLiteral(PartPositionType.DirectNode)])
+				let check = f.createCallExpression(f.createPropertyAccessExpression(target, 'isComponent'), undefined, [])
+				parts.push(f.createSpreadElement(f.createConditionalExpression(check, undefined, entry, undefined, f.createArrayLiteralExpression())))
 			}
 
 			fields.push(f.createPropertyAssignment('parts', f.createArrayLiteralExpression(parts)))
@@ -426,7 +392,7 @@ export abstract class PaintUpdateEmitter extends TemplateBasis {
 	/** Build the maker initializer or its update closure. */
 	private callback(parameters: string[], statements: ts.Statement[]) {
 		let params = parameters.map(name => this.f.createParameterDeclaration(undefined, undefined, name))
-		
+
 		return this.f.createArrowFunction(
 			undefined, undefined, params, undefined, undefined, this.f.createBlock(statements, true)
 		)

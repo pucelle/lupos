@@ -608,16 +608,15 @@ test('HTML and Paint :props infer their own targets and reserve explicit inputs'
 })
 
 
-test('paint emits positioned effects and listeners for each independent root', () => {
+test('paint emits one list with listeners before refs across all roots', () => {
 	compilePaint([
 		"import {paint, Rect, PaintGroup} from 'lupos.paint'",
 		'export const view = paint`<PaintGroup :ref=${() => {}}><Rect @select=${() => {}} /></PaintGroup><Rect :ref=${() => {}} />`',
 	], (result, read) => {
 		assert.equal(result.status, 0, result.output)
 		let js = read()
-		assert.match(js, /let (\$paint_\d+) = new PaintRefBinding\([\s\S]*?let (\$paint_\d+) = new PaintEventBinding\([\s\S]*?new PaintRootTemplate\(\$paint_\d+, \[\1, 1\], \[\2\]\)/)
-		assert.match(js, /let (\$paint_\d+) = new PaintRefBinding\((\$paint_\d+), \$context\);\s*\2\.\$rootPart = \1;/)
-		assert.equal((js.match(/new PaintRootTemplate\(/g) ?? []).length, 1)
+		assert.match(js, /let (\$paint_\d+) = new PaintRefBinding[\s\S]*?let (\$paint_\d+) = new PaintEventBinding[\s\S]*?let (\$paint_\d+) = new PaintRefBinding[\s\S]*?listeners: \[\2\],[\s\S]*?parts: \[\1, 1, \3, 1\]/)
+		assert.doesNotMatch(js, /PaintRootTemplate|\$rootPart/)
 		assert.doesNotMatch(js, /bindings:|undefined, false/)
 	})
 })
@@ -650,7 +649,7 @@ test('props require no lifecycle parts, including when a reference follows', () 
 		assert.equal(result.status, 0, result.output)
 		let js = read()
 		assert.doesNotMatch(js, /new (?:Paint)?PartDelegator\(/)
-		assert.match(js, /let (\$paint_\d+) = new PaintRefBinding\([\s\S]*?new PaintRootTemplate\(\$paint_\d+, \[\1, 1\]\)/)
+		assert.match(js, /let (\$paint_\d+) = new PaintRefBinding\([\s\S]*?parts: \[\1, 1\]/)
 		assert.match(js, /let (\$binding_\d+) = new RefBinding\([\s\S]*?parts: \[\s*\1,\s*1\s*\]/)
 	})
 })

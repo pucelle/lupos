@@ -241,17 +241,17 @@ export class PartDelegator<B extends DelegatedBinding = DelegatedBinding> implem
 		}
 	}
 
-	/** Forward attachment to the current binding. */
+	/** Connect current attached binding. */
 	protected connectBinding(param: PartCallbackParameterMask | 0) {
 		this.binding!.afterConnectCallback?.(param)
 	}
 
-	/** Preserve any asynchronous leave requested by the binding. */
+	/** Disconnect current attached binding. */
 	protected disconnectBinding(param: PartCallbackParameterMask | 0) {
 		return this.binding!.beforeDisconnectCallback?.(param)
 	}
 
-	/** Call an available update even when the guard is the only argument. */
+	/** Update current attached binding with params. */
 	protected updateBinding(params: any[]) {
 		this.binding!.update?.(...params)
 	}

@@ -142,7 +142,7 @@ export function emitLoop(ctx: PaintTemplateEmitter, node: HTMLNode, parent: ts.I
 		output.push(ctx.call(block, 'updateRenderFn', [method ?? ctx.input(index)]))
 	}
 
-	ctx.addPart(block)
+	ctx.addPart(block, block)
 	ctx.append(parent, block)
 	ctx.updates.push(ctx.call(block, 'updateData', [data]))
 }
@@ -173,7 +173,7 @@ export function emitAwaitContent(ctx: PaintTemplateEmitter, node: HTMLNode, pare
 	}
 
 	let block = ctx.construct('PaintAwaitBlock')
-	ctx.addPart(block)
+	ctx.addPart(block, block)
 	ctx.append(parent, block)
 	
 	let promise = ctx.input(index)

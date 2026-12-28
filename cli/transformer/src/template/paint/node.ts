@@ -48,10 +48,6 @@ export function emitElement(ctx: PaintTemplateEmitter, node: HTMLNode, parent: t
 	}
 
 	ctx.append(parent, target)
-	
-	if (!parent) {
-		ctx.finishRoot(target)
-	}
 }
 
 
@@ -63,7 +59,7 @@ function emitDynamicElement(ctx: PaintTemplateEmitter, node: HTMLNode, parent: t
 	let target = ctx.f.createIdentifier('$node')
 
 	emitAttributes(binder, node, target, info)
-	binder.finishRoot(target, true)
+	binder.roots.push(target)
 
 	let args = [ctx.input(info.index!), ctx.deferred(() => binder.output(true))]
 
@@ -151,6 +147,6 @@ function emitText(ctx: PaintTemplateEmitter, target: ts.Identifier, content: str
 	let indices = parsed.valueIndices?.map(value => value.index) ?? []
 	let start = ctx.reads.length
 	let value = ctx.concatenate(strings, indices, true)
-	
+
 	ctx.assign(target, 'text', value, ctx.reads.length > start, false, start)
 }
