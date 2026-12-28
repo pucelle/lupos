@@ -38,6 +38,9 @@ export abstract class PaintUpdateEmitter extends TemplateBasis {
 	/** Real root nodes and variable-length root fragments. */
 	readonly roots: ts.Identifier[] = []
 
+	/** Static receivers are already in scene preorder. */
+	private bindings: ts.Identifier[] = []
+
 	/** Compiler-only targets determine which bindings belong to direct roots. */
 	private parts: [ts.Identifier, ts.Identifier | null][] = []
 
@@ -265,15 +268,10 @@ export abstract class PaintUpdateEmitter extends TemplateBasis {
 		return id
 	}
 
-	/** The template registers a compiled receiver once all target inputs are available. */
-	constructPart(name: string, target: ts.Identifier, parameters: ts.Expression[], arity: number) {
-		while (parameters.length < arity) {
-			parameters.push(this.f.createIdentifier('undefined'))
-		}
-
-		parameters.push(this.f.createFalse())
+	/** Record template-owned receivers in scene order. */
+	constructPart(name: string, parameters: ts.Expression[]) {
 		let part = this.construct(name, parameters)
-		this.addPart(part, target)
+		this.bindings.push(part)
 
 		return part
 	}
@@ -310,6 +308,10 @@ export abstract class PaintUpdateEmitter extends TemplateBasis {
 		let fields: ts.ObjectLiteralElementLike[] = [
 			f.createPropertyAssignment('roots', f.createArrayLiteralExpression(this.roots)),
 		]
+
+		if (this.bindings.length) {
+			fields.push(f.createPropertyAssignment('bindings', f.createArrayLiteralExpression(this.bindings)))
+		}
 
 		if (this.parts.length) {
 			let roots = new Set(this.roots)

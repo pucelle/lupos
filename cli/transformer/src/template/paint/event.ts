@@ -22,9 +22,10 @@ export function emitEvent(ctx: PaintTemplateEmitter, target: ts.Identifier, attr
 	else {
 		flushEvents(ctx, target, entries)
 		
-		let binding = ctx.constructPart('PaintEventBinding', target, [
+		let binding = ctx.constructPart('PaintEventBinding', [
 			target, name, ctx.f.createIdentifier('$context'), ...options,
-		], 4)
+		])
+		
 		ctx.assign(binding, 'handler', ctx.input(index), true, false, ctx.reads.length - 1)
 	}
 }
@@ -33,8 +34,8 @@ export function emitEvent(ctx: PaintTemplateEmitter, target: ts.Identifier, attr
 /** Flush before bindings that can register listeners and at the end of the element. */
 export function flushEvents(ctx: PaintTemplateEmitter, target: ts.Identifier, entries: ts.Expression[]) {
 	if (entries.length) {
-		ctx.constructPart('PaintEvents', target, [
+		ctx.constructPart('PaintEvents', [
 			target, ctx.f.createIdentifier('$context'), ctx.f.createArrayLiteralExpression(entries.splice(0)),
-		], 3)
+		])
 	}
 }

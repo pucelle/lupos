@@ -169,7 +169,7 @@ function emitReference(ctx: PaintTemplateEmitter, target: ts.Identifier, attr: H
 		args.push(source)
 	}
 
-	let binding = ctx.constructPart('PaintRefBinding', target, args, 3)
+	let binding = ctx.constructPart('PaintRefBinding', args)
 
 	if (source && 'props' in source) {
 		ctx.updates.push(ctx.call(binding, 'setRefValue', [source.props]))
@@ -274,7 +274,7 @@ function emitBinding(
 		}
 
 		parameters.unshift(ctx.f.createIdentifier(internal?.name ?? name))
-		binding = ctx.constructPart('PaintPartDelegator', target, parameters, 4)
+		binding = ctx.constructPart('PaintPartDelegator', parameters)
 		receiver = binding
 	}
 
