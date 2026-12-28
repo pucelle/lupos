@@ -13,9 +13,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div com=\"n1rF\"></div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$com_0, 1]
-        ]
+        parts: [$com_0, 1]
     };
 });
 const $html_1 = /*#__PURE__*/ new HTMLMaker("<!----><div com></div><!---->");
@@ -41,9 +39,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<!----><div com></div><!---->");
         update($values) {
             $block_0.update($values[0]);
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 /*
@@ -68,9 +64,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<!----><div com></div><!---->");
         update($values) {
             $block_0.update($values[0]);
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 /*
@@ -85,9 +79,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<!----><div com></div><!---->");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$com_0, 1]
-        ]
+        parts: [$com_0, 1]
     };
 });
 const $html_4 = /*#__PURE__*/ new HTMLMaker("<div com=\"_aUk\"></div>");
@@ -103,9 +95,7 @@ const $html_4 = /*#__PURE__*/ new HTMLMaker("<div com=\"_aUk\"></div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$com_0, 1]
-        ]
+        parts: [$com_0, 1]
     };
 });
 const $html_5 = /*#__PURE__*/ new HTMLMaker("<div></div>");
@@ -137,9 +127,7 @@ const $html_5 = /*#__PURE__*/ new HTMLMaker("<div></div>");
             $com_0.templateResult = $values[0], trackSetOne($com_0, "templateResult");
             $com_0.templateResults = $values[1], trackSetOne($com_0, "templateResults");
         },
-        parts: [
-            [$com_0, 1]
-        ]
+        parts: [$com_0, 1]
     };
 });
 export class TestProperty extends Component {

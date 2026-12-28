@@ -12,9 +12,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div com=\"hTCJ\"></div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$com_0, 1]
-        ]
+        parts: [$com_0, 1]
     };
 });
 class Com extends Component {

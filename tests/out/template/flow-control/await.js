@@ -17,9 +17,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<!----><!--hD_p-->");
         update($values) {
             $block_0.update($values[0], $values);
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 const $html_1 = /*#__PURE__*/ new HTMLMaker("Pending Content");
@@ -50,9 +48,7 @@ const $html_2 = /*#__PURE__*/ new HTMLMaker("<!----><!--w8EX-->");
         update($values) {
             $block_0.update($values[0], $values);
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 /*
@@ -82,9 +78,7 @@ const $html_4 = /*#__PURE__*/ new HTMLMaker("<!----><!--7Ydq-->");
         update($values) {
             $block_0.update($values[0], $values);
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 /*

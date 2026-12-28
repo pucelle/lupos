@@ -17,9 +17,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$binding_0, 1]
-        ]
+        parts: [$binding_0, 1]
     };
 });
 export class TestIgnoringStringIndex extends Component {

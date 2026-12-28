@@ -1,4 +1,4 @@
-import {disconnectParts, getTemplatePartParameter, Part, PartCallbackParameterMask, PartConnectedState, TemplatePart} from '../part'
+import {FlatTemplateParts, getTemplatePartParameter, PartPositionType, Part, PartCallbackParameterMask, PartConnectedState, TemplatePart} from '../part'
 import type {CompiledTemplateResult} from './template-result-compiled'
 
 
@@ -12,7 +12,7 @@ export abstract class Template<M, C = unknown> implements Part {
 	readonly context: C
 
 	/** The single ordered list produced by the host compiler. */
-	protected readonly parts?: readonly TemplatePart[]
+	protected readonly parts?: FlatTemplateParts
 
 	/** A cached instance may reconnect before the previous leave settles. */
 	protected connectedState: PartConnectedState = PartConnectedState.Disconnected
@@ -20,15 +20,71 @@ export abstract class Template<M, C = unknown> implements Part {
 	/** Only the latest leave may complete the current connection. */
 	private pendingDisconnect?: Promise<void>
 
-	constructor(maker: M, context: C, parts?: readonly TemplatePart[]) {
+	constructor(maker: M, context: C, parts?: FlatTemplateParts) {
 		this.parts = parts
 		this.maker = maker
 		this.context = context
 	}
 
-	/** Hosts can defer element-bound receivers to the individual attachment signal. */
-	protected get lifecycleParts(): Iterable<TemplatePart> | undefined {
-		return this.parts
+	/** Reconnect positioned parts, stopping if a callback disconnects their owner. */
+	static connectParts(
+		parts: FlatTemplateParts,
+		param: PartCallbackParameterMask | 0,
+		owner?: Template<unknown>
+	) {
+		for (let i = 0; i < parts.length; i += 2) {
+			if (owner && owner.connectedState !== PartConnectedState.Connected) {
+				break
+			}
+
+			let position = parts[i + 1] as PartPositionType | null
+			if (position !== null) {
+				let part = parts[i] as Part
+				part.afterConnectCallback(getTemplatePartParameter(param, position))
+			}
+		}
+	}
+
+	/** Release compiled parts or a live subtree, waiting only for asynchronous leaves. */
+	static disconnectParts(
+		parts: FlatTemplateParts | IterableIterator<TemplatePart>,
+		param: PartCallbackParameterMask | 0
+	): Promise<void> | void {
+		let pending: Promise<void>[] | undefined
+
+		if ('next' in parts) {
+			for (let entry of parts) {
+				pending = Template.disconnectPart(entry[0], entry[1], param, pending)
+			}
+		}
+		else {
+			for (let i = 0; i < parts.length; i += 2) {
+				let part = parts[i] as TemplatePart[0]
+				let position = parts[i + 1] as TemplatePart[1]
+				pending = Template.disconnectPart(part, position, param, pending)
+			}
+		}
+
+		if (pending) {
+			return Promise.all(pending).then(() => {})
+		}
+	}
+
+	/** A null position reserves permanent cleanup for the owner. */
+	private static disconnectPart(
+		part: TemplatePart[0],
+		position: TemplatePart[1],
+		param: PartCallbackParameterMask | 0,
+		pending: Promise<void>[] | undefined
+	) {
+		if (position !== null) {
+			let promise = (part as Part).beforeDisconnectCallback(getTemplatePartParameter(param, position))
+			if (promise) {
+				(pending ??= []).push(promise)
+			}
+		}
+
+		return pending
 	}
 
 	/** Reconnect retained receivers once, cancelling ownership of any pending leave. */
@@ -40,20 +96,13 @@ export abstract class Template<M, C = unknown> implements Part {
 		this.pendingDisconnect = undefined
 		this.connectedState = PartConnectedState.Connected
 
-		let parts = this.lifecycleParts
+		let parts = this.parts
 		if (!parts) {
 			return
 		}
 
 		try {
-			for (let entry of parts) {
-				if (this.connectedState !== PartConnectedState.Connected) {
-					break
-				}
-				if (entry[1] !== null) {
-					entry[0].afterConnectCallback(getTemplatePartParameter(param, entry[1]))
-				}
-			}
+			Template.connectParts(parts, param, this)
 		}
 		catch (error) {
 			this.connectedState = PartConnectedState.Disconnected
@@ -67,8 +116,7 @@ export abstract class Template<M, C = unknown> implements Part {
 			return
 		}
 
-		let parts = this.lifecycleParts
-		let pending = parts && disconnectParts(parts, param)
+		let pending = this.parts && Template.disconnectParts(this.parts, param)
 		if (this.connectedState === PartConnectedState.Disconnecting) {
 			return pending
 		}

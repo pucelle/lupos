@@ -17,9 +17,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<!----><!--VZKh-->");
         update($values) {
             $block_0.update($values[0], $values[1]);
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 const $html_1 = /*#__PURE__*/ new HTMLMaker("Keyed Content");

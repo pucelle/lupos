@@ -13,15 +13,42 @@ class Instance extends Template<string> {
 
 
 describe('Shared template runtime', () => {
+	test('live disconnects finish each callback before advancing and wait for all leaves', async () => {
+		let left = Promise.withResolvers<void>()
+		let right = Promise.withResolvers<void>()
+		let first = {afterConnectCallback: vi.fn(), beforeDisconnectCallback: vi.fn(() => left.promise)}
+		let second = {afterConnectCallback: vi.fn(), beforeDisconnectCallback: vi.fn(() => right.promise)}
+		let cleanup = {dispose: vi.fn()}
+
+		/** Paint can stop traversal after a callback changes the scene. */
+		function* parts() {
+			yield [first, PartPositionType.DirectChildNode] as const
+			expect(first.beforeDisconnectCallback).toHaveBeenCalledWith(DIRECT_PART_CHANGE)
+			yield [cleanup, null] as const
+			yield [second, PartPositionType.Normal] as const
+		}
+
+		let complete = vi.fn()
+		let pending = Template.disconnectParts(parts(), DIRECT_PART_CHANGE)!.then(complete)
+		expect(second.beforeDisconnectCallback).toHaveBeenCalledWith(PartCallbackParameterMask.FromOwnStateChange)
+		expect(cleanup.dispose).not.toHaveBeenCalled()
+		left.resolve()
+		await Promise.resolve()
+		expect(complete).not.toHaveBeenCalled()
+		right.resolve()
+		await pending
+		expect(complete).toHaveBeenCalledOnce()
+	})
+
 	test('a stale leave cannot disconnect a restored template or visit cleanup-only entries', async () => {
 		let leave = Promise.withResolvers<void>()
 		let root = {afterConnectCallback: vi.fn(), beforeDisconnectCallback: vi.fn().mockReturnValueOnce(leave.promise)}
 		let nested = {afterConnectCallback: vi.fn(), beforeDisconnectCallback: vi.fn()}
 		let cleanup = {dispose: vi.fn()}
 		let instance = new Instance('test', null, [
-			[root, PartPositionType.DirectChildNode],
-			[cleanup, null],
-			[nested, PartPositionType.Normal],
+			root, PartPositionType.DirectChildNode,
+			cleanup, null,
+			nested, PartPositionType.Normal,
 		])
 
 		instance.afterConnectCallback(DIRECT_PART_CHANGE)
@@ -38,12 +65,27 @@ describe('Shared template runtime', () => {
 		expect(cleanup.dispose).not.toHaveBeenCalled()
 	})
 
+	test('stops a flat connection when a receiver disconnects its template', () => {
+		let first = {afterConnectCallback: vi.fn(), beforeDisconnectCallback: vi.fn()}
+		let next = {afterConnectCallback: vi.fn(), beforeDisconnectCallback: vi.fn()}
+		let instance = new Instance('test', null, [
+			first, PartPositionType.DirectChildNode,
+			next, PartPositionType.Normal,
+		])
+
+		first.afterConnectCallback.mockImplementationOnce(() => instance.beforeDisconnectCallback(0))
+		instance.afterConnectCallback(0)
+		expect(next.afterConnectCallback).not.toHaveBeenCalled()
+		instance.afterConnectCallback(0)
+		expect(next.afterConnectCallback).toHaveBeenCalledOnce()
+	})
+
 	test('a failed connection can retry the same retained template', () => {
 		let part = {
 			afterConnectCallback: vi.fn().mockImplementationOnce(() => { throw new Error('failed connection') }),
 			beforeDisconnectCallback: vi.fn(),
 		}
-		let instance = new Instance('test', null, [[part, PartPositionType.Normal]])
+		let instance = new Instance('test', null, [part, PartPositionType.Normal])
 
 		expect(() => instance.afterConnectCallback(0)).toThrow('failed connection')
 		instance.afterConnectCallback(0)

@@ -620,6 +620,21 @@ test('paint emits one flat binding list in scene order, including nested targets
 })
 
 
+test('paint emits alternating receivers and positions for structural and disposal-only parts', () => {
+	compilePaint([
+		"import {paint, Rect} from 'lupos.paint'",
+		'export function view(active: boolean) {',
+		' return paint`<lu:if ${active} cache><Rect /></lu:if>`',
+		'}',
+	], (result, read) => {
+		assert.equal(result.status, 0, result.output)
+		let js = read()
+		assert.match(js, /parts: \[\$paint_\d+, 1, \$paint_\d+, null\]/)
+		assert.doesNotMatch(js, /parts: \[\s*\[/)
+	})
+})
+
+
 test('props require no lifecycle parts, including when a reference follows', () => {
 	compilePaint([
 		"import {paint, Rect} from 'lupos.paint'",
@@ -633,7 +648,7 @@ test('props require no lifecycle parts, including when a reference follows', () 
 		let js = read()
 		assert.doesNotMatch(js, /new (?:Paint)?PartDelegator\(/)
 		assert.match(js, /let (\$paint_\d+) = new PaintRefBinding\([\s\S]*?bindings: \[\1\]/)
-		assert.match(js, /let (\$binding_\d+) = new RefBinding\([\s\S]*?parts: \[\s*\[\1, 1\]\s*\]/)
+		assert.match(js, /let (\$binding_\d+) = new RefBinding\([\s\S]*?parts: \[\s*\1,\s*1\s*\]/)
 	})
 })
 

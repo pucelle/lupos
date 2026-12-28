@@ -34,10 +34,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<input /><div com=\"hTPe\"></div><d
             $block_0.update($values[3]);
             $binding_2.update($values[2]);
         },
-        parts: [
-            [$com_0, 1],
-            [$slot_0, 1]
-        ]
+        parts: [$com_0, 1, $slot_0, 1]
     };
 });
 /** Public input for the component bag. */

@@ -16,9 +16,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<!----><!--j40t-->");
         update($values) {
             $slot_0.update($values[0]);
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 const $html_1 = /*#__PURE__*/ new HTMLMaker("If Content");
@@ -49,9 +47,7 @@ const $html_2 = /*#__PURE__*/ new HTMLMaker("<!----><!--ha84-->");
         update($values) {
             $block_0.update($values[0]);
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 /*
@@ -80,9 +76,7 @@ const $html_4 = /*#__PURE__*/ new HTMLMaker("<!----><!--lbpi-->");
         update($values) {
             $slot_0.update($values[0]);
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 const $html_5 = /*#__PURE__*/ new HTMLMaker(" ");
@@ -119,9 +113,7 @@ const $html_6 = /*#__PURE__*/ new HTMLMaker("<!----><!--_Nxy-->");
         update($values) {
             $slot_0.update($values[0]);
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 /*
@@ -161,9 +153,7 @@ const $html_9 = /*#__PURE__*/ new HTMLMaker("<!----><!--ygL5-->");
         update($values) {
             $slot_0.update($values[0]);
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 /*
@@ -225,9 +215,7 @@ const $html_14 = /*#__PURE__*/ new HTMLMaker("<!----><!--5Y1Z-->");
         update($values) {
             $slot_0.update($values[0]);
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 const $html_15 = /*#__PURE__*/ new HTMLMaker("<!----><!--bfai-->");
@@ -246,9 +234,7 @@ const $html_15 = /*#__PURE__*/ new HTMLMaker("<!----><!--bfai-->");
         update($values) {
             $slot_0.update($values[0]);
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 /*
@@ -305,9 +291,7 @@ const $html_18 = /*#__PURE__*/ new HTMLMaker("<!----><!--b31u-->");
         update($values) {
             $slot_0.update($values[0]);
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 const $html_19 = /*#__PURE__*/ new HTMLMaker("<div>Content 1</div><div>Content 2</div>");
@@ -340,9 +324,7 @@ const $html_20 = /*#__PURE__*/ new HTMLMaker("<!----><!--dLo8-->");
         update($values) {
             $slot_0.update($values[0]);
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 /*
@@ -380,9 +362,7 @@ const $html_22 = /*#__PURE__*/ new HTMLMaker("<!----><!--mFz0-->");
         update($values) {
             $slot_0.update($values[0]);
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 const $html_23 = /*#__PURE__*/ new HTMLMaker("<span> </span><!--CuG1-->");
@@ -404,9 +384,7 @@ const $html_23 = /*#__PURE__*/ new HTMLMaker("<span> </span><!--CuG1-->");
         update($values) {
             $slot_0.update($values[0]);
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 const $html_24 = /*#__PURE__*/ new HTMLMaker("Content");
@@ -436,9 +414,7 @@ const $html_25 = /*#__PURE__*/ new HTMLMaker("<!----><!--sKlR-->");
         update($values) {
             $slot_0.update($values[0]);
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 const $html_26 = /*#__PURE__*/ new HTMLMaker("<span> </span><!--kUQN-->");
@@ -460,9 +436,7 @@ const $html_26 = /*#__PURE__*/ new HTMLMaker("<span> </span><!--kUQN-->");
         update($values) {
             $slot_0.update($values[0]);
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 /*
@@ -492,9 +466,7 @@ const $html_28 = /*#__PURE__*/ new HTMLMaker("<!----><!--0Q5r-->");
         update($values) {
             $slot_0.update($values[0]);
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 const $html_29 = /*#__PURE__*/ new HTMLMaker("<span> </span> ");
@@ -537,9 +509,7 @@ const $html_30 = /*#__PURE__*/ new HTMLMaker("<!----><!--o5su-->");
         update($values) {
             $slot_0.update($values[0]);
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 const $html_31 = /*#__PURE__*/ new HTMLMaker("Installed");

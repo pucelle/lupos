@@ -1,7 +1,7 @@
 import {describe, expect, test, vi} from 'vitest'
 import {
-	DIRECT_PART_CHANGE, disconnectParts, PartCallbackParameterMask, PartDelegator, PartPositionType,
-	TransitionBindingBase,
+	DIRECT_PART_CHANGE, PartCallbackParameterMask, PartDelegator, PartPositionType,
+	Template, TransitionBindingBase,
 } from '../../web/src'
 
 
@@ -117,10 +117,10 @@ describe('Shared transition parts', () => {
 			part.update(1)
 			part.afterConnectCallback(0)
 		}
-		let wait = disconnectParts([
-			[parent, PartPositionType.DirectChildNode],
-			[child, PartPositionType.Normal],
-			[global, PartPositionType.Normal],
+		let wait = Template.disconnectParts([
+			parent, PartPositionType.DirectChildNode,
+			child, PartPositionType.Normal,
+			global, PartPositionType.Normal,
 		], DIRECT_PART_CHANGE)
 		expect(parent.transition.leave).toHaveBeenCalledOnce()
 		expect(global.transition.leave).toHaveBeenCalledOnce()

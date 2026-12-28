@@ -16,9 +16,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div><!--joLB--></div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$slot_0, 0]
-        ]
+        parts: [$slot_0, 0]
     };
 });
 const $html_1 = /*#__PURE__*/ new HTMLMaker("<div></div>");
@@ -50,9 +48,7 @@ const $html_2 = /*#__PURE__*/ new HTMLMaker("<div><!--dwvg--></div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$slot_0, 0]
-        ]
+        parts: [$slot_0, 0]
     };
 });
 /*
@@ -89,9 +85,7 @@ const $html_4 = /*#__PURE__*/ new HTMLMaker("<div><!--n8xt--></div>");
                 $latest_0 = $values[0];
             }
         },
-        parts: [
-            [$slot_0, 0]
-        ]
+        parts: [$slot_0, 0]
     };
 });
 /*
@@ -124,9 +118,7 @@ const $html_6 = /*#__PURE__*/ new HTMLMaker("<div> 1 <!--hIgz--> 1</div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$slot_0, 0]
-        ]
+        parts: [$slot_0, 0]
     };
 });
 /*
@@ -161,10 +153,7 @@ const $html_8 = /*#__PURE__*/ new HTMLMaker("<div><!--7RfW--><!--kUL0--></div>")
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$slot_0, 0],
-            [$slot_1, 0]
-        ]
+        parts: [$slot_0, 0, $slot_1, 0]
     };
 });
 /*
@@ -213,10 +202,7 @@ const $html_11 = /*#__PURE__*/ new HTMLMaker("<!----><!--DO7b--><!--U_75-->");
         update($values) {
             $slot_0.update($values[0]);
         },
-        parts: [
-            [$slot_0, 1],
-            [$slot_1, 1]
-        ]
+        parts: [$slot_0, 1, $slot_1, 1]
     };
 });
 /*

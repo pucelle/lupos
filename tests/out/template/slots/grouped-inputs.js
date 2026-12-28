@@ -30,9 +30,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div com=\"4htH\"></div>");
                 trackSetOne($com_0, "offset");
             }
         },
-        parts: [
-            [$com_0, 1]
-        ]
+        parts: [$com_0, 1]
     };
 });
 /*
@@ -64,9 +62,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div com=\"4htH\"></div>");
                 trackSetOne($com_0, "height");
             }
         },
-        parts: [
-            [$com_0, 1]
-        ]
+        parts: [$com_0, 1]
     };
 });
 const $html_2 = /*#__PURE__*/ new HTMLMaker("<!----><div com></div><!---->");
@@ -103,9 +99,7 @@ const $html_2 = /*#__PURE__*/ new HTMLMaker("<!----><div com></div><!---->");
                 trackSetOne($com_0, "height");
             }
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 /** A component with adjacent ordinary fields and two kinds of setter. */

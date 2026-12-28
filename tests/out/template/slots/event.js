@@ -13,9 +13,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div com=\"Qd-d\"></div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$com_0, 1]
-        ]
+        parts: [$com_0, 1]
     };
 });
 /*
@@ -30,9 +28,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div com=\"Qd-d\"></div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$com_0, 1]
-        ]
+        parts: [$com_0, 1]
     };
 });
 const $html_2 = /*#__PURE__*/ new HTMLMaker("<div com=\"RfgV\"></div>");
@@ -48,9 +44,7 @@ const $html_2 = /*#__PURE__*/ new HTMLMaker("<div com=\"RfgV\"></div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$com_0, 1]
-        ]
+        parts: [$com_0, 1]
     };
 });
 const $html_3 = /*#__PURE__*/ new HTMLMaker("<!----><div com></div><!---->");
@@ -76,9 +70,7 @@ const $html_3 = /*#__PURE__*/ new HTMLMaker("<!----><div com></div><!---->");
         update($values) {
             $block_0.update($values[0]);
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 /*
@@ -103,9 +95,7 @@ const $html_3 = /*#__PURE__*/ new HTMLMaker("<!----><div com></div><!---->");
         update($values) {
             $block_0.update($values[0]);
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 /*
@@ -120,9 +110,7 @@ const $html_3 = /*#__PURE__*/ new HTMLMaker("<!----><div com></div><!---->");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$com_0, 1]
-        ]
+        parts: [$com_0, 1]
     };
 });
 const $html_6 = /*#__PURE__*/ new HTMLMaker("<div></div>");
@@ -137,9 +125,7 @@ const $html_6 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$binding_0, 1]
-        ]
+        parts: [$binding_0, 1]
     };
 });
 const $modifiers_1 = /*#__PURE__*/ $eventModifiers("prevent");
@@ -161,9 +147,7 @@ const $html_7 = /*#__PURE__*/ new HTMLMaker("<button></button>");
         update($values) {
             $latest_0 = $values[0];
         },
-        parts: [
-            [$binding_0, 1]
-        ]
+        parts: [$binding_0, 1]
     };
 });
 /*
@@ -179,10 +163,7 @@ const $html_7 = /*#__PURE__*/ new HTMLMaker("<button></button>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$binding_0, 1],
-            [$com_0, 1]
-        ]
+        parts: [$binding_0, 1, $com_0, 1]
     };
 });
 /*
@@ -206,9 +187,7 @@ const $html_7 = /*#__PURE__*/ new HTMLMaker("<button></button>");
         update($values) {
             $block_0.update($values[0]);
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 const $modifiers_2 = /*#__PURE__*/ $eventModifiers("prevent");
@@ -223,9 +202,7 @@ const $modifiers_2 = /*#__PURE__*/ $eventModifiers("prevent");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$binding_0, 1]
-        ]
+        parts: [$binding_0, 1]
     };
 });
 /*
@@ -245,9 +222,7 @@ const $modifiers_2 = /*#__PURE__*/ $eventModifiers("prevent");
         update($values) {
             $latest_0 = $values[0];
         },
-        parts: [
-            [$binding_0, 1]
-        ]
+        parts: [$binding_0, 1]
     };
 });
 /*
@@ -261,9 +236,7 @@ const $modifiers_2 = /*#__PURE__*/ $eventModifiers("prevent");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$binding_0, 1]
-        ]
+        parts: [$binding_0, 1]
     };
 });
 /*
@@ -277,9 +250,7 @@ const $modifiers_2 = /*#__PURE__*/ $eventModifiers("prevent");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$binding_0, 1]
-        ]
+        parts: [$binding_0, 1]
     };
 });
 /*
@@ -297,9 +268,7 @@ const $modifiers_2 = /*#__PURE__*/ $eventModifiers("prevent");
         update($values) {
             $latest_0 = $values[0];
         },
-        parts: [
-            [$binding_0, 1]
-        ]
+        parts: [$binding_0, 1]
     };
 });
 const $html_15 = /*#__PURE__*/ new HTMLMaker("<div><!--vLqE--></div>");
@@ -328,10 +297,7 @@ const $html_15 = /*#__PURE__*/ new HTMLMaker("<div><!--vLqE--></div>");
                 $latest_1 = $values[1];
             }
         },
-        parts: [
-            [$binding_0, 1],
-            [$slot_0, 0]
-        ]
+        parts: [$binding_0, 1, $slot_0, 0]
     };
 });
 /*
@@ -345,9 +311,7 @@ const $html_15 = /*#__PURE__*/ new HTMLMaker("<div><!--vLqE--></div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$binding_0, 1]
-        ]
+        parts: [$binding_0, 1]
     };
 });
 /*
@@ -367,9 +331,7 @@ const $html_15 = /*#__PURE__*/ new HTMLMaker("<div><!--vLqE--></div>");
         update($values) {
             $latest_0 = $values[0];
         },
-        parts: [
-            [$binding_0, 1]
-        ]
+        parts: [$binding_0, 1]
     };
 });
 /*
@@ -393,11 +355,7 @@ const $html_15 = /*#__PURE__*/ new HTMLMaker("<div><!--vLqE--></div>");
                 $latest_0 = $values[0];
             }
         },
-        parts: [
-            [$binding_0, 1],
-            [$binding_1, 1],
-            [$delegator_0, 1]
-        ]
+        parts: [$binding_0, 1, $binding_1, 1, $delegator_0, 1]
     };
 });
 export class TestEvent extends Component {

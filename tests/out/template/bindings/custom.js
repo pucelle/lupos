@@ -13,9 +13,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$binding_0, 1]
-        ]
+        parts: [$binding_0, 1]
     };
 });
 /*
@@ -30,9 +28,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$delegator_0, 1]
-        ]
+        parts: [$delegator_0, 1]
     };
 });
 /*
@@ -49,9 +45,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
         update($values) {
             $binding_0.update($values[0], $values[1]);
         },
-        parts: [
-            [$binding_0, 1]
-        ]
+        parts: [$binding_0, 1]
     };
 });
 export class TestCustomBinding extends Component {

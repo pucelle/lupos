@@ -25,9 +25,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("");
     return {
         el: $locator.el,
         position: new SlotPosition(0, $node_0),
-        parts: [
-            [$binding_0, 2]
-        ]
+        parts: [$binding_0, 2]
     };
 });
 /*
@@ -77,9 +75,7 @@ const $html_4 = /*#__PURE__*/ new HTMLMaker("<div><!--N16i--></div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_1),
-        parts: [
-            [$slot_0, 0]
-        ]
+        parts: [$slot_0, 0]
     };
 });
 const $html_5 = /*#__PURE__*/ new HTMLMaker("<div></div>");

@@ -15,10 +15,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div com=\"JR86\"></div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$binding_0, 1],
-            [$com_0, 1]
-        ]
+        parts: [$binding_0, 1, $com_0, 1]
     };
 });
 /** The component emitter shares a name with a native DOM event. */

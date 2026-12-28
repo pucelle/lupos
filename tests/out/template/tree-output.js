@@ -52,9 +52,7 @@ export class TestTemplateOutput extends Component {
             return {
                 el: $locator.el,
                 position: new SlotPosition(1, $node_0),
-                parts: [
-                    [$com_0, 1]
-                ]
+                parts: [$com_0, 1]
             };
         });
         class ChildClass extends Component {
@@ -74,9 +72,7 @@ export class TestTemplateOutput extends Component {
             return {
                 el: $locator.el,
                 position: new SlotPosition(1, $node_0),
-                parts: [
-                    [$com_0, 1]
-                ]
+                parts: [$com_0, 1]
             };
         });
         class ChildClass extends Component {

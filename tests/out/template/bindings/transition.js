@@ -19,9 +19,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
                 $latest_0 = $values[0];
             }
         },
-        parts: [
-            [$binding_0, 1]
-        ]
+        parts: [$binding_0, 1]
     };
 });
 /*
@@ -36,9 +34,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$binding_0, 1]
-        ]
+        parts: [$binding_0, 1]
     };
 });
 /*
@@ -60,9 +56,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
                 $latest_1 = $values[1];
             }
         },
-        parts: [
-            [$delegator_0, 1]
-        ]
+        parts: [$delegator_0, 1]
     };
 });
 /*
@@ -83,9 +77,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
                 $latest_0 = $values[0];
             }
         },
-        parts: [
-            [$delegator_0, 1]
-        ]
+        parts: [$delegator_0, 1]
     };
 });
 export class TestTransitionBinding extends Component {

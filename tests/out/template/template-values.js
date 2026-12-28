@@ -95,9 +95,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$binding_0, 1]
-        ]
+        parts: [$binding_0, 1]
     };
 });
 /*
@@ -111,9 +109,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$binding_0, 1]
-        ]
+        parts: [$binding_0, 1]
     };
 });
 /*
@@ -127,9 +123,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$binding_0, 1]
-        ]
+        parts: [$binding_0, 1]
     };
 });
 /*
@@ -143,9 +137,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$binding_0, 1]
-        ]
+        parts: [$binding_0, 1]
     };
 });
 /*
@@ -206,9 +198,7 @@ const $html_11 = /*#__PURE__*/ new HTMLMaker("<!----><!--gSS--->");
         update($values) {
             $slot_0.update($values[0]);
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 /*

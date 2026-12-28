@@ -515,7 +515,9 @@ export class TreeOutputHandler {
 		let factory = transformContext.factory
 		parts.sort((a, b) => a.node === b.node ? a.type - b.type : 0)
 
-		return factory.createArrayLiteralExpression(parts.map(part => {
+		let entries: ts.Expression[] = []
+		
+		for (let part of parts) {
 			let value: ts.Expression = factory.createIdentifier(part.name)
 
 			if (part.children) {
@@ -530,8 +532,10 @@ export class TreeOutputHandler {
 				])
 			}
 
-			return factory.createArrayLiteralExpression([value, factory.createNumericLiteral(part.position)])
-		}), true)
+			entries.push(value, factory.createNumericLiteral(part.position))
+		}
+
+		return factory.createArrayLiteralExpression(entries)
 	}
 
 	/** Output parameters `(?$values)` of update function. */

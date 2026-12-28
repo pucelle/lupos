@@ -18,9 +18,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<!----><div com></div><!---->");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 const $html_1 = /*#__PURE__*/ new HTMLMaker("<!----><div com><!--iuQD-->Content</div><!---->");
@@ -45,9 +43,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<!----><div com><!--iuQD-->Content<
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 const $html_2 = /*#__PURE__*/ new HTMLMaker("<!----><div com><!--tS6D--><div></div></div><!---->");
@@ -77,9 +73,7 @@ const $html_2 = /*#__PURE__*/ new HTMLMaker("<!----><div com><!--tS6D--><div></d
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 /*
@@ -102,9 +96,7 @@ const $html_2 = /*#__PURE__*/ new HTMLMaker("<!----><div com><!--tS6D--><div></d
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 /*
@@ -133,9 +125,7 @@ const $html_2 = /*#__PURE__*/ new HTMLMaker("<!----><div com><!--tS6D--><div></d
                 trackSetOne($com_0, "comProp");
             }
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 export class TestDynamicComponent extends Component {

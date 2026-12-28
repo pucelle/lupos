@@ -315,12 +315,14 @@ export abstract class PaintUpdateEmitter extends TemplateBasis {
 
 		if (this.parts.length) {
 			let roots = new Set(this.roots)
-			
-			let parts = this.parts.map(([part, target]) => {
+			let parts: ts.Expression[] = []
+
+			for (let [part, target] of this.parts) {
 				let position = !target ? f.createNull()
 					: f.createNumericLiteral(binder || roots.has(target) ? PartPositionType.DirectNode : PartPositionType.Normal)
-				return f.createArrayLiteralExpression([part, position])
-			})
+				
+				parts.push(part, position)
+			}
 
 			fields.push(f.createPropertyAssignment('parts', f.createArrayLiteralExpression(parts)))
 		}

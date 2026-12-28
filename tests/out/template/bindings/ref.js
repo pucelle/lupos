@@ -16,9 +16,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<div></div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$binding_0, 1]
-        ]
+        parts: [$binding_0, 1]
     };
 });
 const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"wW6t\"></div>");
@@ -38,10 +36,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"wW6t\"></div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$binding_0, 1],
-            [$com_0, 1]
-        ]
+        parts: [$binding_0, 1, $com_0, 1]
     };
 });
 /*
@@ -60,10 +55,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"wW6t\"></div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$binding_0, 1],
-            [$com_0, 1]
-        ]
+        parts: [$binding_0, 1, $com_0, 1]
     };
 });
 /*
@@ -82,10 +74,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"wW6t\"></div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$binding_0, 1],
-            [$com_0, 1]
-        ]
+        parts: [$binding_0, 1, $com_0, 1]
     };
 });
 /*
@@ -107,10 +96,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"wW6t\"></div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$binding_1, 1],
-            [$com_0, 1]
-        ]
+        parts: [$binding_1, 1, $com_0, 1]
     };
 });
 /*
@@ -125,9 +111,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"wW6t\"></div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$binding_0, 1]
-        ]
+        parts: [$binding_0, 1]
     };
 });
 /*
@@ -142,9 +126,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"wW6t\"></div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$binding_0, 1]
-        ]
+        parts: [$binding_0, 1]
     };
 });
 /*
@@ -163,9 +145,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"wW6t\"></div>");
         update($values) {
             $latest_0 = $values[0];
         },
-        parts: [
-            [$binding_0, 1]
-        ]
+        parts: [$binding_0, 1]
     };
 });
 /*
@@ -184,10 +164,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"wW6t\"></div>");
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [
-            [$binding_1, 1],
-            [$com_0, 1]
-        ]
+        parts: [$binding_1, 1, $com_0, 1]
     };
 });
 /*
@@ -216,11 +193,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"wW6t\"></div>");
                 $latest_0 = $values[0];
             }
         },
-        parts: [
-            [$binding_0, 1],
-            [$com_0, 1],
-            [$delegator_0, 1]
-        ]
+        parts: [$binding_0, 1, $com_0, 1, $delegator_0, 1]
     };
 });
 /*
@@ -237,9 +210,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"wW6t\"></div>");
         update($values) {
             $binding_0.update($values[0]);
         },
-        parts: [
-            [$binding_0, 1]
-        ]
+        parts: [$binding_0, 1]
     };
 });
 /*
@@ -262,9 +233,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"wW6t\"></div>");
         update($values) {
             $latest_0 = $values[0];
         },
-        parts: [
-            [$binding_0, 1]
-        ]
+        parts: [$binding_0, 1]
     };
 });
 export class TestRefBinding extends Component {

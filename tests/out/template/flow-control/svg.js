@@ -25,10 +25,7 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<svg><!--p2SN--></svg>");
         update($values) {
             $block_0.updateData($values[0]);
         },
-        parts: [
-            [$slot_0, 0],
-            [$block_0, 0]
-        ]
+        parts: [$slot_0, 0, $block_0, 0]
     };
 });
 const $html_1 = /*#__PURE__*/ new HTMLMaker("<svg><line data-case=\"for\"></line></svg>", true);
@@ -71,9 +68,7 @@ const $html_2 = /*#__PURE__*/ new HTMLMaker("<svg><!--vK8W--></svg>");
         update($values) {
             $slot_0.update($values[0]);
         },
-        parts: [
-            [$slot_0, 0]
-        ]
+        parts: [$slot_0, 0]
     };
 });
 const $html_3 = /*#__PURE__*/ new HTMLMaker("<svg><line data-case=\"if\"></line></svg>", true);
@@ -140,9 +135,7 @@ const $html_6 = /*#__PURE__*/ new HTMLMaker("<svg><!--ARym--></svg>");
         update($values) {
             $block_0.update($values[0]);
         },
-        parts: [
-            [$slot_0, 0]
-        ]
+        parts: [$slot_0, 0]
     };
 });
 const $html_7 = /*#__PURE__*/ new HTMLMaker("<svg><line data-case=\"cached-if\"></line></svg>", true);
@@ -193,9 +186,7 @@ const $html_9 = /*#__PURE__*/ new HTMLMaker("<svg><!--uPi_--></svg>");
         update($values) {
             $slot_0.update($values[0]);
         },
-        parts: [
-            [$slot_0, 0]
-        ]
+        parts: [$slot_0, 0]
     };
 });
 const $html_10 = /*#__PURE__*/ new HTMLMaker("<svg><line data-case=\"case\"></line></svg>", true);
@@ -247,9 +238,7 @@ const $html_12 = /*#__PURE__*/ new HTMLMaker("<svg><!--S_Dh--></svg>");
         update($values) {
             $block_0.update($values[0]);
         },
-        parts: [
-            [$slot_0, 0]
-        ]
+        parts: [$slot_0, 0]
     };
 });
 const $html_13 = /*#__PURE__*/ new HTMLMaker("<svg><line data-case=\"cached-case\"></line></svg>", true);
@@ -306,10 +295,7 @@ const $html_15 = /*#__PURE__*/ new HTMLMaker("<svg><!--5q6z--><!--Rs1t--></svg>"
             $block_0.update($values[0], $values[1]);
             $block_1.update($values[2]);
         },
-        parts: [
-            [$slot_0, 0],
-            [$slot_1, 0]
-        ]
+        parts: [$slot_0, 0, $slot_1, 0]
     };
 });
 const $html_16 = /*#__PURE__*/ new HTMLMaker("<svg><line data-case=\"keyed\"></line></svg>", true);
@@ -361,9 +347,7 @@ const $html_18 = /*#__PURE__*/ new HTMLMaker("<svg><!--3x4v--></svg>");
         update($values) {
             $block_0.update($values[0], $values);
         },
-        parts: [
-            [$slot_0, 0]
-        ]
+        parts: [$slot_0, 0]
     };
 });
 const $html_19 = /*#__PURE__*/ new HTMLMaker("<svg><line data-case=\"await\"></line></svg>", true);
@@ -406,10 +390,7 @@ const $html_20 = /*#__PURE__*/ new HTMLMaker("<svg><!--saoU--></svg>");
         update($values) {
             $block_0.updateData($values[0]);
         },
-        parts: [
-            [$slot_0, 0],
-            [$block_0, 0]
-        ]
+        parts: [$slot_0, 0, $block_0, 0]
     };
 });
 const $html_21 = /*#__PURE__*/ new HTMLMaker("<svg><g><!--bQSu--><!--FquT--></g></svg>", true);
@@ -437,10 +418,7 @@ const $html_21 = /*#__PURE__*/ new HTMLMaker("<svg><g><!--bQSu--><!--FquT--></g>
             $slot_0.update($values[0]);
             $block_0.update($values[1], $values);
         },
-        parts: [
-            [$slot_0, 0],
-            [$slot_1, 0]
-        ]
+        parts: [$slot_0, 0, $slot_1, 0]
     };
 });
 const $html_22 = /*#__PURE__*/ new HTMLMaker("<svg><line data-case=\"nested-if\"></line></svg>", true);
@@ -506,9 +484,7 @@ const $html_25 = /*#__PURE__*/ new HTMLMaker("<svg><!----><!--dZfu--></svg>", tr
         update($values) {
             $slot_0.update($values[0]);
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 const $html_26 = /*#__PURE__*/ new HTMLMaker("<svg><line data-case=\"svg-literal\"></line></svg>", true);
@@ -545,9 +521,7 @@ const $html_27 = /*#__PURE__*/ new HTMLMaker("<svg><!----><!--7ZGL--></svg>", tr
         update($values) {
             $block_0.update($values[0]);
         },
-        parts: [
-            [$slot_0, 1]
-        ]
+        parts: [$slot_0, 1]
     };
 });
 const $html_28 = /*#__PURE__*/ new HTMLMaker("<svg><svg data-case=\"first-svg\"></svg><line data-case=\"following-line\"></line></svg>", true);
@@ -608,13 +582,7 @@ const $html_29 = /*#__PURE__*/ new HTMLMaker("<svg><foreignObject><!--PiCw--><!-
             $block_1.update($values[2], $values);
             $block_2.update($values[3], $values[4]);
         },
-        parts: [
-            [$slot_0, 0],
-            [$block_0, 0],
-            [$slot_1, 0],
-            [$slot_2, 0],
-            [$slot_3, 0]
-        ]
+        parts: [$slot_0, 0, $block_0, 0, $slot_1, 0, $slot_2, 0, $slot_3, 0]
     };
 });
 const $html_30 = /*#__PURE__*/ new HTMLMaker("<div data-case=\"html-for\"> </div>");
