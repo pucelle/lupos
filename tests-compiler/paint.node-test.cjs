@@ -607,6 +607,24 @@ test('HTML and Paint :props infer their own targets and reserve explicit inputs'
 })
 
 
+test('props require no lifecycle parts, including when a reference follows', () => {
+	compilePaint([
+		"import {paint, Rect} from 'lupos.paint'",
+		"import {html} from 'lupos.html'",
+		'export function view(active: boolean, bag: {width: number}) {',
+		' return [paint`<Rect :props=${bag} /><Rect ?:props=${active, bag} :ref.binding=${() => {}} />`,',
+		'  html`<input ?:props=${active, {disabled: true}} :ref.binding=${() => {}} />`]',
+		'}',
+	], (result, read) => {
+		assert.equal(result.status, 0, result.output)
+		let js = read()
+		assert.doesNotMatch(js, /new (?:Paint)?PartDelegator\(/)
+		assert.match(js, /let (\$paint_\d+) = new PaintRefBinding\([\s\S]*?parts: \[\1\]/)
+		assert.match(js, /let (\$binding_\d+) = new RefBinding\([\s\S]*?parts: \[\s*\[\1, 1\]\s*\]/)
+	})
+})
+
+
 test('HTML :props rejects duplicates, modifiers and incorrect argument counts', () => {
 	compilePaint([
 		"import {html} from 'lupos.html'",
@@ -679,7 +697,8 @@ test('fixed props and presentation bindings emit scoped writes without per-rende
 		assert.match(js, /style\.setProperty\("color", \$values\[\d+\] \?\? ""\)/)
 		assert.match(js, /style\.setProperty\("--test", "test"/)
 		assert.match(js, /style\.setProperty\("width", \$values\[\d+\] \+ "px"/)
-		assert.match(js, /\.\$set\("width", 8\)/)
+		assert.match(js, /PaintPropsBinding\.\$set\(\$paint_\d+, "width", 8, false\)/)
+		assert.doesNotMatch(js, /new PaintPropsBinding\(/)
 		assert.match(js, /\.width = -6/)
 		assert.match(js, /\.layout = \{ grow: 1 \}/)
 		assert.match(js, /\$previous\[1\] !== \$values\[1\]/)
@@ -688,7 +707,7 @@ test('fixed props and presentation bindings emit scoped writes without per-rende
 })
 
 
-test('calls, getters and excluded effects retain their evaluations and spread bindings keep runtime ownership', () => {
+test('calls, getters and excluded effects retain their evaluations and spread bindings update without lifecycle registration', () => {
 	compilePaint([
 		"import {Component, html} from 'lupos.html'",
 		"import {paint, Rect} from 'lupos.paint'",
@@ -712,7 +731,8 @@ test('calls, getters and excluded effects retain their evaluations and spread bi
 		assert.equal((body.match(/this\.next\(\)/g) ?? []).length, 3)
 		assert.equal((body.match(/this\.count/g) ?? []).length, 2)
 		assert.match(js, /new PropsBinding\(\$node_\d+, \["size"\]\)/)
-		assert.match(js, /new PaintPartDelegator\(PaintPropsBinding,/)
+		assert.doesNotMatch(js, /new PaintPartDelegator\(PaintPropsBinding,/)
+		assert.equal((js.match(/new PaintPropsBinding\(/g) ?? []).length, 2)
 		assert.match(js, /let \$binding_\d+ = \{ disabled: true \}/)
 		assert.match(js, /const \$props_\d+ = \{ width: 2 \}/)
 	})

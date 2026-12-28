@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest'
 import {PropsBindingBase} from '../../web/src'
 
 
-/** Paint retains ownership until its template is disposed. */
+/** Exercise the shared writer without a renderer. */
 class Inputs extends PropsBindingBase<{value: string}> {
 	constructor(target: {value: string}) {
 		super(target, false)
@@ -10,20 +10,19 @@ class Inputs extends PropsBindingBase<{value: string}> {
 }
 
 
-describe('compiled fixed property writes', () => {
-	it('restores the first value after repeated writes and captures a new original after disposal', () => {
+describe('property bag writes', () => {
+	it('leaves omitted keys and external edits alone without a disposal hook', () => {
 		let target = {value: 'original'}
 		let binding = new Inputs(target)
-		binding.$set('value', 'a')
-		binding.$set('value', 'b')
-		expect(target.value).toBe('b')
-		binding.dispose()
-		expect(target.value).toBe('original')
+		binding.update({value: 'applied'})
+		binding.update({})
+		expect(target.value).toBe('applied')
 
 		target.value = 'edited'
-		binding.$set('value', 'c')
-		binding.dispose()
+		binding.update(null)
+		binding.update(undefined)
 		expect(target.value).toBe('edited')
+		expect(binding).not.toHaveProperty('dispose')
 	})
 
 	it('compares with the live target and forwards mutable objects to snapshotting setters', () => {

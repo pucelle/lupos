@@ -10,9 +10,13 @@ import type {PaintElementInfo} from './node'
 import {emitEvent, flushEvents} from './event'
 
 
+/** A delegated binding manages its reference. Props publish their update-only receiver directly. */
+type BindingSource = ts.Identifier | {props: ts.Expression}
+
+
 /** Compile the same input assignments for either constructor form. */
 export function emitAttributes(ctx: PaintTemplateEmitter, node: HTMLNode, target: ts.Identifier, info: PaintElementInfo) {
-	let previous: ts.Identifier | undefined
+	let previous: BindingSource | undefined
 	let entries: ts.Expression[] = []
 
 	for (let attr of node.attrs ?? []) {
@@ -31,25 +35,12 @@ export function emitAttributes(ctx: PaintTemplateEmitter, node: HTMLNode, target
 		if (attr.name === ':ref' || attr.name === ':ref.binding') {
 			emitReference(ctx, target, attr, attr.name === ':ref.binding' ? previous : undefined)
 		}
+		else if (attr.name === ':props' || attr.name === '?:props') {
+			previous = emitProps(ctx, node, target, attr, info)
+		}
 		else {
-			let excluded: string[] = []
-
-			if (attr.name === ':props' || attr.name === '?:props') {
-				excluded = getExplicitProperties(node)
-
-				if (info.text && info.children.length) {
-					excluded.push('text')
-				}
-			}
-
-			let referenced = hasBindingReference(node, attr)
-			if (attr.name === ':props' && !referenced
-				&& emitFixedProps(ctx, target, attr, excluded)
-			) {
-				continue
-			}
-
-			previous = emitBinding(ctx, target, attr, excluded, info.index === null && !referenced)
+			let direct = info.index === null && !hasBindingReference(node, attr)
+			previous = emitBinding(ctx, target, attr, direct)
 		}
 	}
 
@@ -57,13 +48,85 @@ export function emitAttributes(ctx: PaintTemplateEmitter, node: HTMLNode, target
 }
 
 
-/** Fixed keys need disposal but no conditional part, argument array or per-render enumeration. */
-function emitFixedProps(ctx: PaintTemplateEmitter, target: ts.Identifier, attr: HTMLAttribute, excluded: string[]): boolean {
+/** Props only write inputs. A following :ref.binding owns its own connection. */
+function emitProps(
+	ctx: PaintTemplateEmitter,
+	node: HTMLNode,
+	target: ts.Identifier,
+	attr: HTMLAttribute,
+	info: PaintElementInfo
+) {
 	let index = attr.value && TemplateSlotPlaceholder.getUniqueSlotIndex(attr.value)
 	if (typeof index !== 'number') {
-		return false
+		return
 	}
 
+	let excluded = getExplicitProperties(node)
+	if (info.text && info.children.length) {
+		excluded.push('text')
+	}
+
+	let referenced = hasBindingReference(node, attr)
+	let conditional = attr.name === '?:props'
+	if (!conditional && !referenced && emitFixedProps(ctx, target, index, excluded, info)) {
+		return
+	}
+
+	let values = getPaintBindingArguments(ctx, ctx.valueNodes[index])
+	let bag = values[values.length - 1]
+	trackMembersOf(bag)
+
+	let binding = ctx.construct('PaintPropsBinding', [
+		target,
+		ctx.f.createIdentifier('$context'),
+		...ctx.bindingOptions(excluded),
+	])
+
+	let input = conditional && values.length === 2
+		? guardedProps(ctx, values[0], bag)
+		: ctx.input(index)
+	ctx.updates.push(ctx.call(binding, 'update', [input]))
+
+	if (!referenced) {
+		return
+	}
+
+	let props = conditional
+		? ctx.f.createConditionalExpression(input, undefined, binding, undefined, ctx.f.createNull())
+		: binding
+
+	return {props}
+}
+
+
+/** Evaluate the bag only while enabled and reuse closed literals across updates. */
+function guardedProps(ctx: PaintTemplateEmitter, guard: ts.Expression, bag: ts.Expression) {
+	let f = ctx.f
+	if (isStaticLiteral(bag, true) && fixedEntries(bag)) {
+		let props = f.createUniqueName('$props')
+		ctx.init.push(ctx.declare(props, bag, ts.NodeFlags.Const))
+		return f.createConditionalExpression(ctx.readInput(guard), undefined, props, undefined, f.createNull())
+	}
+
+	TrackingAreaTree.specifyType(bag,
+		TrackingAreaTypeMask.ConditionalContent | TrackingAreaTypeMask.TemplateExpression
+	)
+
+	return ctx.deferred(() => f.createConditionalExpression(
+		Interpolator.outputSelfUnique(guard) as ts.Expression, undefined,
+		Interpolator.outputSelfUnique(bag) as ts.Expression, undefined, f.createNull()
+	))
+}
+
+
+/** Fixed keys use the shared setter without allocating a binding or registering a part. */
+function emitFixedProps(
+	ctx: PaintTemplateEmitter,
+	target: ts.Identifier,
+	index: number,
+	excluded: string[],
+	info: PaintElementInfo
+): boolean {
 	let inputs = fixedEntries(ctx.valueNodes[index], excluded)
 	if (!inputs) {
 		return false
@@ -73,8 +136,12 @@ function emitFixedProps(ctx: PaintTemplateEmitter, target: ts.Identifier, attr: 
 		return true
 	}
 
-	let binding = ctx.construct('PaintPropsBinding', [target, ctx.f.createIdentifier('$context')])
-	ctx.parts.push(binding)
+	Modifier.addImport('PaintPropsBinding', 'lupos.paint')
+	let binding = ctx.f.createIdentifier('PaintPropsBinding')
+
+	let observed = info.index === null
+		? info.component ? ctx.f.createTrue() : ctx.f.createFalse()
+		: ctx.f.createCallExpression(ctx.f.createPropertyAccessExpression(target, 'isComponent'), undefined, [])
 
 	// Preserve write order and compare against the actual target on each update.
 	let output = inputs.every(item => isStaticLiteral(item.value)) ? ctx.init : ctx.updates
@@ -82,7 +149,8 @@ function emitFixedProps(ctx: PaintTemplateEmitter, target: ts.Identifier, attr: 
 	for (let {name, value} of inputs) {
 		let input = isStaticLiteral(value) ? foldLiteral(value)
 			: ctx.readInput(value)
-		output.push(ctx.call(binding, '$set', [ctx.f.createStringLiteral(name), input]))
+
+		output.push(ctx.call(binding, '$set', [target, ctx.f.createStringLiteral(name), input, observed]))
 	}
 
 	return true
@@ -90,19 +158,23 @@ function emitFixedProps(ctx: PaintTemplateEmitter, target: ts.Identifier, attr: 
 
 
 /** Publish the attached node or the preceding lexical binding on connection. */
-function emitReference(ctx: PaintTemplateEmitter, target: ts.Identifier, attr: HTMLAttribute, source?: ts.Identifier) {
+function emitReference(ctx: PaintTemplateEmitter, target: ts.Identifier, attr: HTMLAttribute, source?: BindingSource) {
 	let index = attr.value && TemplateSlotPlaceholder.getUniqueSlotIndex(attr.value)
 	if (typeof index !== 'number') {
 		return
 	}
 
 	let args = [target, ctx.f.createIdentifier('$context')]
-	if (source) {
+	if (source && !('props' in source)) {
 		args.push(source)
 	}
 
 	let binding = ctx.construct('PaintRefBinding', args)
 	ctx.parts.push(binding)
+
+	if (source && 'props' in source) {
+		ctx.updates.push(ctx.call(binding, 'setRefValue', [source.props]))
+	}
 
 	let destination = getPaintRefAssignment(ctx, ctx.valueNodes[index])
 
@@ -180,7 +252,7 @@ function emitAttribute(ctx: PaintTemplateEmitter, target: ts.Identifier, attr: H
 
 /** Bind a lexical constructor and evaluate guarded arguments only while active. */
 function emitBinding(
-	ctx: PaintTemplateEmitter, target: ts.Identifier, attr: HTMLAttribute, excluded: string[], allowDirect: boolean
+	ctx: PaintTemplateEmitter, target: ts.Identifier, attr: HTMLAttribute, allowDirect: boolean
 ) {
 	let conditional = attr.name.startsWith('?')
 	let [name, ...modifiers] = attr.name.slice(conditional ? 2 : 1).split('.')
@@ -189,10 +261,11 @@ function emitBinding(
 	let reference = internal ? undefined : ctx.retainReference(name)
 	let direct = !conditional && allowDirect && reference && isUpdateOnly(ctx, reference)
 	let parameters: ts.Expression[] = [target, ctx.f.createIdentifier('$context')]
-	parameters.push(...ctx.bindingOptions(name === 'props' ? excluded : modifiers))
+	parameters.push(...ctx.bindingOptions(modifiers))
 
 	let binding: ts.Identifier | undefined
 	let receiver: ts.Expression
+
 	if (direct) {
 		receiver = directBinding(ctx, name, parameters)
 	}
@@ -225,18 +298,6 @@ function emitBinding(
 	}
 	else {
 		let values = getPaintBindingArguments(ctx, ctx.valueNodes[index])
-
-		if (name === 'props' && values.length) {
-			trackMembersOf(values[values.length - 1])
-		}
-
-		if (conditional && name === 'props' && values.length === 2 && isStaticLiteral(values[1], true) && fixedEntries(values[1])) {
-			let bag = ctx.f.createUniqueName('$props')
-			ctx.init.push(ctx.declare(bag, values[1], ts.NodeFlags.Const))
-			let guard = ctx.deferred(() => Interpolator.outputSelfUnique(values[0]) as ts.Expression)
-			ctx.updates.push(ctx.call(receiver, 'update', [guard, bag]))
-			return binding
-		}
 
 		// Never evaluate guarded render expressions until the condition is true.
 		if (conditional && values.length) {

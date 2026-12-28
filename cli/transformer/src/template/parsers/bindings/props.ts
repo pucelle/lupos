@@ -15,7 +15,7 @@ export class PropsBinding extends BindingBase {
 			this.tree.refAsComponent(this.node)
 		}
 
-		// Keep the original values until all previously owned keys have been restored.
+		// A disabled guard skips writes without disconnecting a part.
 		this.withQueryToken = false
 		super.preInit()
 	}
