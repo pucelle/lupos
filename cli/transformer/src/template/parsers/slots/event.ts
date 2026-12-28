@@ -77,39 +77,21 @@ export class EventSlotParser extends SlotParserBase {
 		}
 	}
 
+	/** Register component listeners once per instance, including replaceable callbacks. */
 	private outputComponentInit() {
-		let comVariableName = this.tree.getRefedComponentName(this.node)!
+		let factory = transformContext.factory
+		let component = this.tree.getRefedComponentName(this.node)!
+		let method = this.modifiers?.includes('once') ? 'once' : 'on'
+		
+		let args = this.latestVariableNames
+			? [this.outputLatestHandler()]
+			: [this.outputValue().joint, this.tree.createContextIdentifier()]
 
-		// $com_0.on('comEventName', (...args) => {$latest_0.call($context, ...args)})
-		if (this.latestVariableNames) {
-			return transformContext.factory.createCallExpression(
-				transformContext.factory.createPropertyAccessExpression(
-					transformContext.factory.createIdentifier(comVariableName),
-					transformContext.factory.createIdentifier('on')
-				),
-				undefined,
-				[
-					transformContext.factory.createStringLiteral(this.name),
-					this.outputLatestHandler()
-				]
-			)
-		}
-
-		// $com_0.on('comEventName', eventHandler, $context)
-		else {
-			return transformContext.factory.createCallExpression(
-				transformContext.factory.createPropertyAccessExpression(
-					transformContext.factory.createIdentifier(comVariableName),
-					transformContext.factory.createIdentifier('on')
-				),
-				undefined,
-				[
-					transformContext.factory.createStringLiteral(this.name),
-					this.outputValue().joint,
-					this.tree.createContextIdentifier()
-				]
-			)
-		}
+		return factory.createCallExpression(
+			factory.createPropertyAccessExpression(factory.createIdentifier(component), method),
+			undefined,
+			[factory.createStringLiteral(this.name), ...args]
+		)
 	}
 
 	private outputLatestHandler(): ts.ArrowFunction {
