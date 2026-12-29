@@ -73,6 +73,7 @@ export class TestObservingOfMapMember extends Component {
         let sum = 0;
         for (let value of this.map.values()) {
             sum += value.value;
+            trackGetOne(value, "value");
         }
         trackGetOne(this, "map");
         trackGetOne(this.map, "");

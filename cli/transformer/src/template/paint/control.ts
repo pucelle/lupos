@@ -80,7 +80,7 @@ export function updateBlock(ctx: PaintTemplateEmitter, name: string, slot: ts.Id
 }
 
 
-/** The loop participates in the update queue. Its marker only positions the rows. */
+/** Emits a loop that schedules its own updates and uses a marker to position its rows. */
 export function emitLoop(ctx: PaintTemplateEmitter, node: HTMLNode, parent: ts.Identifier | null) {
 	let header = parseForHeader(node, ctx.valueNodes, ctx.helper)
 	let renderer = parseForRenderer(node)

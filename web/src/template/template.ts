@@ -11,13 +11,16 @@ export abstract class Template<M, C = unknown> implements Part {
 	/** Original receiver for all bindings. */
 	readonly context: C
 
-	/** The single ordered list produced by the host compiler. */
+	/** The ordered list of parts and positions emitted by the host compiler. */
 	protected readonly parts?: FlatTemplateParts
 
-	/** A cached instance may reconnect before the previous leave settles. */
+	/**
+	 * The template's connection state.
+	 * A cached template can reconnect while a leave is pending.
+	 */
 	protected connectedState: PartConnectedState = PartConnectedState.Disconnected
 
-	/** Only the latest leave may complete the current connection. */
+	/** The leave promise for the current disconnection. Reconnecting invalidates it. */
 	private pendingDisconnect?: Promise<void>
 
 	constructor(maker: M, context: C, parts?: FlatTemplateParts) {
@@ -26,7 +29,7 @@ export abstract class Template<M, C = unknown> implements Part {
 		this.context = context
 	}
 
-	/** Reconnect positioned parts, stopping if a callback disconnects their owner. */
+	/** Connects positioned parts in order until a callback disconnects their owner. */
 	static connectParts(
 		parts: FlatTemplateParts,
 		param: PartCallbackParameterMask | 0,
@@ -45,7 +48,10 @@ export abstract class Template<M, C = unknown> implements Part {
 		}
 	}
 
-	/** Release compiled parts or a live subtree, waiting only for asynchronous leaves. */
+	/**
+	 * Disconnects compiled parts or a live subtree
+	 * and returns a promise if any leave is asynchronous.
+	 */
 	static disconnectParts(
 		parts: FlatTemplateParts | IterableIterator<TemplatePart>,
 		param: PartCallbackParameterMask | 0,
@@ -61,7 +67,7 @@ export abstract class Template<M, C = unknown> implements Part {
 		else {
 			for (let i = 0; i < parts.length; i += 2) {
 				
-				// A leave callback can finish physical removal before the next receiver.
+				// A leave callback can finish removing the owner before the next part is reached.
 				if (owner && owner.connectedState === PartConnectedState.Disconnected) {
 					break
 				}
@@ -77,7 +83,10 @@ export abstract class Template<M, C = unknown> implements Part {
 		}
 	}
 
-	/** A null position reserves permanent cleanup for the owner. */
+	/**
+	 * Disconnects a single part.
+	 * The owner disposes receivers with a `null` position separately.
+	 */
 	private static disconnectPart(
 		part: TemplatePart[0],
 		position: TemplatePart[1],
@@ -94,7 +103,10 @@ export abstract class Template<M, C = unknown> implements Part {
 		return pending
 	}
 
-	/** Reconnect retained receivers once, cancelling ownership of any pending leave. */
+	/**
+	 * Called after connection.
+	 * Reconnects retained parts once and invalidates any pending leave.
+	 */
 	afterConnectCallback(param: PartCallbackParameterMask | 0) {
 		if (this.connectedState === PartConnectedState.Connected) {
 			return
@@ -117,7 +129,10 @@ export abstract class Template<M, C = unknown> implements Part {
 		}
 	}
 
-	/** A repeated disconnect can request immediate removal during an asynchronous leave. */
+	/**
+	 * Called before disconnection.
+	 * A repeated call can request immediate removal during an asynchronous leave.
+	 */
 	beforeDisconnectCallback(param: PartCallbackParameterMask | 0): Promise<void> | void {
 		if (this.connectedState === PartConnectedState.Disconnected) {
 			return

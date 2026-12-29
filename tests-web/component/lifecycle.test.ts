@@ -2,18 +2,18 @@ import {EventFirer, UpdateQueue, watchComponentUpdate} from '../../web/src'
 import {describe, it, expect, vi} from 'vitest'
 
 
-/** Minimal component that reports completion through the shared event emitter. */
+/** Represents a component that reports completed updates through the shared event emitter. */
 class TestComponent extends EventFirer {
 
-	/** Single update target in each test. */
+	/** The identifier of the test's only update target. */
 	readonly iid = 1
 
-	/** Schedule the next update. */
+	/** Schedules the next component update. */
 	willUpdate() {
 		UpdateQueue.enqueue(this)
 	}
 
-	/** Signal that content is ready. */
+	/** Signals that the component's content is ready. */
 	update() {
 		this.fire('updated')
 	}

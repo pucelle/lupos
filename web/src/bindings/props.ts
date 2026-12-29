@@ -39,7 +39,7 @@ export abstract class PropsBindingBase<T extends object> {
 		this.excluded = excluded
 	}
 
-	/** Apply only the supplied keys, including edits to an existing bag. */
+	/** Updates only the supplied properties, including changes made to the same object. */
 	update(props: Props<T> | null | undefined) {
 		if (!props) {
 			return
@@ -52,7 +52,11 @@ export abstract class PropsBindingBase<T extends object> {
 		}
 	}
 
-	/** @internal Shared by dynamic bags and compiled writes with known keys. */
+	/**
+	 * Writes a property from `:props` or a compiled assignment.
+	 * Throws for invalid target properties.
+	 * @internal
+	 */
 	static $set(target: object, key: string, value: unknown, observed: boolean) {
 		let current = Reflect.get(target, key)
 		if (key.startsWith('$') || key.startsWith('_') || key === 'constructor'

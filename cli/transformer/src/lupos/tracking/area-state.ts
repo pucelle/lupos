@@ -4,6 +4,7 @@ import {TrackingArea} from './area'
 import {TrackingAreaTree, TrackingAreaTypeMask} from './area-tree'
 import {defineSessionState, defineSourceFilePrepass, transformContext} from '../../core'
 import {FlowInterruptionTypeMask, TrackingHelper} from './helper'
+import {ObservedChecker} from './observed-checker'
 
 
 const LIFE_METHOD_NAMES: ReadonlySet<string> = new Set(['onCreated', 'onConnected', 'onWillDisconnect'])
@@ -164,9 +165,9 @@ export class TrackingAreaState {
 
 		let isVoidReturning = transformContext.helper.isVoidReturning(node as ts.FunctionLikeDeclaration)
 
-		// An instantly run function should inherit whether stop get tracking.
+		// A synchronous Map or Set loop can contribute reads even when its callback returns void.
 		if (this.area.type & TrackingAreaTypeMask.InstantlyRunFunction) {
-			return parent.state.stopGetTracking || isVoidReturning
+			return parent.state.stopGetTracking || isVoidReturning && !ObservedChecker.isMapSetForEachCallback(node)
 		}
 		else {
 			return isVoidReturning

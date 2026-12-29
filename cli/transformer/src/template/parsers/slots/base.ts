@@ -411,7 +411,10 @@ export abstract class SlotParserBase {
 		}
 	}
 
-	/** Prepare stable boundaries shared by static, dynamic and hydrated components. */
+	/**
+	 * Prepares the boundaries of projected content
+	 * for static, dynamic, and hydrated components.
+	 */
 	protected prepareProjectionRange(): (() => ts.NewExpression) | null {
 		if (!this.node.children.length) {
 			return null
@@ -419,7 +422,7 @@ export abstract class SlotParserBase {
 
 		Modifier.addImport('ProjectionRange', 'lupos.html')
 
-		// The caller locates projected nodes by this marker after hydration.
+		// The caller uses this marker to find projected nodes after hydration.
 		let start = new HTMLNode(HTMLNodeType.Comment, -1, -1)
 		start.markerId = transformSession.nextMarkerId()
 		this.node.firstChild!.before(start)

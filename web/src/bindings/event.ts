@@ -1,21 +1,21 @@
-/** Forward any payload declared by the target's event map. */
+/** Represents a callback that accepts the arguments declared for an event. */
 export type EventHandler = (...args: any[]) => unknown
 
 
-/** Stable listener scope for a callback that can change between template updates. */
+/** Represents a stable event listener whose callback can change between template updates. */
 export class EventBinding {
 
-	/** Original receiver of the template expression. */
+	/** The receiver of the original template expression. */
 	private readonly context: unknown
 
-	/** Latest callback assigned by the template. */
+	/** The current callback, or `null` or `undefined` when no callback is assigned. */
 	handler: EventHandler | null | undefined
 
 	constructor(context: unknown) {
 		this.context = context
 	}
 
-	/** Forward every argument, including component and gesture payloads. */
+	/** Forwards all event arguments to the current callback with its original receiver. */
 	handle(...args: any[]) {
 		return this.handler?.apply(this.context, args)
 	}

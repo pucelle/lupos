@@ -2,14 +2,14 @@ import ts from 'typescript'
 import {DeclarationScopeTree, Modifier, transformContext} from '../core'
 
 
-/** Update a fixed listener without changing its registration or once state. */
+/** Creates an assignment that replaces a callback without resetting the listener's `once` state. */
 export function emitHandlerAssignment(binding: ts.Identifier, handler: ts.Expression) {
 	let factory = transformContext.factory
 	return factory.createAssignment(factory.createPropertyAccessExpression(binding, 'handler'), handler)
 }
 
 
-/** Share the filter settings of one static declaration across its template instances. */
+/** Creates filter settings shared by all instances of a template event declaration. */
 export function emitEventModifiers(names: readonly string[], host: 'paint' | 'html'): ts.Expression[] {
 	if (!names.length) {
 		return []
@@ -18,7 +18,7 @@ export function emitEventModifiers(names: readonly string[], host: 'paint' | 'ht
 	let factory = transformContext.factory
 	let args = names.map(name => factory.createStringLiteral(name))
 
-	// These registrations bypass filter preparation in their respective runtimes.
+	// The host can register these listeners without preparing filters.
 	if (host === 'paint' ? names.every(name => name === 'once') : names.length === 1 && names[0] === 'native') {
 		return [factory.createArrayLiteralExpression(args)]
 	}

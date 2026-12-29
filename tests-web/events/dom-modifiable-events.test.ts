@@ -79,7 +79,8 @@ describe('DOMModifiableEvents', () => {
 		DOMModifiableEvents.on(el, 'wheel', ['native', 'Ctrl+', 'down', 'once'], handler)
 
 		for (let deltaY of [-1, 0, 1, 2]) {
-			// Happy DOM's WheelEvent constructor drops the inherited mouse fields.
+
+			// Happy DOM omits inherited mouse fields when constructing a `WheelEvent`.
 			let event = new WheelEvent('wheel', {deltaY})
 			Object.defineProperty(event, 'ctrlKey', {value: true})
 			el.dispatchEvent(event)

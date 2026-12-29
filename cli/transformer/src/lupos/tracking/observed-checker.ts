@@ -123,7 +123,7 @@ export namespace ObservedChecker {
 			return false
 		}
 
-		// Class prototypes have a synthetic symbol without a readonly declaration.
+		// TypeScript synthesizes the class prototype symbol, so it has no `readonly` declaration.
 		if (!declarations && helper.access.getPropertyKey(rawNode) === 'prototype') {
 			let property = helper.symbol.resolveSymbol(helper.access.getPropertyNode(rawNode), false)
 			if (property && property.flags & ts.SymbolFlags.Prototype) {
@@ -223,8 +223,8 @@ export namespace ObservedChecker {
 	}
 
 	function computeIteratedElementsObserved(rawNode: ts.Expression): boolean | null {
-		// An item can opt in or out independently of the array that holds it.
-		let item = getArrayItemObserved(rawNode)
+		// A map yields pairs. Resolve the key and value separately when the pair is consumed.
+		let item = getCollectionItemObserved(rawNode)
 		if (item !== null) {
 			return item
 		}
@@ -249,9 +249,13 @@ export namespace ObservedChecker {
 		}
 
 		if (ts.isCallExpression(rawNode)) {
-			let arrayMethod = getArrayMethod(rawNode)
-			if (arrayMethod) {
-				let {name, receiver} = arrayMethod
+			let method = getCollectionMethod(rawNode)
+			if (method) {
+				let {name, receiver} = method
+
+				if (!method.array && (name === 'keys' || name === 'values')) {
+					return getCollectionItemObserved(receiver, name === 'keys' ? 'key' : 'value')
+				}
 
 				if (SHALLOW_ARRAY_COPY_METHOD_NAMES.has(name) || SAME_ARRAY_METHOD_NAMES.has(name)) {
 					return getIteratedElementsObserved(receiver)
@@ -298,28 +302,62 @@ export namespace ObservedChecker {
 		return null
 	}
 
-	/** Returns the item's explicit observation state, or `null` to inherit from the array. */
-	function getArrayItemObserved(node: ts.Expression): ObservedState {
+	/** Returns the observation state of an item or a selected map or set member. */
+	function getCollectionItemObserved(node: ts.Expression, part?: 'key' | 'value'): ObservedState {
 		let types = transformContext.helper.types
 		let type = types.typeOf(node).getNonNullableType()
-		if (!types.typeChecker.isArrayType(type)) {
+		let symbol = type.getSymbol()
+		let name = symbol?.name
+		let map = name === 'Map' || name === 'ReadonlyMap'
+		let set = name === 'Set' || name === 'ReadonlySet'
+
+		if (map || set) {
+			if (map && !part || !transformContext.helper.symbol.isOfTypescriptLib(node, symbol?.declarations?.[0])) {
+				return null
+			}
+		}
+		else if (part || !types.typeChecker.isArrayType(type)) {
 			return null
 		}
 
 		// TypeScript erases the `Observed<T>` and `UnObserved<T>` aliases from the resolved type.
-		let source = types.getTypeNode(node)
-		if (source) {
-			let name = types.getTypeNodeReferenceName(source)?.text
-			if (ts.isArrayTypeNode(source) || name === 'Array' || name === 'ReadonlyArray') {
-				let observed = getTypeNodeObserved(types.getTypeNodeParameters(source)?.[0])
-				if (observed !== null) {
-					return observed
-				}
-			}
+		let index = map && part === 'value' ? 1 : 0
+		let source = getCollectionArgument(node, name, index)
+		let explicit = getTypeNodeObserved(source)
+		if (explicit !== null) {
+			return explicit
 		}
 
-		let item = type.getNumberIndexType()
-		return item ? getTypeObserved(item) : null
+		let item = types.typeChecker.getTypeArguments(type as ts.TypeReference)[index]
+		let observed = item && getTypeObserved(item)
+		return observed ?? (part ? getElementsObserved(node) : null)
+	}
+
+	/** Returns the original argument of a collection declaration or constructor. */
+	function getCollectionArgument(node: ts.Expression, name: string | undefined, index: number) {
+		let {types, symbol} = transformContext.helper
+		let source = types.getTypeNode(node)
+		if (!source) {
+			let decl = symbol.resolveDeclaration(node)
+			let init = decl && (ts.isPropertyDeclaration(decl) || ts.isVariableDeclaration(decl))
+				? decl.initializer
+				: node
+			return init && ts.isNewExpression(init) ? init.typeArguments?.[index] : undefined
+		}
+
+		// Nullable fields and outer markers still carry independent item annotations.
+		if (ts.isUnionTypeNode(source)) {
+			source = source.types.find(type => ts.isTypeReferenceNode(type) || ts.isArrayTypeNode(type))
+		}
+		if (source && (symbol.isImportedFrom(source, 'Observed', 'lupos')
+			|| symbol.isImportedFrom(source, 'UnObserved', 'lupos'))
+		) {
+			source = types.getTypeNodeParameters(source)?.[0]
+		}
+		if (source && (ts.isArrayTypeNode(source) || types.getTypeNodeReferenceName(source)?.text === name)) {
+			return types.getTypeNodeParameters(source)?.[index]
+		}
+		return undefined
 	}
 
 	function getDeclarationIteratedElementsObserved(decl: ts.Declaration): boolean | null {
@@ -358,7 +396,22 @@ export namespace ObservedChecker {
 			: null
 	}
 
-	function getArrayMethod(rawNode: ts.CallExpression): {name: string, receiver: ts.Expression} | null {
+	/** Whether a native map or set synchronously invokes this callback during iteration. */
+	export function isMapSetForEachCallback(node: ts.Node): boolean {
+		let call = node.parent
+		let access = transformContext.helper.access
+		if (!ts.isCallExpression(call) || call.arguments[0] !== node
+			|| !access.isAccess(call.expression) || access.getPropertyKey(call.expression) !== 'forEach'
+		) {
+			return false
+		}
+
+		let method = getCollectionMethod(call)
+		return !!method && !method.array
+	}
+
+	/** Returns the collection receiver and method, including optional calls. */
+	function getCollectionMethod(rawNode: ts.CallExpression) {
 		let callExp = rawNode.expression
 		if (!transformContext.helper.access.isAccess(callExp)) {
 			return null
@@ -369,12 +422,19 @@ export namespace ObservedChecker {
 			return null
 		}
 
-		let className = decl.parent.name && transformContext.helper.getText(decl.parent.name)
-		if (className !== 'Array' && className !== 'ReadonlyArray') {
-			return null
+		let className = decl.parent.name?.text
+		let array = className === 'Array' || className === 'ReadonlyArray'
+		if (!array) {
+			if (className !== 'Map' && className !== 'Set' && className !== 'ReadonlyMap' && className !== 'ReadonlySet') {
+				return null
+			}
+			if (!transformContext.helper.symbol.isOfTypescriptLib(callExp, decl)) {
+				return null
+			}
 		}
 
 		return {
+			array,
 			name: transformContext.helper.getText(decl.name),
 			receiver: callExp.expression,
 		}
@@ -777,18 +837,23 @@ export namespace ObservedChecker {
 			return null
 		}
 
-		let arrayMethod = getArrayMethod(calling)
-		if (arrayMethod) {
-			let parameterIndex = fn.parameters.indexOf(rawNode)
-			let elementParameterIndices = arrayMethod.name === 'reduce' || arrayMethod.name === 'reduceRight'
+		let method = getCollectionMethod(calling)
+		let parameterIndex = fn.parameters.indexOf(rawNode)
+		if (method?.array) {
+			let elementParameterIndices = method.name === 'reduce' || method.name === 'reduceRight'
 				? [1]
-				: arrayMethod.name === 'sort' || arrayMethod.name === 'toSorted'
+				: method.name === 'sort' || method.name === 'toSorted'
 					? [0, 1]
 					: [0]
 
 			if (elementParameterIndices.includes(parameterIndex)) {
-				return getIteratedElementsObserved(arrayMethod.receiver)
+				return getIteratedElementsObserved(method.receiver)
 			}
+		}
+		else if (method?.name === 'forEach' && parameterIndex < 2) {
+
+			// Map passes (value, key), while Set passes the same value twice.
+			return getCollectionItemObserved(method.receiver, parameterIndex === 0 ? 'value' : 'key')
 		}
 
 		// Must use parent scope.
@@ -821,23 +886,36 @@ export namespace ObservedChecker {
 			}
 		}
 
-		let type = transformContext.helper.types.typeOf(rawNode)
-		if (type) {
-			result = getTypeObserved(type)
+		// Explicit item annotations take precedence over the inferred loop variable's class.
+		let iterable = getIterationSource(rawNode)
+		if (iterable) {
+			result = getIteratedElementsObserved(iterable)
 			if (result !== null) {
 				return result
 			}
 		}
 
-		// `for (item of items)`, broadcast observed from items to item.
-		if (rawNode.parent
-			&& ts.isVariableDeclarationList(rawNode.parent)
-			&& ts.isForOfStatement(rawNode.parent.parent)
-		) {
-			return getIteratedElementsObserved(rawNode.parent.parent.expression)
+		return getTypeObserved(transformContext.helper.types.typeOf(rawNode))
+	}
+
+	/** Returns the iterable supplying a `for...of` binding. */
+	function getIterationSource(decl: ts.VariableDeclaration) {
+		let list = decl.parent
+		return list && ts.isVariableDeclarationList(list) && ts.isForOfStatement(list.parent)
+			? list.parent.expression
+			: undefined
+	}
+
+	/** Resolves the two positions of a map entry or the repeated value in `Set.entries()`. */
+	function getEntryObserved(decl: ts.VariableDeclaration, index: number): ObservedState {
+		let iterable = getIterationSource(decl)
+		if (!iterable || index !== 0 && index !== 1) {
+			return null
 		}
 
-		return null
+		let method = ts.isCallExpression(iterable) && getCollectionMethod(iterable)
+		let receiver = method && method.name === 'entries' ? method.receiver : iterable
+		return getCollectionItemObserved(receiver, index === 0 ? 'key' : 'value')
 	}
 
 	/** Resolve renamed and computed keys against the binding's own container. */
@@ -883,9 +961,15 @@ export namespace ObservedChecker {
 			return null
 		}
 
-		// Destructuring an item follows the same rule as an indexed read.
-		if (ts.isArrayBindingPattern(decl.name) && decl.initializer && !rawNode.dotDotDotToken) {
-			return getIteratedElementsObserved(decl.initializer)
+		if (ts.isArrayBindingPattern(decl.name) && !rawNode.dotDotDotToken) {
+			if (decl.initializer) {
+				return getIteratedElementsObserved(decl.initializer)
+			}
+
+			result = getEntryObserved(decl, decl.name.elements.indexOf(rawNode))
+			if (result !== null) {
+				return result
+			}
 		}
 
 		result = getVariableDeclarationObserved(decl)
@@ -932,6 +1016,19 @@ export namespace ObservedChecker {
 			result = getDeclarationObserved(decl)
 			if (result !== null) {
 				return result
+			}
+		}
+
+		// Indexed access to a named entry uses the same positions as destructuring.
+		if (ts.isElementAccessExpression(rawNode) && ts.isIdentifier(rawNode.expression)
+			&& ts.isNumericLiteral(rawNode.argumentExpression)
+		) {
+			let entry = transformContext.helper.symbol.resolveDeclaration(rawNode.expression, ts.isVariableDeclaration)
+			if (entry) {
+				result = getEntryObserved(entry, Number(rawNode.argumentExpression.text))
+				if (result !== null) {
+					return result
+				}
 			}
 		}
 
@@ -1029,20 +1126,21 @@ export namespace ObservedChecker {
 			}
 		}
 
-		// `this.map.get` of `this.map.get(x)`.
-		// Result is observed.
+		let method = getCollectionMethod(rawNode)
+		if (!method) {
+			return null
+		}
+
+		if (!method.array && method.name === 'get') {
+			return getCollectionItemObserved(method.receiver, 'value')
+		}
 		if (transformContext.helper.access.isAccess(callExp)
 			&& transformContext.helper.access.isOfSingleElementReadAccess(callExp)
 		) {
-			let result = getIteratedElementsObserved(callExp.expression)
-			if (result !== null) {
-				return result
-			}
+			return getIteratedElementsObserved(method.receiver)
 		}
-
-		let arrayMethod = getArrayMethod(rawNode)
-		if (arrayMethod && SAME_ARRAY_METHOD_NAMES.has(arrayMethod.name)) {
-			return getElementsObserved(arrayMethod.receiver)
+		if (SAME_ARRAY_METHOD_NAMES.has(method.name)) {
+			return getElementsObserved(method.receiver)
 		}
 
 		return null

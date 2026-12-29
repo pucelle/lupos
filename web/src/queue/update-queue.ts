@@ -167,7 +167,7 @@ class UpdateQueueClass {
 		}
 	}
 
-	/** Whether another queued update must run before observing settled output. */
+	/** Whether queued updates remain before the output is ready to read. */
 	get hasPendingUpdates() {
 		return !this.heap.isEmpty()
 	}

@@ -14,7 +14,7 @@ export interface DOMEventOptions extends AddEventListenerOptions {
 }
 
 
-/** Event names determine the parameter type of each group handler. */
+/** Represents a group of DOM event handlers whose parameter types depend on the event names. */
 export type DOMEventHandlers = {
 	[K in EventType]?: InferEventHandler<K>
 }
@@ -55,7 +55,7 @@ export function onMany(
 		let handler = handlers[type] as EventListener | undefined
 		if (handler) {
 
-			// A unique callback keeps overlapping subscriptions independent on both backends.
+			// Each subscription needs a distinct callback so it can be removed independently.
 			let callback = handler.bind(scope ?? el)
 
 			on(el, type, callback, null, options)

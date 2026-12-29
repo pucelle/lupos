@@ -2,7 +2,7 @@ import ts from 'typescript'
 import {Packer, transformContext} from '../core'
 
 
-/** Forward activation and release of a delegated binding to its lexical reference. */
+/** Creates a callback that sets or clears the local reference when the binding changes. */
 export function createBindingRefCallback(ref: ts.Identifier) {
 	let f = transformContext.factory
 	let binding = f.createIdentifier('binding')

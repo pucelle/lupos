@@ -10,7 +10,7 @@ import type {PaintElementInfo} from './node'
 import {emitEvent} from './event'
 
 
-/** Delegators receive a predeclared ref. Props publish their update-only receiver directly. */
+/** Represents a local binding reference or the target of a `:props` assignment. */
 type BindingSource = ts.Identifier | {props: ts.Expression}
 
 
@@ -37,7 +37,9 @@ export function emitAttributes(ctx: PaintTemplateEmitter, node: HTMLNode, target
 			previous = emitProps(ctx, node, target, attr, info)
 		}
 		else {
-			// A literal update can activate the binding before the ref attribute is emitted.
+
+			// Declare the reference first
+			// because a literal update can activate the binding immediately.
 			let next = node.attrs?.find(item => item.start > attr.start && item.name !== ':ref' && isPaintBinding(item.name))
 			previous = next?.name === ':ref.binding'
 				? ctx.construct('PaintRefBinding', [ctx.f.createNull(), ctx.f.createIdentifier('$context')])
@@ -50,7 +52,7 @@ export function emitAttributes(ctx: PaintTemplateEmitter, node: HTMLNode, target
 }
 
 
-/** Props only write inputs. A following :ref.binding owns its own connection. */
+/** Emits input assignments for `:props`. A following `:ref.binding` manages its own connection. */
 function emitProps(
 	ctx: PaintTemplateEmitter,
 	node: HTMLNode,
@@ -101,7 +103,7 @@ function emitProps(
 }
 
 
-/** Evaluate the bag only while enabled and reuse closed literals across updates. */
+/** Creates an expression that evaluates props only while enabled and reuses constant literals. */
 function guardedProps(ctx: PaintTemplateEmitter, guard: ts.Expression, bag: ts.Expression) {
 	let f = ctx.f
 	if (isStaticLiteral(bag, true) && fixedEntries(bag)) {
@@ -121,7 +123,7 @@ function guardedProps(ctx: PaintTemplateEmitter, guard: ts.Expression, bag: ts.E
 }
 
 
-/** Fixed keys use the shared setter without allocating a binding or registering a part. */
+/** Emits calls to the shared setter for known keys without creating a binding or a part. */
 function emitFixedProps(
 	ctx: PaintTemplateEmitter,
 	target: ts.Identifier,

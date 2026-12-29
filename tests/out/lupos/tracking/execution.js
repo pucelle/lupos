@@ -70,6 +70,137 @@ export class Collections {
         trackSetOne(this.visible, "");
     }
 }
+/** Represents collections with distinct membership, key and value subscriptions. */
+export class KeyedCollections {
+    /** The unobserved key shared by the map and set. */
+    key = new Item();
+    /** The independently observed value. */
+    model = new Model();
+    /** The map with inherited key and value policies. */
+    map = new Map([[this.key, this.model]]);
+    /** The set whose items inherit an opt-out. */
+    set = new Set([this.key]);
+    /** The map whose explicit markers override the enclosing owner. */
+    inverse = new Map([[this.model, this.key]]);
+    /** The unobserved container holding an observed model. */
+    hidden = this.map;
+    /** The field annotations reverse the class defaults for both positions. */
+    overrides = new Map([[this.model, this.key]]);
+    /** The optional map with an explicit value opt-out. */
+    optional = new Map([[0, this.key]]);
+    /** The constructor supplies the item's observation policy. */
+    plain = new Set([this.key]);
+    /** Returns fields from both sides of each entry. */
+    entries() {
+        let total = 0;
+        for (let [key, value] of this.map) {
+            total += key.value + value.value;
+            trackGetOne(value, "value");
+        }
+        trackGetOne(this, "map");
+        trackGetOne(this.map, "");
+        return total;
+    }
+    /** Returns the total using explicit entry positions and separate iterators. */
+    positions() {
+        let total = 0;
+        for (let [key, value] of this.inverse.entries()) {
+            total += key.value + value.value;
+            trackGetOne(key, "value");
+        }
+        for (let pair of this.inverse) {
+            total += pair[0].value + pair[1].value;
+            trackGet(pair, 0, 1);
+            trackGetOne(pair[0], "value");
+        }
+        for (let key of this.inverse.keys()) {
+            total += key.value;
+            trackGetOne(key, "value");
+        }
+        for (let value of this.inverse.values()) {
+            total += value.value;
+        }
+        trackGetOne(this, "inverse");
+        trackGetOne(this.inverse, "");
+        return total;
+    }
+    /** Returns the total from iterators whose annotations override the inferred classes. */
+    overriddenFields() {
+        let total = 0;
+        for (let key of this.overrides.keys()) {
+            total += key.value;
+        }
+        for (let value of this.overrides.values()) {
+            total += value.value;
+            trackGetOne(value, "value");
+        }
+        trackGetOne(this, "overrides");
+        trackGetOne(this.overrides, "");
+        return total;
+    }
+    /** Returns the value from a map that opts out of membership tracking. */
+    lookup() {
+        let $ref_0;
+        $ref_0 = this.hidden.get(this.key);
+        trackGet(this, "hidden", "key");
+        trackGetOne($ref_0, "value");
+        return $ref_0?.value;
+    }
+    /** Returns a field through a nullable receiver and an optional result. */
+    optionalLookup() {
+        trackGetOne(this, "optional");
+        trackGetOne(this.optional, "");
+        return this.optional?.get(0)?.value;
+    }
+    /** Returns the sum from a synchronous callback with a block body. */
+    mapCallback() {
+        let total = 0;
+        this.map.forEach((value, key) => {
+            total += value.value + key.value;
+            trackGetOne(value, "value");
+        });
+        trackGetOne(this, "map");
+        trackGetOne(this.map, "");
+        return total;
+    }
+    /** Returns the sum using the two equivalent set callback arguments. */
+    setCallback() {
+        let total = 0;
+        this.set.forEach((value, key) => total += value.value + key.value);
+        trackGetOne(this, "set");
+        trackGetOne(this.set, "");
+        return total;
+    }
+    /** Returns both copies of the same value from each set entry. */
+    setEntries() {
+        let total = 0;
+        for (let [key, value] of this.plain.entries()) {
+            total += key.value + value.value;
+        }
+        trackGetOne(this, "plain");
+        trackGetOne(this.plain, "");
+        return total;
+    }
+    /** Updates each field according to its own observation policy. */
+    change() {
+        this.inverse.forEach((value, key) => {
+            value.value++;
+            key.value++;
+            trackSetOne(key, "value");
+        });
+        this.set.forEach(value => value.value++);
+        this.inverse.get(this.model).value++;
+    }
+    /** Adds entries to collections that may have been empty during a read. */
+    insert() {
+        this.map.set(this.key, this.model);
+        this.set.add(this.key);
+        this.plain.add(this.key);
+        trackSetOne(this.map, "");
+        trackSetOne(this.set, "");
+        trackSetOne(this.plain, "");
+    }
+}
 /** Execution-sensitive tracking cases exercised by the runtime compiler tests. */
 export class Execution {
     /** Short-circuit operands. */
@@ -84,15 +215,15 @@ export class Execution {
     values = {};
     /** Count evaluation without changing the receiver field. */
     count = 0;
-    /** Detect method overrides without subscribing to the class prototype. */
+    /** Returns whether the method overrides the base implementation without tracking the prototype. */
     get overridesAnd() {
         return this.and !== Execution.prototype.and;
     }
-    /** Literal element access resolves to the same class prototype. */
+    /** Returns the base class prototype through a literal property access. */
     get basePrototype() {
         return Execution['prototype'];
     }
-    /** An ordinary field with the same name remains mutable. */
+    /** Reads a mutable property named `prototype` on an ordinary object. */
     readPrototype(data) {
         trackGetOne(data, "prototype");
         return data.prototype;

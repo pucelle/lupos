@@ -38,7 +38,7 @@ export interface EditRecord {
 }
 
 
-/** Match rows using host-specific identity rules, then minimize moves across all retained rows. */
+/** Returns row edits that respect the host's identity rules and minimize moves of retained rows. */
 export function getEditRecord<T>(
 	previous: readonly T[],
 	next: readonly T[],
@@ -146,7 +146,7 @@ function createRecords(
 		}
 	}
 
-	// Follow the stable sequence backwards as we fill the records.
+	// Follow the stable sequence backward as the edit records are filled.
 	let {lastStable, links} = stableIndices(matches, preferMatched ? reused : undefined)
 	let records = new Array<EditRecord>(matches.length)
 	let boundary = -1
@@ -202,7 +202,7 @@ function stableIndices(matches: number[], reused?: Set<number>) {
 		let low = 0
 		let high = tails.length
 
-		// An ordered run extends the longest sequence without searching.
+		// An increasing index extends the longest sequence without a search.
 		if (high > 0 && matches[tails[high - 1]] < value) {
 			low = high
 		}
@@ -217,7 +217,7 @@ function stableIndices(matches: number[], reused?: Set<number>) {
 			}
 		}
 
-		// On an equal-length tie, keep a matched HTML row in place over a recycled one.
+		// For equal lengths, prefer keeping a matched HTML row in place over a recycled row.
 		if (low === tails.length || low === tails.length - 1 && !reused?.has(value)) {
 			lastStable = i
 		}

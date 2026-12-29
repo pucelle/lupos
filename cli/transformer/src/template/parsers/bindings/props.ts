@@ -15,7 +15,7 @@ export class PropsBinding extends BindingBase {
 			this.tree.refAsComponent(this.node)
 		}
 
-		// A disabled guard skips writes without disconnecting a part.
+		// A false guard skips property writes without disconnecting the part.
 		this.withQueryToken = false
 		super.preInit()
 	}

@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest'
 import {PropsBindingBase} from '../../web/src'
 
 
-/** Exercise the shared writer without a renderer. */
+/** Represents a target for testing property updates without a renderer. */
 class Inputs extends PropsBindingBase<{value: string}> {
 	constructor(target: {value: string}) {
 		super(target, false)

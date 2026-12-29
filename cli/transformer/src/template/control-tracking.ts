@@ -65,7 +65,8 @@ export function trackLoop(
 	if (source !== undefined) {
 		let iterable = values[source]
 
-		// Paint iterates under its own tracker. HTML snapshots the collection in the owner update.
+		// Paint tracks iteration inside the loop.
+		// HTML reads the collection during the owner's update.
 		if (trackCollection && ObservedChecker.getElementsObserved(iterable)) {
 			TrackingPatch.forceTrackType(iterable, ObservedStateMask.Elements)
 			TrackingPatch.addCustomTracking(iterable, 'get', iterable, '')

@@ -5,7 +5,7 @@ import {emitEventModifiers, emitHandlerAssignment} from '../event-modifiers'
 import type {PaintTemplateEmitter} from './emitter'
 
 
-/** Register simple events like HTML component events. Filters use the Paint event map. */
+/** Emits a direct listener for simple events or a filtered listener using Paint's event map. */
 export function emitEvent(ctx: PaintTemplateEmitter, target: ts.Identifier, attr: HTMLAttribute, afterOn: boolean) {
 	if (!attr.value || attr.quoted || !TemplateSlotPlaceholder.isCompleteSlotIndex(attr.value)) {
 		return
@@ -45,7 +45,8 @@ export function emitEvent(ctx: PaintTemplateEmitter, target: ts.Identifier, attr
 		register = ctx.call(binding, 'afterConnectCallback', [])
 	}
 
-	// A preceding :on chooses its event during update. Register later methods after it, once.
+	// A preceding `:on` selects its event during the first update.
+	// Register later methods afterward to preserve their order.
 	if (afterOn) {
 		let installed = ctx.f.createUniqueName('$installed')
 		ctx.init.push(ctx.declare(installed, undefined, ts.NodeFlags.Let))
@@ -59,7 +60,7 @@ export function emitEvent(ctx: PaintTemplateEmitter, target: ts.Identifier, attr
 }
 
 
-/** Keep a replaceable callback current without re-registering its listener. */
+/** Emits an assignment that replaces the callback while keeping the listener registered. */
 function emitHandler(ctx: PaintTemplateEmitter, binding: ts.Identifier, index: number) {
 	let assignment = emitHandlerAssignment(binding, ctx.input(index))
 	ctx.whenChanged(ctx.reads.length - 1, [ctx.f.createExpressionStatement(assignment)])

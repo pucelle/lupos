@@ -132,7 +132,7 @@ export class ForBlock<T, R, Row = never> {
 		let key = this.oldKeys[index]
 		let leaving = this.leaving ??= new InternalSetMap()
 
-		// The same row may leave again before a cancelled transition settles.
+		// A row can start leaving again before its canceled transition settles.
 		let entry = {row}
 		leaving.add(key, entry)
 

@@ -9,7 +9,7 @@ interface EventListenerItem {
 }
 
 
-/** Most event types have a single registration. */
+/** Represents a single listener or an ordered list of listeners for one event type. */
 type Listeners = EventListenerItem | EventListenerItem[]
 
 
@@ -35,20 +35,23 @@ type InferParameters<T> = T extends (...args: any) => any ? T extends (...args: 
  */
 export class EventFirer<E = any> {
 
-	/** Keep a single registration directly until the event has several listeners. */
+	/** The listeners for each event type. A single listener is stored directly. */
 	private eventListenerMap?: Map<string, Listeners>
 
-	/** Register a handler with its receiver. */
+	/** Registers a handler with an optional receiver. */
 	on<T extends keyof E>(type: T, handler: E[T], scope: unknown = null) {
 		this.addListenerItem(type as string, handler, scope, false)
 	}
 
-	/** Register a handler that is removed before its first invocation. */
+	/** Registers a handler that is removed before its first call. */
 	once<T extends keyof E>(type: T, handler: E[T], scope: unknown = null) {
 		this.addListenerItem(type as string, handler, scope, true)
 	}
 
-	/** Return a disposer for exactly these registrations, including duplicate handlers. */
+	/**
+	 * Registers a group of handlers and returns a function that removes only those registrations,
+	 * even when handlers repeat.
+	 */
 	onMany(handlers: Partial<E>, scope: unknown = null): () => void {
 		let items: [string, EventListenerItem][] = []
 
@@ -68,7 +71,7 @@ export class EventFirer<E = any> {
 		}
 	}
 
-	/** Allocate storage on demand and preserve registration order. */
+	/** Adds a listener in registration order and allocates storage on the first use. */
 	private addListenerItem(type: string, handler: any, scope: unknown, once: boolean) {
 		let item = {handler, scope, once}
 		let map = this.eventListenerMap ??= new Map<string, Listeners>()
@@ -87,12 +90,12 @@ export class EventFirer<E = any> {
 		return item
 	}
 
-	/** Remove matching registrations, optionally restricted to one receiver. */
+	/** Removes matching registrations, optionally limiting removal to a specific receiver. */
 	off<T extends keyof E>(type: T, handler: E[T], scope: any = null) {
 		this.removeMatching(type as string, listener => listener.handler === handler && (!scope || listener.scope === scope))
 	}
 
-	/** Replace the list so active dispatches keep their original registrations. */
+	/** Removes matching listeners while preserving the list used by any active dispatch. */
 	private removeMatching(type: string, target: EventListenerItem | ((item: EventListenerItem) => boolean)) {
 		let map = this.eventListenerMap
 		let current = map?.get(type)
@@ -129,7 +132,10 @@ export class EventFirer<E = any> {
 		}
 	}
 
-	/** Ignore listeners appended after this dispatch started. */
+	/**
+	 * Calls listeners in registration order.
+	 * Listeners added during dispatch wait for the next event.
+	 */
 	fire<T extends keyof E>(type: T, ...args: InferParameters<E[T]>) {
 		let current = this.eventListenerMap?.get(type as string)
 		if (Array.isArray(current)) {
@@ -142,7 +148,10 @@ export class EventFirer<E = any> {
 		}
 	}
 
-	/** Consume a one-shot registration before user code can fire the same event. */
+	/**
+	 * Calls a listener.
+	 * Removes a one-time listener first so a nested event cannot invoke it again.
+	 */
 	private invokeListener(type: string, listener: EventListenerItem, args: any[]) {
 		let handler = listener.handler
 		if (handler === null) {
@@ -162,7 +171,7 @@ export class EventFirer<E = any> {
 		}
 	}
 
-	/** Whether the specified callback is registered. */
+	/** Returns whether the callback is registered for the event and optional receiver. */
 	hasListener(type: string, handler: Function, scope?: object): boolean {
 		let current = this.eventListenerMap?.get(type)
 		let matches = (item: EventListenerItem) => item.handler === handler && (!scope || item.scope === scope)
@@ -170,17 +179,17 @@ export class EventFirer<E = any> {
 		return Array.isArray(current) ? current.some(matches) : !!current && matches(current)
 	}
 
-	/** Whether any listener is registered. */
+	/** Returns whether any event has a registered listener. */
 	hasListeners(): boolean {
 		return !!this.eventListenerMap
 	}
 
-	/** Whether the event has listeners. */
+	/** Returns whether the specified event type has any listeners. */
 	hasListenerType<T extends keyof E>(type: T): boolean {
 		return this.eventListenerMap?.has(type as string) ?? false
 	}
 
-	/** Remove every registration. */
+	/** Removes all listeners for every event type. */
 	removeAllListeners() {
 		this.eventListenerMap = undefined
 	}

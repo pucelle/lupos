@@ -62,6 +62,7 @@ Normally observed state of an object will broadcast to it's properties:
 - `readonly property`: readonly property get or set action is not tracked, but still broadcast observed state to property value.
 - `list.map(item => ...)`: if `list` is observed, broadcast to `item`.
 - An array and its items can override observation independently. On an observed owner, `items: Item[]` still tracks insertions and removals when `Item` implements `UnObserved`. Use `UnObserved<Item[]>` to opt the array itself out of tracking.
+- Maps and sets track membership independently of item fields. For example, `Map<UnObserved<Key>, Observed<Value>>` tracks value fields and skips key fields during iteration. Map callbacks receive the value first and the key second. Set callbacks receive the same item twice.
 - Shallow array copies such as `list.filter(...)` and `list.slice(...)` are not themselves observed, but retain the observed state of their source elements.
 - `UnObserved<...>`: which's resolved type is `UnObserved` become not observed.
 - `$variable / $property / $parameter`: which's name starts with `$` become not observed.

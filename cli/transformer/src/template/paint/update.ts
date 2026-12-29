@@ -38,10 +38,10 @@ export abstract class PaintUpdateEmitter extends TemplateBasis {
 	/** Real root nodes and variable-length root fragments. */
 	readonly roots: ts.Expression[] = []
 
-	/** Compiler-only targets determine which bindings belong to direct roots. */
+	/** The parts and their targets. Targets identify which bindings belong to template roots. */
 	private parts: [ts.Expression, ts.Expression | null][] = []
 
-	/** Omit the target for receivers that only need disposal. */
+	/** Registers a part for code generation. Omit the target if the part only needs disposal. */
 	addPart(part: ts.Expression, target: ts.Expression | null = null) {
 		this.parts.push([part, target])
 	}

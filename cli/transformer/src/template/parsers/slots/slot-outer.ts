@@ -2,7 +2,7 @@ import {SlotParserBase} from './base'
 import {transformContext} from '../../../core'
 
 
-/** Compile a receiving <slot> into its placement part. */
+/** Represents a `<slot>` declaration that places content supplied by the caller. */
 export class SlotOutletParser extends SlotParserBase {
 
 	/** Lifecycle part for this slot's placement. */

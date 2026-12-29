@@ -17,7 +17,7 @@ export class DynamicComponentSlotParser extends SlotParserBase {
 	/** new TemplateSlot(...) */
 	private templateSlotGetter!: () => ts.Expression
 
-	/** Construct the caller's range after the node references are available. */
+	/** The factory that creates the caller's projection range once node references are available. */
 	private makeProjectionRange: (() => ts.NewExpression) | null = null
 
 	override preInit() {

@@ -52,7 +52,7 @@ export class RefBindingBase<T> implements Part {
 		this.publish(this.refValue)
 	}
 
-	/** Keep the destination while an ancestor disconnects. Its own template releases it. */
+	/** Called before disconnection. Clears the reference only when its own binding disconnects. */
 	beforeDisconnectCallback(param: PartCallbackParameterMask | 0) {
 		if (param & PartCallbackParameterMask.FromOwnStateChange) {
 			this.connected = false

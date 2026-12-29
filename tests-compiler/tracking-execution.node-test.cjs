@@ -5,7 +5,7 @@ const {compileTracking} = require('./compiler-test-helpers.cjs')
 
 /** Check subscriptions and notification values as well as the generated fixtures. */
 test('tracking follows evaluated expressions and completed writes', async t => {
-	let {Collections, Execution} = await compileTracking(t, 'execution')
+	let {Collections, Execution, KeyedCollections} = await compileTracking(t, 'execution')
 	let {beginTrack, endTrack, trackGet, runTracked} = await import('lupos')
 
 	/** Inspect exactly which receiver and key a render consumed. */
@@ -48,6 +48,59 @@ test('tracking follows evaluated expressions and completed writes', async t => {
 		let changes = ['items', 'generic', 'optional', 'visible', 'hidden'].map(key => observe(state[key], ''))
 		state.append()
 		assert.deepEqual(changes.map(seen => seen.length), [1, 1, 1, 1, 0])
+	})
+
+	await t.test('map keys and values retain independent policies across iteration and callbacks', () => {
+		let state = new KeyedCollections()
+		for (let method of ['entries', 'positions', 'mapCallback', 'lookup']) {
+			let deps = capture(() => state[method]())
+			let collection = method === 'positions' ? state.inverse : state.map
+			assert.equal(deps.has(collection, ''), method !== 'lookup', method)
+			assert.equal(deps.has(state.key, 'value'), false, method)
+			assert.ok(deps.has(state.model, 'value'), method)
+		}
+	})
+
+	await t.test('explicit map type arguments override inferred class policies', () => {
+		let state = new KeyedCollections()
+		let deps = capture(() => state.overriddenFields())
+		assert.ok(deps.has(state.overrides, ''))
+		assert.equal(deps.has(state.model, 'value'), false)
+		assert.ok(deps.has(state.key, 'value'))
+	})
+
+	await t.test('nullable maps and sets track membership without subscribing to item fields', () => {
+		let state = new KeyedCollections()
+		for (let [method, name] of [['optionalLookup', 'optional'], ['setCallback', 'set'], ['setEntries', 'plain']]) {
+			let deps = capture(() => state[method]())
+			assert.ok(deps.has(state[name], ''), method)
+			assert.equal(deps.has(state.key, 'value'), false, method)
+		}
+		state.optional = null
+		assert.equal(state.optionalLookup(), undefined)
+	})
+
+	await t.test('empty maps and sets notify readers after the first insertion', () => {
+		let state = new KeyedCollections()
+		state.map.clear()
+		state.set.clear()
+		state.plain.clear()
+		let updates = []
+		for (let method of ['mapCallback', 'setCallback', 'setEntries']) {
+			runTracked({willUpdate() { updates.push(method) }}, () => state[method]())
+		}
+		state.insert()
+		assert.deepEqual(updates.sort(), ['mapCallback', 'setCallback', 'setEntries'])
+	})
+
+	await t.test('writes through map lookups and callbacks respect item opt-outs', () => {
+		let state = new KeyedCollections()
+		let silent = observe(state.key, 'value')
+		let active = observe(state.model, 'value')
+		state.change()
+		assert.equal(state.key.value, 4)
+		assert.deepEqual(silent, [])
+		assert.deepEqual(active, [3])
 	})
 
 	await t.test('class prototypes are stable for dot and literal element access', () => {

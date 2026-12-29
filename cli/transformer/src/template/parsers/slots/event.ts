@@ -18,10 +18,10 @@ export class EventSlotParser extends SlotParserBase {
 	/** For `@@comEvent`. */
 	private forceComponentTargetType: boolean = false
 
-	/** A stable listener for an expression evaluated on each update. */
+	/** The stable listener for a callback that can change on each update. */
 	private binding?: ts.Identifier
 
-	/** Local callback when several replaceable listeners share an element. */
+	/** The current callback when several replaceable listeners share an element. */
 	private latest?: ts.Identifier
 
 	/** Indicates whether attach to target component or element. */
@@ -74,7 +74,7 @@ export class EventSlotParser extends SlotParserBase {
 		}
 	}
 
-	/** Allocate a stable listener independently of the host registration. */
+	/** Prepares a stable listener before the host registers it. */
 	private prepareBinding() {
 		Modifier.addImport('EventBinding', 'lupos.html')
 
@@ -89,7 +89,7 @@ export class EventSlotParser extends SlotParserBase {
 		this.binding = factory.createIdentifier(name)
 	}
 
-	/** Register component listeners once per instance, including replaceable callbacks. */
+	/** Emits a single registration per component instance, even when the callback changes. */
 	private outputComponentInit() {
 		let factory = transformContext.factory
 		let component = this.tree.getRefedComponentName(this.node)!
@@ -122,7 +122,7 @@ export class EventSlotParser extends SlotParserBase {
 		let factory = transformContext.factory
 		let dynamic = group.slots.filter(slot => slot.isAnyValueCantTransfer())
 
-		// Several local assignments are faster than writing to separate binding objects.
+		// For multiple callbacks, local assignments avoid a property write on each binding.
 		if (dynamic.length === 1) {
 			dynamic[0].prepareBinding()
 		}
@@ -142,7 +142,7 @@ export class EventSlotParser extends SlotParserBase {
 		return this.createVariableAssignment(group.name, binding, false)
 	}
 
-	/** Keep transferable methods direct and register replaceable handlers in the same group. */
+	/** Creates a group entry that calls a transferable method directly or uses the current callback. */
 	private outputEntry(): ts.Expression[] {
 		let factory = transformContext.factory
 
@@ -153,7 +153,7 @@ export class EventSlotParser extends SlotParserBase {
 		]
 	}
 
-	/** Forward all DOM or gesture arguments through the current group-local callback. */
+	/** Creates a handler that forwards all DOM or gesture arguments to the current local callback. */
 	private outputLocalHandler(latest: ts.Identifier) {
 		let factory = transformContext.factory
 		let rest = factory.createToken(ts.SyntaxKind.DotDotDotToken)

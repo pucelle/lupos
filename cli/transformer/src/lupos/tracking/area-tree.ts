@@ -5,6 +5,7 @@ import {TrackingRange, TrackingRanges} from './ranges'
 import {getTrackingTraversal, TrackingTraversal} from './traversal'
 import {TrackingPatch} from './patch'
 import {TrackingHelper} from './helper'
+import {ObservedChecker} from './observed-checker'
 
 
 export enum TrackingAreaTypeMask {
@@ -189,6 +190,7 @@ export namespace TrackingAreaTree {
 		let type = OWN_AREA_TYPES[kind]
 		if (type === TrackingAreaTypeMask.FunctionLike && kind !== ts.SyntaxKind.SetAccessor) {
 			if (transformContext.helper.isInstantlyRunFunction(node as ts.FunctionLikeDeclaration)
+				|| ObservedChecker.isMapSetForEachCallback(node)
 				|| TrackingPatch.isForceInstantlyRun(node)
 			) {
 				type |= TrackingAreaTypeMask.InstantlyRunFunction

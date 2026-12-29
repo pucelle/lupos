@@ -12,7 +12,7 @@ class Instance extends Template<string> {
 }
 
 
-/** Record the flags received by the projected content. */
+/** Represents projected content that records the lifecycle flags it receives. */
 class Projection extends ProjectionPart<object> {
 	connect = vi.fn()
 	disconnect = vi.fn()
@@ -63,7 +63,10 @@ describe('Shared template runtime', () => {
 		let second = {afterConnectCallback: vi.fn(), beforeDisconnectCallback: vi.fn(() => right.promise)}
 		let cleanup = {dispose: vi.fn()}
 
-		/** Paint can stop traversal after a callback changes the scene. */
+		/**
+		 * Yields parts one at a time to verify
+		 * that each disconnect starts before traversal continues.
+		 */
 		function* parts() {
 			yield [first, PartPositionType.DirectChildNode] as const
 			expect(first.beforeDisconnectCallback).toHaveBeenCalledWith(DIRECT_PART_CHANGE)

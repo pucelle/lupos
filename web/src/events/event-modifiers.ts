@@ -12,7 +12,7 @@ export const BUTTON_NAME_MODIFIERS = {
 }
 
 
-/** Logical and native dispatch share the same propagation contract. */
+/** Represents the propagation controls shared by native and logical events. */
 interface ModifierEvent {
 	target: unknown
 	preventDefault(): void
@@ -20,11 +20,11 @@ interface ModifierEvent {
 }
 
 
-/** Default for omitted modifier lists. */
+/** The default list when no modifiers are supplied. */
 const EMPTY_NAMES: readonly string[] = []
 
 
-/** Compare a saved registration with its fixed and dynamic modifiers without concatenating them. */
+/** Returns whether the saved names match the defaults followed by the new modifiers. */
 export function sameNames(
 	previous: readonly string[] = EMPTY_NAMES,
 	next: readonly string[] = EMPTY_NAMES,
@@ -49,7 +49,7 @@ export function sameNames(
 }
 
 
-/** Resolve registration-time names once, including aliases for the same button. */
+/** Resolves event modifiers and mouse button aliases into reusable filter settings. */
 export function prepare(names: readonly string[]) {
 	let buttons = 0
 	
@@ -71,26 +71,26 @@ export function prepare(names: readonly string[]) {
 }
 
 
-/** Reusable settings for one listener configuration. */
+/** Represents the filter settings for one combination of event modifiers. */
 export type Prepared = Readonly<ReturnType<typeof prepare>>
 
 
-/** Compiled lists carry their filters. Plain arrays from older templates remain valid. */
+/** Represents modifier names with optional precomputed filters. Plain arrays are also valid. */
 export interface Names extends ReadonlyArray<string> {
 
-	/** Only the static declaration owns these settings, never its listener state. */
+	/** The filter settings shared by all listeners created from this declaration. */
 	readonly prepared?: Prepared
 }
 
 
-/** Share one immutable list per static declaration without changing the event tuple format. */
+/** Creates an immutable list of modifier names and filters shared by a static declaration. */
 export function prepareStatic(...names: string[]): Names {
 	Object.defineProperty(names, 'prepared', {value: Object.freeze(prepare(names))})
 	return Object.freeze(names)
 }
 
 
-/** Filter native input before applying actions to the logical receiver. */
+/** Filters native input and applies matching actions to the logical event. */
 export function applyPrepared(el: unknown, event: ModifierEvent, settings: Prepared, input: MouseEvent) {
 	if (settings.wheel && !matchesWheel(input as WheelEvent, settings.wheel)) {
 		return false
@@ -100,14 +100,14 @@ export function applyPrepared(el: unknown, event: ModifierEvent, settings: Prepa
 }
 
 
-/** Resolve wheel direction without allocating a modifier list during dispatch. */
+/** Returns whether the wheel movement matches the requested direction. */
 function matchesWheel(event: Pick<WheelEvent, 'deltaY'>, direction: string) {
 	return event.deltaY < 0 && direction === 'up'
 		|| event.deltaY > 0 && direction === 'down'
 }
 
 
-/** An empty button mask accepts every button. */
+/** Returns whether the mouse input matches the filters. An empty button mask accepts any button. */
 function matchesMouse(event: MouseEvent, settings: Prepared) {
 	if (settings.control && getControlKeyCode(event) !== settings.control) {
 		return false
@@ -117,7 +117,7 @@ function matchesMouse(event: MouseEvent, settings: Prepared) {
 }
 
 
-/** Self must match before either action can affect propagation. */
+/** Applies `prevent` and `stop` after checking the `self` modifier. */
 function applyActions(el: unknown, event: ModifierEvent, settings: Prepared) {
 	if (settings.self && event.target !== el) {
 		return false
@@ -135,19 +135,19 @@ function applyActions(el: unknown, event: ModifierEvent, settings: Prepared) {
 }
 
 
-/** Filter mouse input supplied with an unprepared modifier list. */
+/** Returns whether the mouse event matches the supplied modifiers. */
 export function mouseEventFilter(e: MouseEvent, modifiers: readonly string[]) {
 	return matchesMouse(e, prepare(modifiers))
 }
 
 
-/** Filter wheel input by the first supplied direction. */
+/** Returns whether the wheel movement matches the first direction in the modifier list. */
 export function wheelEventFilter(e: Pick<WheelEvent, 'deltaY'>, [modifier]: readonly string[]) {
 	return matchesWheel(e, modifier)
 }
 
 
-/** Apply only the propagation and default-action modifiers. */
+/** Checks `self` and applies the propagation and default-action modifiers. */
 export function applyEventModifiers(el: unknown, event: ModifierEvent, modifiers: readonly string[]) {
 	return applyActions(el, event, prepare(modifiers))
 }

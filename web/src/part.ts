@@ -152,11 +152,14 @@ export function getTemplatePartParameter(param: PartCallbackParameterMask | 0, p
 export const DIRECT_PART_CHANGE = PartCallbackParameterMask.FromOwnStateChange | PartCallbackParameterMask.AsDirectNode
 
 
-/** A positioned connection or a receiver that only needs permanent disposal. */
+/** Represents a part and its position, or a receiver that needs only permanent disposal. */
 export type TemplatePart = readonly [Part, PartPositionType] | readonly [Disposable, null]
 
 
-/** Compiler output alternates each receiver and its position, with null reserved for disposal. */
+/**
+ * Represents alternating receivers and positions in compiler output.
+ * A `null` position marks a receiver that only needs disposal.
+ */
 export type FlatTemplateParts<Entry extends TemplatePart = TemplatePart> = readonly Entry[number][]
 
 
@@ -267,7 +270,7 @@ export class PartDelegator<B extends DelegatedBinding = DelegatedBinding> implem
 			return
 		}
 
-		// A binding may synchronously disconnect its host from inside the hook.
+		// A binding can disconnect its host synchronously from its own lifecycle callback.
 		this.pendingDisconnect = undefined
 		this.connectedState = PartConnectedState.Connected
 
