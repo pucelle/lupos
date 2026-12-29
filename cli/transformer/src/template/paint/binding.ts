@@ -7,7 +7,7 @@ import {getExplicitProperties, hasBindingReference, trackMembersOf} from '../pro
 import {componentMember, isPlainInput} from '../component-input'
 import type {PaintTemplateEmitter} from './emitter'
 import type {PaintElementInfo} from './node'
-import {emitEvent, flushEvents} from './event'
+import {emitEvent} from './event'
 
 
 /** Delegators receive a predeclared ref. Props publish their update-only receiver directly. */
@@ -17,11 +17,11 @@ type BindingSource = ts.Identifier | {props: ts.Expression}
 /** Compile the same input assignments for either constructor form. */
 export function emitAttributes(ctx: PaintTemplateEmitter, node: HTMLNode, target: ts.Identifier, info: PaintElementInfo) {
 	let previous: BindingSource | undefined
-	let entries: ts.Expression[] = []
+	let afterOn = false
 
 	for (let attr of node.attrs ?? []) {
 		if (attr.name.startsWith('@')) {
-			emitEvent(ctx, target, attr, entries)
+			emitEvent(ctx, target, attr, afterOn)
 			continue
 		}
 
@@ -29,8 +29,6 @@ export function emitAttributes(ctx: PaintTemplateEmitter, node: HTMLNode, target
 			emitAttribute(ctx, target, attr, info)
 			continue
 		}
-
-		flushEvents(ctx, target, entries)
 
 		if (attr.name === ':ref' || attr.name === ':ref.binding') {
 			emitReference(ctx, target, attr, attr.name === ':ref.binding' ? previous : undefined)
@@ -46,10 +44,9 @@ export function emitAttributes(ctx: PaintTemplateEmitter, node: HTMLNode, target
 				: undefined
 
 			emitBinding(ctx, target, attr, info.index === null && !previous, previous)
+			afterOn ||= /^\??:on(?:\.|$)/.test(attr.name)
 		}
 	}
-
-	flushEvents(ctx, target, entries)
 }
 
 
@@ -173,7 +170,7 @@ function emitReference(ctx: PaintTemplateEmitter, target: ts.Identifier, attr: H
 		? source
 		: ctx.construct('PaintRefBinding', [target, ctx.f.createIdentifier('$context')])
 
-	ctx.registerPart(binding, target)
+	ctx.addPart(binding, target)
 
 	if (source && 'props' in source) {
 		ctx.updates.push(ctx.call(binding, 'setRefValue', [source.props]))
@@ -285,7 +282,14 @@ function emitBinding(
 			parameters.push(createBindingRefCallback(ref))
 		}
 
-		receiver = ctx.constructPart('PaintPartDelegator', target, parameters, internal?.name === 'PaintOnBinding')
+		receiver = ctx.construct('PaintPartDelegator', parameters)
+
+		if (internal?.name === 'PaintOnBinding') {
+			ctx.init.push(ctx.call(receiver, 'afterConnectCallback', [ctx.f.createNumericLiteral(0)]))
+		}
+		else {
+			ctx.addPart(receiver, target)
+		}
 	}
 
 	let parsed = TemplateSlotPlaceholder.parseTemplateContent(attr.value ?? '', attr.quoted)

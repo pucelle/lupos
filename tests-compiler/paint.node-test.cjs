@@ -106,7 +106,7 @@ test('paint emits retained constructors, typed properties and nested content wit
 		assert.match(js, /new Local\(\)/)
 		assert.match(js, /import Tile from ["']\.\/tile\.js["']/)
 		assert.match(js, /\.gap = 4/)
-		assert.match(js, /new PaintEventBinding/)
+		assert.match(js, /new EventBinding\(\$context\)/)
 		assert.match(js, /new PaintTemplateSlot/)
 		assert.equal((js.match(/new PaintTemplateMaker/g) ?? []).length, 2)
 		assert.doesNotMatch(js, /lupos\.html|document\.|draw`/)
@@ -232,7 +232,7 @@ test('paint emits retained dynamic tags and narrows each lazy switch case', () =
 		assert.match(js, /new PaintCacheableSwitchBlock\(/)
 		assert.match(js, /new PaintCacheBlock\(/)
 		assert.match(js, /\$node\.width = /)
-		assert.match(js, /new PaintEventBinding\(\$node/)
+		assert.match(js, /\$node\.on\("select", (\$paint_\d+)\.handle, \1\)/)
 		assert.doesNotMatch(js, /lupos\.html|document\.|paint`|lu:switch/)
 	})
 })
@@ -608,14 +608,15 @@ test('HTML and Paint :props infer their own targets and reserve explicit inputs'
 })
 
 
-test('paint emits one list with listeners before refs across all roots', () => {
+test('paint binds events directly and keeps only refs in the lifecycle list', () => {
 	compilePaint([
 		"import {paint, Rect, PaintGroup} from 'lupos.paint'",
 		'export const view = paint`<PaintGroup :ref=${() => {}}><Rect @select=${() => {}} /></PaintGroup><Rect :ref=${() => {}} />`',
 	], (result, read) => {
 		assert.equal(result.status, 0, result.output)
 		let js = read()
-		assert.match(js, /let (\$paint_\d+) = new PaintRefBinding[\s\S]*?let (\$paint_\d+) = new PaintEventBinding[\s\S]*?let (\$paint_\d+) = new PaintRefBinding[\s\S]*?listeners: \[\2\],[\s\S]*?parts: \[\1, 1, \3, 1\]/)
+		assert.match(js, /let (\$paint_\d+) = new PaintRefBinding[\s\S]*?let (\$paint_\d+) = new EventBinding[\s\S]*?\.on\("select", \2\.handle, \2\)[\s\S]*?let (\$paint_\d+) = new PaintRefBinding[\s\S]*?parts: \[\1, 1, \3, 1\]/)
+		assert.doesNotMatch(js, /listeners:|listenerCount:/)
 		assert.doesNotMatch(js, /PaintRootTemplate|\$rootPart/)
 		assert.doesNotMatch(js, /bindings:|undefined, false/)
 	})
@@ -769,7 +770,7 @@ test('calls, getters and excluded effects retain their evaluations and spread bi
 })
 
 
-test('groups receiver methods, merges scalar guards, and keeps effectful reads and handler fields dynamic', () => {
+test('binds receiver methods directly, merges scalar guards, and keeps effectful reads and handler fields dynamic', () => {
 	compilePaint([
 		"import {paint, Rect} from 'lupos.paint'",
 		"import {html} from 'lupos.html'",
@@ -790,8 +791,8 @@ test('groups receiver methods, merges scalar guards, and keeps effectful reads a
 		let js = read()
 		let body = js.slice(js.indexOf('export class View'))
 		assert.match(js, /\.width = \$values\[0\];\s+\$paint_0.height = \$values\[0\]/)
-		assert.match(js, /new PaintEvents\(.+?"select", \$context.hit, \["once"\]\]\)/)
-		assert.match(js, /new PaintEventBinding\(.+?"select"/)
+		assert.match(js, /\.once\("select", \$context.hit, \$context\)/)
+		assert.match(js, /\.on\("select", (\$paint_\d+)\.handle, \1\)/)
 		assert.match(body, /this.handler/)
 		assert.equal((body.match(/this\.next\(\)/g) ?? []).length, 2)
 		assert.match(js, /\.update\(\$values\[\d+\], "select", \$context.hit\)/)

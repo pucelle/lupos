@@ -38,9 +38,6 @@ export abstract class PaintUpdateEmitter extends TemplateBasis {
 	/** Real root nodes and variable-length root fragments. */
 	readonly roots: ts.Identifier[] = []
 
-	/** Keep listeners installed until the final leave event. */
-	private listeners: ts.Identifier[] = []
-
 	/** Compiler-only targets determine which bindings belong to direct roots. */
 	private parts: [ts.Expression, ts.Identifier | null][] = []
 
@@ -268,23 +265,6 @@ export abstract class PaintUpdateEmitter extends TemplateBasis {
 		return id
 	}
 
-	/** Collect a receiver without storing its target on the runtime binding. */
-	constructPart(name: string, target: ts.Identifier, parameters: ts.Expression[], listener = false) {
-		let part = this.construct(name, parameters)
-		this.registerPart(part, target, listener)
-		return part
-	}
-
-	/** Register in attribute order even when a binding needs its ref during initialization. */
-	registerPart(part: ts.Identifier, target: ts.Identifier, listener = false) {
-		if (listener) {
-			this.listeners.push(part)
-		}
-		else {
-			this.addPart(part, target)
-		}
-	}
-
 	/** Place component connection after its own refs, before descendant parts. */
 	addComponent(target: ts.Identifier) {
 		this.addPart(this.f.createPropertyAccessExpression(target, '$connectionPart'), target)
@@ -323,11 +303,7 @@ export abstract class PaintUpdateEmitter extends TemplateBasis {
 			f.createPropertyAssignment('roots', f.createArrayLiteralExpression(this.roots)),
 		]
 
-		if (this.listeners.length) {
-			fields.push(f.createPropertyAssignment('listeners', f.createArrayLiteralExpression(this.listeners)))
-		}
-
-		if (this.parts.length || binder && this.listeners.length) {
+		if (this.parts.length || binder) {
 			let roots = new Set(this.roots)
 			let parts: ts.Expression[] = []
 
