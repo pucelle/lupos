@@ -7,8 +7,8 @@ import {Modifier, DeclarationScopeTree, transformContext} from '../../../core'
 
 export class ComponentSlotParser extends SlotParserBase {
 
-	/** Nodes parameters for `new SlotRange(...)` */
-	private slotRangeNodesGetter: (() => ts.Expression[]) | null = null
+	/** Construct the caller's range after the node references are available. */
+	private makeProjectionRange: (() => ts.NewExpression) | null = null
 
 	override preInit() {
 		let comName = this.node.tagName!
@@ -32,11 +32,7 @@ export class ComponentSlotParser extends SlotParserBase {
 	}
 
 	override postInit() {
-		let hasRestSlotContentExisted = this.node.children.length > 0
-
-		if (hasRestSlotContentExisted) {
-			this.slotRangeNodesGetter = this.prepareNodesSlotRangeNodes()
-		}
+		this.makeProjectionRange = this.prepareProjectionRange()
 	}
 
 	override outputInit() {
@@ -68,12 +64,7 @@ export class ComponentSlotParser extends SlotParserBase {
 		let factory = transformContext.factory
 		Modifier.addImport('matchDynamicComponent', 'lupos.html')
 
-		let range: ts.Expression = factory.createNull()
-		if (this.slotRangeNodesGetter) {
-			Modifier.addImport('SlotRange', 'lupos.html')
-			range = factory.createNewExpression(factory.createIdentifier('SlotRange'), undefined, this.slotRangeNodesGetter())
-		}
-
+		let range = this.makeProjectionRange?.() ?? factory.createNull()
 		let node = factory.createIdentifier(nodeName)
 		let match = factory.createCallExpression(factory.createIdentifier('matchDynamicComponent'), undefined, [
 			node, factory.createIdentifier(comName), range,
@@ -86,24 +77,17 @@ export class ComponentSlotParser extends SlotParserBase {
 	}
 
 	override outputMoreInit() {
-		let hasRestSlotContentExisted = this.node.children.length > 0
-
-		// $com_0.$setRestSlotNodes(startNode, endNode)
-		if (hasRestSlotContentExisted) {
-			let comVariableName = this.getRefedComponentName()!
-			let contentRangeNodes = this.slotRangeNodesGetter!()
-
-			return transformContext.factory.createCallExpression(
-				transformContext.factory.createPropertyAccessExpression(
-					transformContext.factory.createIdentifier(comVariableName),
-					transformContext.factory.createIdentifier('$setRestSlotRangeNodes')
-				),
-				undefined,
-				contentRangeNodes
-			)  
+		if (!this.makeProjectionRange) {
+			return []
 		}
 
-		return []
+		let factory = transformContext.factory
+		let component = factory.createIdentifier(this.getRefedComponentName()!)
+
+		return factory.createAssignment(
+			factory.createPropertyAccessExpression(component, '$projectionRange'),
+			this.makeProjectionRange()
+		)
 	}
 }
 

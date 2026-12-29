@@ -17,8 +17,8 @@ export class DynamicComponentSlotParser extends SlotParserBase {
 	/** new TemplateSlot(...) */
 	private templateSlotGetter!: () => ts.Expression
 
-	/** Nodes parameters for `new SlotRange(...)` */
-	private slotRangeNodesGetter: (() => ts.Expression[]) | null = null
+	/** Construct the caller's range after the node references are available. */
+	private makeProjectionRange: (() => ts.NewExpression) | null = null
 
 	override preInit() {
 		this.blockVariableName = this.tree.makeUniqueBlockName()
@@ -27,12 +27,7 @@ export class DynamicComponentSlotParser extends SlotParserBase {
 	}
 
 	override postInit() {
-		let hasContentExisted = this.node.children.length > 0
-
-		if (hasContentExisted) {
-			Modifier.addImport('SlotRange', 'lupos.html')
-			this.slotRangeNodesGetter = this.prepareNodesSlotRangeNodes()
-		}
+		this.makeProjectionRange = this.prepareProjectionRange()
 	}
 
 	protected override prepareTemplateSlotParametersGetter() {
@@ -79,7 +74,6 @@ export class DynamicComponentSlotParser extends SlotParserBase {
 		let hasNodeRefed = this.hasNodeRefed()
 		let nodeName = this.getRefedNodeName()
 		let comName = this.getRefedComponentName()
-		let hasContentExisted = this.node.children.length > 0
 
 		// let $com_0
 		if (comName) {
@@ -93,7 +87,7 @@ export class DynamicComponentSlotParser extends SlotParserBase {
 		//	   ...nodeAttrInits
 		//   },
 		//   new TemplateSlot(new SlotPosition(SlotPositionType.Before, nextChild)),
-		//   new SlotRange() / null
+		//   new ProjectionRange() / null
 		// )
 
 		// The event part belongs to this instance, including when the constructor changes.
@@ -148,13 +142,8 @@ export class DynamicComponentSlotParser extends SlotParserBase {
 		)
 
 
-		// new SlotRange(...)
-		let contentRange = hasContentExisted ? [transformContext.factory.createNewExpression(
-			transformContext.factory.createIdentifier('SlotRange'),
-			undefined,
-			this.slotRangeNodesGetter!()
-		)] : []
-		
+		let range = this.makeProjectionRange ? [this.makeProjectionRange()] : []
+
 		return [
 			slotInit,
 			transformContext.factory.createVariableStatement(
@@ -171,7 +160,7 @@ export class DynamicComponentSlotParser extends SlotParserBase {
 								binderFn,
 								transformContext.factory.createIdentifier(nodeName),
 								transformContext.factory.createIdentifier(this.slotVariableName),
-								...contentRange
+								...range
 							]
 						)
 					)],

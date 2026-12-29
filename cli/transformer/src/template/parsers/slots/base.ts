@@ -411,42 +411,31 @@ export abstract class SlotParserBase {
 		}
 	}
 
-	/** 
-	 * Prepare nodes for `SlotRange`, and return a getter,
-	 * call which will get slot range node.
-	 */
-	protected prepareNodesSlotRangeNodes(): (() => ts.Expression[]) | null {
-		if (this.node.children.length === 0) {
+	/** Prepare stable boundaries shared by static, dynamic and hydrated components. */
+	protected prepareProjectionRange(): (() => ts.NewExpression) | null {
+		if (!this.node.children.length) {
 			return null
 		}
 
-		let firstChild = this.node.firstChild!
-		let lastChild = this.node.lastChild!
+		Modifier.addImport('ProjectionRange', 'lupos.html')
 
-		// Will always have marker id, so can locate rest nodes from hydration.
-		let comment = new HTMLNode(HTMLNodeType.Comment, -1, -1)
-		comment.markerId = transformSession.nextMarkerId()
+		// The caller locates projected nodes by this marker after hydration.
+		let start = new HTMLNode(HTMLNodeType.Comment, -1, -1)
+		start.markerId = transformSession.nextMarkerId()
+		this.node.firstChild!.before(start)
 
-		firstChild.before(comment)
-		firstChild = comment
-
-		// Find previous stable, it always exists.
-		lastChild = HTMLNodeHelper.getPreviousStableNode(lastChild)!
-
-		this.tree.references.needRef(firstChild)
-		this.tree.references.needRef(lastChild)
+		let end = HTMLNodeHelper.getPreviousStableNode(this.node.lastChild!)!
+		this.tree.references.needRef(start)
+		this.tree.references.needRef(end)
 
 		return () => {
-			let firstChildName = this.tree.references.getRefedName(firstChild)
-			let lastChildName = this.tree.references.getRefedName(lastChild)
-
-			return [
-				transformContext.factory.createIdentifier(firstChildName),
-				transformContext.factory.createIdentifier(lastChildName),
-			]
+			let factory = transformContext.factory
+			return factory.createNewExpression(factory.createIdentifier('ProjectionRange'), undefined, [
+				factory.createIdentifier(this.tree.references.getRefedName(start)),
+				factory.createIdentifier(this.tree.references.getRefedName(end)),
+			])
 		}
 	}
-
 
 	/** 
 	 * Initialize and prepare.

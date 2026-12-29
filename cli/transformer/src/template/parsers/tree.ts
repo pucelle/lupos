@@ -4,7 +4,7 @@ import {DeclarationScope, transformContext, transformSession} from '../../core'
 import {PartPositionType} from '../../enums'
 import {HTMLNodeHelper, HTMLNodeReferences} from '../html-syntax'
 import {HTMLNode, HTMLNodeType, HTMLRoot, TemplatePartParser, TemplatePart, TemplatePartType, TemplateSlotPlaceholder} from '../../lupos-ts-module'
-import {SlotParserBase, DynamicComponentSlotParser, FlowControlSlotParser, PropertySlotParser, BindingSlotParser, EventSlotParser, AttributeSlotParser, TextSlotParser, ContentSlotParser, ComponentSlotParser, SlotTagSlotParser} from './slots'
+import {SlotParserBase, DynamicComponentSlotParser, FlowControlSlotParser, PropertySlotParser, BindingSlotParser, EventSlotParser, AttributeSlotParser, TextSlotParser, ContentSlotParser, ComponentSlotParser, SlotOutletParser} from './slots'
 import {TemplateParser} from './template'
 import {TreeOutputHandler} from './tree-output'
 import {VariableNames} from './variable-names'
@@ -14,7 +14,7 @@ type SlotParserConstructor = new (part: TemplatePart, tree: TreeParser) => SlotP
 
 /** Slot parser selected for each compilable template part type. */
 const SLOT_PARSER_BY_PART_TYPE: Partial<Record<TemplatePartType, SlotParserConstructor>> = {
-	[TemplatePartType.SlotTag]: SlotTagSlotParser,
+	[TemplatePartType.SlotTag]: SlotOutletParser,
 	[TemplatePartType.Component]: ComponentSlotParser,
 	[TemplatePartType.DynamicComponent]: DynamicComponentSlotParser,
 	[TemplatePartType.FlowControl]: FlowControlSlotParser,
@@ -49,7 +49,7 @@ export enum PartType {
 	Delegator,
 	Slot,
 	Block,
-	RestSlot,
+	Projection,
 }
 
 
@@ -175,20 +175,20 @@ export class TreeParser {
 					? this.refedComponentMap.get(part.node)!
 					: parser.blockVariableName
 
-				this.groupRestSlotParts(part.node, name, start)
+				this.groupProjectionParts(part.node, name, start)
 			}
 		}
 	}
 
 	/** Leave the host's own bindings in place and group only its descendants. */
-	private groupRestSlotParts(node: HTMLNode, name: string, start: number) {
+	private groupProjectionParts(node: HTMLNode, name: string, start: number) {
 		while (this.parts[start]?.node === node) {
 			start++
 		}
 
 		if (start < this.parts.length) {
 			this.parts.push({
-				type: PartType.RestSlot,
+				type: PartType.Projection,
 				name,
 				node,
 				position: PartPositionType.Normal,

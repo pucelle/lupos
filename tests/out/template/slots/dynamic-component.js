@@ -1,4 +1,4 @@
-import { Component, TemplateSlot, SlotPosition, SlotRange, ClassBinding, CompiledTemplateResult, TemplateMaker, DynamicComponentBlock, HTMLMaker } from 'lupos.html';
+import { Component, TemplateSlot, SlotPosition, ProjectionRange, ClassBinding, CompiledTemplateResult, TemplateMaker, DynamicComponentBlock, HTMLMaker } from 'lupos.html';
 import { trackGetOne, trackSetOne } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<!----><div com></div><!---->");
 /*
@@ -38,7 +38,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<!----><div com><!--iuQD-->Content<
     let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_4));
     let $block_0 = new DynamicComponentBlock(function (com) {
         $node_1 = com.el;
-    }, $node_1, $slot_0, new SlotRange($node_2, $node_3));
+    }, $node_1, $slot_0, new ProjectionRange($node_2, $node_3));
     $block_0.update(ChildComponent);
     return {
         el: $locator.el,
@@ -66,7 +66,7 @@ const $html_2 = /*#__PURE__*/ new HTMLMaker("<!----><div com><!--tS6D--><div></d
         $node_1 = com.el;
         $binding_0 = new ClassBinding($node_1);
         $binding_0.updateString('className');
-    }, $node_1, $slot_0, new SlotRange($node_2, $node_3));
+    }, $node_1, $slot_0, new ProjectionRange($node_2, $node_3));
     let $binding_1 = new ClassBinding($node_3);
     $block_0.update(ChildComponent);
     $binding_1.updateString('className');

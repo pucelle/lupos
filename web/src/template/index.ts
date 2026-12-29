@@ -1,4 +1,5 @@
 export * from './template'
+export * from './projection-part'
 export * from './template-maker'
 export * from './template-result-compiled'
 export * from './template-slot'

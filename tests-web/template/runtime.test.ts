@@ -1,7 +1,7 @@
 import {describe, expect, test, vi} from 'vitest'
 import {
 	AwaitBlock, CacheableKeyedBlock, CompiledTemplateResult, ForBlock, PerFrameTransition,
-	DIRECT_PART_CHANGE, PartCallbackParameterMask, PartPositionType, SlotContentType, Template, updateTemplateResultList,
+	DIRECT_PART_CHANGE, PartCallbackParameterMask, PartPositionType, ProjectionPart, SlotContentType, Template, updateTemplateResultList,
 } from '../../web/src'
 
 
@@ -12,7 +12,50 @@ class Instance extends Template<string> {
 }
 
 
+/** Record the flags received by the projected content. */
+class Projection extends ProjectionPart<object> {
+	connect = vi.fn()
+	disconnect = vi.fn()
+}
+
+
 describe('Shared template runtime', () => {
+	test('projection preserves source flags and ignores stale releases across outlet switches', () => {
+		let source = new Projection()
+		let first = {}
+		let second = {}
+		let leave = Promise.resolve()
+		source.disconnect.mockReturnValue(leave)
+
+		source.afterConnectCallback(0)
+		expect(source.connect).not.toHaveBeenCalled()
+		source.place(first)
+		source.place(second)
+		source.release(DIRECT_PART_CHANGE, first)
+		expect(source.connect.mock.calls).toEqual([[0]])
+		expect(source.disconnect).not.toHaveBeenCalled()
+
+		expect(source.beforeDisconnectCallback(DIRECT_PART_CHANGE)).toBe(leave)
+		source.afterConnectCallback(0)
+		expect(source.release(0, second)).toBe(leave)
+		source.place(first, DIRECT_PART_CHANGE)
+		expect(source.connect.mock.calls).toEqual([[0], [0], [DIRECT_PART_CHANGE]])
+		expect(source.disconnect.mock.calls).toEqual([[DIRECT_PART_CHANGE], [0]])
+	})
+
+	test('a projection placed first connects with the caller and can be released while detached', () => {
+		let source = new Projection()
+		let outlet = {}
+		source.place(outlet, DIRECT_PART_CHANGE)
+		expect(source.connect).not.toHaveBeenCalled()
+		source.afterConnectCallback(0)
+		source.beforeDisconnectCallback(0)
+		source.release(0, outlet)
+		source.afterConnectCallback(DIRECT_PART_CHANGE)
+		expect(source.connect.mock.calls).toEqual([[0]])
+		expect(source.disconnect.mock.calls).toEqual([[0]])
+	})
+
 	test('live disconnects finish each callback before advancing and wait for all leaves', async () => {
 		let left = Promise.withResolvers<void>()
 		let right = Promise.withResolvers<void>()

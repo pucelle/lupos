@@ -521,13 +521,10 @@ export class TreeOutputHandler {
 			let value: ts.Expression = factory.createIdentifier(part.name)
 
 			if (part.children) {
-				Modifier.addImport('RestSlotPart', 'lupos.html')
-				let range = TemplateSlotPlaceholder.isDynamicComponent(part.node.tagName!)
-					? 'contentRange'
-					: '$restSlotRange'
+				Modifier.addImport('HTMLProjection', 'lupos.html')
 
-				value = factory.createNewExpression(factory.createIdentifier('RestSlotPart'), undefined, [
-					factory.createPropertyAccessExpression(value, range),
+				value = factory.createNewExpression(factory.createIdentifier('HTMLProjection'), undefined, [
+					factory.createPropertyAccessExpression(value, '$projectionRange'),
 					this.outputParts(part.children),
 				])
 			}

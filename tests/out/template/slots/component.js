@@ -1,4 +1,4 @@
-import { Component, ClassBinding, TemplateSlot, SlotPosition, CompiledTemplateResult, TemplateMaker, HTMLMaker, RestSlotPart } from 'lupos.html';
+import { Component, ClassBinding, ProjectionRange, TemplateSlot, SlotPosition, CompiledTemplateResult, TemplateMaker, HTMLMaker, HTMLProjection } from 'lupos.html';
 import { trackGetOne, trackSetOne } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<div com=\"HEqJ\"></div>");
 /*
@@ -38,7 +38,7 @@ const $html_1 = /*#__PURE__*/ new HTMLMaker("<div com=\"HEqJ\"><!--7AYZ-->Rest C
     let $node_1 = $locator.getMarker("7AYZ");
     let $node_2 = $node_1.nextSibling;
     let $com_0 = new ChildComponent($node_0);
-    $com_0.$setRestSlotRangeNodes($node_1, $node_2);
+    $com_0.$projectionRange = new ProjectionRange($node_1, $node_2);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
@@ -61,12 +61,12 @@ const $html_2 = /*#__PURE__*/ new HTMLMaker("<div com=\"HEqJ\"><!--SDaY--><!--id
     let $node_3 = $node_2.nextSibling;
     let $com_0 = new ChildComponent($node_0);
     let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_2), 0, $locator.getNodes("idY6"));
-    $com_0.$setRestSlotRangeNodes($node_1, $node_3);
+    $com_0.$projectionRange = new ProjectionRange($node_1, $node_3);
     $slot_0.update(new CompiledTemplateResult($template_3, [], $context));
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
-        parts: [$com_0, 1, new RestSlotPart($com_0.$restSlotRange, [$slot_0, 0]), 0]
+        parts: [$com_0, 1, new HTMLProjection($com_0.$projectionRange, [$slot_0, 0]), 0]
     };
 });
 const $html_3 = /*#__PURE__*/ new HTMLMaker("<div></div>");
@@ -121,10 +121,10 @@ export class TestComponent extends Component {
             this.prop
         ], this);
     }
-    testRestSlotContent() {
+    testProjectedContent() {
         return new CompiledTemplateResult($template_1, [], this);
     }
-    testRestSlotContentWithPrecedingTemplateSlot() {
+    testProjectedContentWithPrecedingTemplateSlot() {
         return new CompiledTemplateResult($template_2, [], this);
     }
     testTagNameDeclare() {

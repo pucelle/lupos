@@ -12,11 +12,11 @@ export class TestComponent extends Component {
 		/>`
 	}
 
-	testRestSlotContent() {
+	testProjectedContent() {
 		return html`<ChildComponent>Rest Content</ChildComponent>`
 	}
 
-	testRestSlotContentWithPrecedingTemplateSlot() {
+	testProjectedContentWithPrecedingTemplateSlot() {
 		return html`<ChildComponent>${html`<div />`}Rest Content</ChildComponent>`
 	}
 

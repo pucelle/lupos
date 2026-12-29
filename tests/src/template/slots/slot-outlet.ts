@@ -5,11 +5,11 @@ export class TestComponent extends Component {
 
 	prop: number = 1
 
-	testRestSlot() {
+	testSlotOutlet() {
 		return html`<div><slot /></div>`
 	}
 
-	testRestSlotWithContent() {
+	testSlotOutletWithContent() {
 		return html`<ChildCom><div>Content</div></>`
 	}
 }

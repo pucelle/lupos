@@ -2,7 +2,8 @@ import {SlotParserBase} from './base'
 import {transformContext} from '../../../core'
 
 
-export class SlotTagSlotParser extends SlotParserBase {
+/** Compile a receiving <slot> into its placement part. */
+export class SlotOutletParser extends SlotParserBase {
 
 	/** Lifecycle part for this slot's placement. */
 	private slotVariableName!: string
@@ -14,11 +15,11 @@ export class SlotTagSlotParser extends SlotParserBase {
 	override outputMoreInit() {
 		let nodeName = this.getRefedNodeName()
 
-		// `$context.$applyRestSlotNodes($node_0)`
+		// `$context.$project($node_0)`
 		let placement = transformContext.factory.createCallExpression(
 			transformContext.factory.createPropertyAccessExpression(
 				this.tree.createContextIdentifier(),
-				transformContext.factory.createIdentifier('$applyRestSlotNodes')
+				transformContext.factory.createIdentifier('$project')
 			),
 			undefined,
 			[
