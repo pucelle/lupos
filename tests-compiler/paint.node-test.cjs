@@ -824,6 +824,35 @@ test('folds escaped HTML text and attributes and preserves dynamic markup and ou
 })
 
 
+test('HTML and Paint loops separate collection tracking from item tracking', () => {
+	compilePaint([
+		"import {Observed, UnObserved} from 'lupos'",
+		"import {paint, Rect} from 'lupos.paint'",
+		"import {html} from 'lupos.html'",
+		'class Passive implements UnObserved {size = 1}',
+		'class Active implements Observed {size = 1}',
+		'export class List implements Observed {',
+		' rows: Passive[] = []',
+		' active: UnObserved<Active[]> = []',
+		' view() { return [',
+		'  html`<lu:for ${row} of ${this.rows}><div>${row.size}</div></lu:for>`,',
+		'  paint`<lu:for ${shape} of ${this.rows}><Rect .width=${shape.size} /></lu:for>`,',
+		'  html`<lu:for ${item} of ${this.active}><div>${item.size}</div></lu:for>`,',
+		'  paint`<lu:for ${entry} of ${this.active}><Rect .width=${entry.size} /></lu:for>`',
+		' ] }',
+		'}',
+	], (result, read) => {
+		assert.equal(result.status, 0, result.output)
+		let js = read()
+		assert.match(js, /trackGetOne\(this\.rows, ""\)/)
+		assert.doesNotMatch(js, /trackGetOne\(this\.active, ""\)/)
+		assert.doesNotMatch(js, /trackGetOne\((row|shape), "size"\)/)
+		assert.match(js, /trackGetOne\(item, "size"\)/)
+		assert.match(js, /trackGetOne\(entry, "size"\)/)
+	})
+})
+
+
 test('groups only compatible component inputs in HTML and Paint', () => {
 	let fixture = path.join(repositoryRoot, 'tests/src/template/slots/grouped-inputs.ts')
 	compilePaint([

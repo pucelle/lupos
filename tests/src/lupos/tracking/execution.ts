@@ -1,4 +1,79 @@
-import type {Observed} from 'lupos'
+import type {Observed, UnObserved} from 'lupos'
+
+
+/** Represents a retained node that handles its own invalidation. */
+class NodeBase implements UnObserved {
+
+	/** The value read without an automatic subscription. */
+	value = 1
+}
+
+
+/** Represents an item that inherits its observation policy. */
+class Item extends NodeBase {}
+
+
+/** Represents an observed item in an unobserved array. */
+class Model implements Observed {
+
+	/** The value that triggers updates to readers of the model. */
+	value = 2
+}
+
+
+/** Represents collections whose membership and item fields have independent subscriptions. */
+export class Collections implements Observed {
+
+	/** The array that inherits observation from this owner. */
+	items: Item[] = [new Item()]
+
+	/** The equivalent generic array declaration. */
+	generic: Array<Item> = [new Item()]
+
+	/** The array that can be replaced with `null`. */
+	optional: Item[] | null = [new Item()]
+
+	/** The outer array containing the same observed list. */
+	nested: Item[][] = [this.items]
+
+	/** The explicitly observed array of unobserved items. */
+	visible: Observed<Item[]> = [new Item()]
+
+	/** The unobserved array of observed models. */
+	hidden: UnObserved<Model[]> = [new Model()]
+
+	/** The array whose item annotation is erased by TypeScript. */
+	plain: UnObserved<{value: number}>[] = [{value: 3}]
+
+	/** Returns values from indexed reads, destructuring, callbacks, loops and shallow copies. */
+	read() {
+		let [first] = this.items
+		let values = [this.items[0].value, first.value]
+		for (let item of this.items) {
+			values.push(item.value)
+		}
+
+		return [
+			values,
+			this.items.slice().map(item => item.value),
+			this.generic.map(item => item.value),
+			this.optional?.map(item => item.value),
+			this.nested[0].map(item => item.value),
+			this.visible.map(item => item.value),
+			this.hidden.map(item => item.value),
+			this.plain.map(item => item.value),
+		]
+	}
+
+	/** Appends items to both observed and unobserved arrays. */
+	append() {
+		this.items.push(new Item())
+		this.generic.push(new Item())
+		this.optional?.push(new Item())
+		this.visible.push(new Item())
+		this.hidden.push(new Model())
+	}
+}
 
 
 /** Execution-sensitive tracking cases exercised by the runtime compiler tests. */
@@ -20,6 +95,21 @@ export class Execution implements Observed {
 
 	/** Count evaluation without changing the receiver field. */
 	count = 0
+
+	/** Detect method overrides without subscribing to the class prototype. */
+	get overridesAnd() {
+		return this.and !== Execution.prototype.and
+	}
+
+	/** Literal element access resolves to the same class prototype. */
+	get basePrototype() {
+		return Execution['prototype']
+	}
+
+	/** An ordinary field with the same name remains mutable. */
+	readPrototype(data: Observed<{prototype: number}>) {
+		return data.prototype
+	}
 
 	/** A getter must run once per authored use. */
 	get current() {

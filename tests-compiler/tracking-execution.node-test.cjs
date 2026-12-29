@@ -5,7 +5,7 @@ const {compileTracking} = require('./compiler-test-helpers.cjs')
 
 /** Check subscriptions and notification values as well as the generated fixtures. */
 test('tracking follows evaluated expressions and completed writes', async t => {
-	let {Execution} = await compileTracking(t, 'execution')
+	let {Collections, Execution} = await compileTracking(t, 'execution')
 	let {beginTrack, endTrack, trackGet, runTracked} = await import('lupos')
 
 	/** Inspect exactly which receiver and key a render consumed. */
@@ -26,6 +26,41 @@ test('tracking follows evaluated expressions and completed writes', async t => {
 		runTracked({willUpdate() { seen.push(obj[key]) }}, () => trackGet(obj, key))
 		return seen
 	}
+
+	await t.test('array membership and item fields have independent dependencies', () => {
+		let state = new Collections()
+		let deps = capture(() => state.read())
+		for (let key of ['items', 'generic', 'optional', 'visible', 'plain']) {
+			let list = state[key]
+			assert.ok(deps.has(list, ''), key)
+			assert.equal(deps.has(list[0], 'value'), false, key)
+		}
+
+		assert.ok(deps.has(state.nested, 0))
+		assert.equal(deps.has(state.hidden, ''), false)
+		assert.ok(deps.has(state.hidden[0], 'value'))
+		state.optional = null
+		assert.ok(capture(() => state.read()).has(state, 'optional'))
+	})
+
+	await t.test('inserting unobserved items still notifies the array subscriber', () => {
+		let state = new Collections()
+		let changes = ['items', 'generic', 'optional', 'visible', 'hidden'].map(key => observe(state[key], ''))
+		state.append()
+		assert.deepEqual(changes.map(seen => seen.length), [1, 1, 1, 1, 0])
+	})
+
+	await t.test('class prototypes are stable for dot and literal element access', () => {
+		let state = new Execution()
+		assert.equal(capture(() => state.overridesAnd).has(Execution, 'prototype'), false)
+		assert.equal(capture(() => state.basePrototype).has(Execution, 'prototype'), false)
+	})
+
+	await t.test('ordinary fields named prototype remain observable', () => {
+		let state = new Execution()
+		let data = {prototype: 1}
+		assert.ok(capture(() => state.readPrototype(data)).has(data, 'prototype'))
+	})
 
 	await t.test('short-circuit conditions preserve the dependency on both outcomes', () => {
 		let state = new Execution()

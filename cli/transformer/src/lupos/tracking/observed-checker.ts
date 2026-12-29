@@ -1,7 +1,6 @@
 import ts from 'typescript'
 import {AccessNode} from '../../lupos-ts-module'
 import {defineSessionState, transformContext} from '../../core'
-import {GenericType} from 'typescript'
 import {isUntrackedProperty} from '../decorators/untracked'
 import {TrackingPatch} from './patch'
 import {ObservedStateMask} from '../decorators/types'
@@ -107,9 +106,10 @@ export namespace ObservedChecker {
 	}
 
 	function computeSelfObserved(rawNode: ts.Node): boolean | null {
+		let helper = transformContext.helper
 
 		// Must be access node.
-		if (!transformContext.helper.access.isAccess(rawNode)) {
+		if (!helper.access.isAccess(rawNode)) {
 			return false
 		}
 
@@ -123,10 +123,16 @@ export namespace ObservedChecker {
 			return false
 		}
 
-		let decl = declarations?.[0]
+		// Class prototypes have a synthetic symbol without a readonly declaration.
+		if (!declarations && helper.access.getPropertyKey(rawNode) === 'prototype') {
+			let property = helper.symbol.resolveSymbol(helper.access.getPropertyNode(rawNode), false)
+			if (property && property.flags & ts.SymbolFlags.Prototype) {
+				return false
+			}
+		}
 
 		// Receiver readonly state can differ between accesses to the same declaration.
-		if (transformContext.helper.types.isReadonly(rawNode, declarations)) {
+		if (helper.types.isReadonly(rawNode, declarations)) {
 			return false
 		}
 
@@ -134,7 +140,7 @@ export namespace ObservedChecker {
 		let exp = rawNode.expression
 
 		// Visiting like string index will not get observed.
-		if (transformContext.helper.types.isValueExpression(exp)) {
+		if (helper.types.isValueExpression(exp)) {
 			return false
 		}
 
@@ -151,8 +157,9 @@ export namespace ObservedChecker {
 		// Sometimes when searching from parent expression may not work
 		// because it may search at a returned generic type.
 		// Should re-search at access declaration resolved.
+		let decl = declarations?.[0]
 		if (decl
-			&& transformContext.helper.isPropertyLike(decl)
+			&& helper.isPropertyLike(decl)
 			&& ts.isClassLike(decl.parent)
 		) {
 			let declParentClassObserved = getDeclarationObserved(decl.parent)
@@ -216,7 +223,12 @@ export namespace ObservedChecker {
 	}
 
 	function computeIteratedElementsObserved(rawNode: ts.Expression): boolean | null {
-		// Normal observation always broadcasts from a collection to its children.
+		// An item can opt in or out independently of the array that holds it.
+		let item = getArrayItemObserved(rawNode)
+		if (item !== null) {
+			return item
+		}
+
 		let directlyObserved = getElementsObserved(rawNode)
 		if (directlyObserved !== null) {
 			return directlyObserved
@@ -284,6 +296,30 @@ export namespace ObservedChecker {
 		}
 
 		return null
+	}
+
+	/** Returns the item's explicit observation state, or `null` to inherit from the array. */
+	function getArrayItemObserved(node: ts.Expression): ObservedState {
+		let types = transformContext.helper.types
+		let type = types.typeOf(node).getNonNullableType()
+		if (!types.typeChecker.isArrayType(type)) {
+			return null
+		}
+
+		// TypeScript erases the `Observed<T>` and `UnObserved<T>` aliases from the resolved type.
+		let source = types.getTypeNode(node)
+		if (source) {
+			let name = types.getTypeNodeReferenceName(source)?.text
+			if (ts.isArrayTypeNode(source) || name === 'Array' || name === 'ReadonlyArray') {
+				let observed = getTypeNodeObserved(types.getTypeNodeParameters(source)?.[0])
+				if (observed !== null) {
+					return observed
+				}
+			}
+		}
+
+		let item = type.getNumberIndexType()
+		return item ? getTypeObserved(item) : null
 	}
 
 	function getDeclarationIteratedElementsObserved(decl: ts.Declaration): boolean | null {
@@ -471,9 +507,9 @@ export namespace ObservedChecker {
 			return null
 		}
 
-		// `A[]`
+		// An array inherits observation from its owner independently of its items.
 		else if (ts.isArrayTypeNode(typeNode)) {
-			return getTypeNodeObserved(typeNode.elementType)
+			return null
 		}
 
 		// `A extends B ? C : D`
@@ -529,13 +565,8 @@ export namespace ObservedChecker {
 			return null
 		}
 
-		// `A[]`, check for `A`.
+		// Inferred arrays follow the same rule as explicit array declarations.
 		else if (transformContext.helper.types.typeChecker.isArrayType(type)) {
-			let parameter = (type as GenericType).typeParameters?.[0]
-			if (parameter) {
-				return getTypeObserved(parameter)
-			}
-	
 			return null
 		}
 
@@ -850,6 +881,11 @@ export namespace ObservedChecker {
 		let decl = transformContext.helper.findOutward(rawNode, ts.isVariableDeclaration)
 		if (!decl) {
 			return null
+		}
+
+		// Destructuring an item follows the same rule as an indexed read.
+		if (ts.isArrayBindingPattern(decl.name) && decl.initializer && !rawNode.dotDotDotToken) {
+			return getIteratedElementsObserved(decl.initializer)
 		}
 
 		result = getVariableDeclarationObserved(decl)

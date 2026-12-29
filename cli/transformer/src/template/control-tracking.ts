@@ -64,6 +64,13 @@ export function trackLoop(
 	let source = header?.iterableIndex ?? renderer?.iterableIndex
 	if (source !== undefined) {
 		let iterable = values[source]
+
+		// Paint iterates under its own tracker. HTML snapshots the collection in the owner update.
+		if (trackCollection && ObservedChecker.getElementsObserved(iterable)) {
+			TrackingPatch.forceTrackType(iterable, ObservedStateMask.Elements)
+			TrackingPatch.addCustomTracking(iterable, 'get', iterable, '')
+		}
+
 		if (ObservedChecker.getIteratedElementsObserved(iterable)) {
 			if (keyIndex !== null) {
 				trackParameter(values[keyIndex])
@@ -72,15 +79,6 @@ export function trackLoop(
 			// Only independently queued loops capture callback reads in a separate tracker.
 			if (renderer && !trackCollection) {
 				trackParameter(values[renderer.rendererIndex])
-			}
-		}
-
-		if (ObservedChecker.getElementsObserved(iterable)) {
-			
-			// Paint iterates under its own tracker. HTML snapshots data in the owner update.
-			if (trackCollection) {
-				TrackingPatch.forceTrackType(iterable, ObservedStateMask.Elements)
-				TrackingPatch.addCustomTracking(iterable, 'get', iterable, '')
 			}
 
 			let names = new Set(header?.valueNames.map(name => name.text))

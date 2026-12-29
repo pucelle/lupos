@@ -1,4 +1,75 @@
-import { trackGetOne, trackSetOne } from "lupos";
+import { trackGetOne, trackSetOne, trackGet } from "lupos";
+/** Represents a retained node that handles its own invalidation. */
+class NodeBase {
+    /** The value read without an automatic subscription. */
+    value = 1;
+}
+/** Represents an item that inherits its observation policy. */
+class Item extends NodeBase {
+}
+/** Represents an observed item in an unobserved array. */
+class Model {
+    /** The value that triggers updates to readers of the model. */
+    value = 2;
+}
+/** Represents collections whose membership and item fields have independent subscriptions. */
+export class Collections {
+    /** The array that inherits observation from this owner. */
+    items = [new Item()];
+    /** The equivalent generic array declaration. */
+    generic = [new Item()];
+    /** The array that can be replaced with `null`. */
+    optional = [new Item()];
+    /** The outer array containing the same observed list. */
+    nested = [this.items];
+    /** The explicitly observed array of unobserved items. */
+    visible = [new Item()];
+    /** The unobserved array of observed models. */
+    hidden = [new Model()];
+    /** The array whose item annotation is erased by TypeScript. */
+    plain = [{ value: 3 }];
+    /** Returns values from indexed reads, destructuring, callbacks, loops and shallow copies. */
+    read() {
+        let [first] = this.items;
+        let values = [this.items[0].value, first.value];
+        for (let item of this.items) {
+            values.push(item.value);
+        }
+        trackGet(this, "items", "generic", "optional", "nested", "visible", "hidden", "plain");
+        trackGetOne(this.items, "");
+        trackGetOne(this.generic, "");
+        trackGetOne(this.optional, "");
+        trackGetOne(this.nested, 0);
+        trackGetOne(this.nested[0], "");
+        trackGetOne(this.visible, "");
+        trackGetOne(this.plain, "");
+        return [
+            values,
+            this.items.slice().map(item => item.value),
+            this.generic.map(item => item.value),
+            this.optional?.map(item => item.value),
+            this.nested[0].map(item => item.value),
+            this.visible.map(item => item.value),
+            this.hidden.map(item => {
+                trackGetOne(item, "value");
+                return item.value;
+            }),
+            this.plain.map(item => item.value),
+        ];
+    }
+    /** Appends items to both observed and unobserved arrays. */
+    append() {
+        this.items.push(new Item());
+        this.generic.push(new Item());
+        this.optional?.push(new Item());
+        this.visible.push(new Item());
+        this.hidden.push(new Model());
+        trackSetOne(this.items, "");
+        trackSetOne(this.generic, "");
+        this.optional && trackSetOne(this.optional, "");
+        trackSetOne(this.visible, "");
+    }
+}
 /** Execution-sensitive tracking cases exercised by the runtime compiler tests. */
 export class Execution {
     /** Short-circuit operands. */
@@ -13,6 +84,19 @@ export class Execution {
     values = {};
     /** Count evaluation without changing the receiver field. */
     count = 0;
+    /** Detect method overrides without subscribing to the class prototype. */
+    get overridesAnd() {
+        return this.and !== Execution.prototype.and;
+    }
+    /** Literal element access resolves to the same class prototype. */
+    get basePrototype() {
+        return Execution['prototype'];
+    }
+    /** An ordinary field with the same name remains mutable. */
+    readPrototype(data) {
+        trackGetOne(data, "prototype");
+        return data.prototype;
+    }
     /** A getter must run once per authored use. */
     get current() {
         this.count++;
