@@ -36,13 +36,13 @@ export abstract class PaintUpdateEmitter extends TemplateBasis {
 	readonly updates: (ts.Statement | GuardedWrites)[] = []
 
 	/** Real root nodes and variable-length root fragments. */
-	readonly roots: ts.Identifier[] = []
+	readonly roots: ts.Expression[] = []
 
 	/** Compiler-only targets determine which bindings belong to direct roots. */
-	private parts: [ts.Expression, ts.Identifier | null][] = []
+	private parts: [ts.Expression, ts.Expression | null][] = []
 
 	/** Omit the target for receivers that only need disposal. */
-	addPart(part: ts.Expression, target: ts.Identifier | null = null) {
+	addPart(part: ts.Expression, target: ts.Expression | null = null) {
 		this.parts.push([part, target])
 	}
 
@@ -265,13 +265,8 @@ export abstract class PaintUpdateEmitter extends TemplateBasis {
 		return id
 	}
 
-	/** Place component connection after its own refs, before descendant parts. */
-	addComponent(target: ts.Identifier) {
-		this.addPart(this.f.createPropertyAccessExpression(target, '$connectionPart'), target)
-	}
-
 	/** Attach static descendants before any root enters a live scene. */
-	append(parent: ts.Identifier | null, child: ts.Identifier) {
+	append(parent: ts.Identifier | null, child: ts.Expression) {
 		if (parent) {
 			this.init.push(this.call(parent, 'appendChild', [child]))
 		}
@@ -316,8 +311,7 @@ export abstract class PaintUpdateEmitter extends TemplateBasis {
 
 			if (binder) {
 				let target = f.createIdentifier('$node')
-				let hook = f.createPropertyAccessExpression(target, '$connectionPart')
-				let entry = f.createArrayLiteralExpression([hook, f.createNumericLiteral(PartPositionType.DirectNode)])
+				let entry = f.createArrayLiteralExpression([target, f.createNumericLiteral(PartPositionType.DirectNode)])
 				let check = f.createCallExpression(f.createPropertyAccessExpression(target, 'isComponent'), undefined, [])
 				parts.push(f.createSpreadElement(f.createConditionalExpression(check, undefined, entry, undefined, f.createArrayLiteralExpression())))
 			}

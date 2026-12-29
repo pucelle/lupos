@@ -31,7 +31,7 @@ export function emitElement(ctx: PaintTemplateEmitter, node: HTMLNode, parent: t
 	emitAttributes(ctx, node, target, info)
 
 	if (info.component) {
-		ctx.addComponent(target)
+		ctx.addPart(target, target)
 	}
 
 	let children = info.children

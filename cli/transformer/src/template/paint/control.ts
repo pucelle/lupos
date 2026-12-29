@@ -80,7 +80,7 @@ export function updateBlock(ctx: PaintTemplateEmitter, name: string, slot: ts.Id
 }
 
 
-/** A list marker participates in the Lupos queue and owns all rows before it. */
+/** The loop participates in the update queue. Its marker only positions the rows. */
 export function emitLoop(ctx: PaintTemplateEmitter, node: HTMLNode, parent: ts.Identifier | null) {
 	let header = parseForHeader(node, ctx.valueNodes, ctx.helper)
 	let renderer = parseForRenderer(node)
@@ -142,8 +142,9 @@ export function emitLoop(ctx: PaintTemplateEmitter, node: HTMLNode, parent: ts.I
 		output.push(ctx.call(block, 'updateRenderFn', [method ?? ctx.input(index)]))
 	}
 
-	ctx.addPart(block, block)
-	ctx.append(parent, block)
+	let marker = ctx.f.createPropertyAccessExpression(block, 'marker')
+	ctx.addPart(block, marker)
+	ctx.append(parent, marker)
 	ctx.updates.push(ctx.call(block, 'updateData', [data]))
 }
 
@@ -173,8 +174,9 @@ export function emitAwaitContent(ctx: PaintTemplateEmitter, node: HTMLNode, pare
 	}
 
 	let block = ctx.construct('PaintAwaitBlock')
-	ctx.addPart(block, block)
-	ctx.append(parent, block)
+	let marker = ctx.f.createPropertyAccessExpression(block, 'marker')
+	ctx.addPart(block, marker)
+	ctx.append(parent, marker)
 	
 	let promise = ctx.input(index)
 	let pending = node.children.length ? ctx.fragment(node) : null

@@ -83,22 +83,15 @@ export class PaintTemplateEmitter extends PaintUpdateEmitter {
 	/** Place a stable boundary in a group or contribute a variable-length root fragment. */
 	contentSlot(parent: ts.Identifier | null, kind: string | null = null) {
 		let marker = this.construct('PaintComment')
-		let args: ts.Expression[] = parent ? [parent, marker] : []
+		let args: ts.Expression[] = [parent ?? this.f.createNull(), marker]
 
 		if (kind) {
 			Modifier.addImport('SlotContentType', 'lupos')
-			if (!parent) {
-				args.push(this.f.createNull(), this.f.createNull())
-			}
 			args.push(this.f.createPropertyAccessExpression(this.f.createIdentifier('SlotContentType'), kind))
 		}
 
 		let slot = this.construct('PaintTemplateSlot', args)
-		this.addPart(slot, slot)
-
-		if (!parent) {
-			this.roots.push(slot)
-		}
+		this.addPart(slot, marker)
 
 		this.append(parent, marker)
 		return slot

@@ -68,7 +68,7 @@ export abstract class TransitionBindingBase<R> implements Binding, Part {
 	private phase: TransitionPhase
 
 	/** A stale leave cannot mark a reconnected binding disconnected. */
-	private state = PartConnectedState.Disconnected
+	protected state = PartConnectedState.Disconnected
 	private pending?: Promise<void>
 
 	constructor(modifiers?: readonly string[] | null) {
@@ -87,7 +87,7 @@ export abstract class TransitionBindingBase<R> implements Binding, Part {
 	}
 
 	/** Immediate moves bypass even global transitions. */
-	private accepts(param: PartCallbackParameterMask | 0, phase: 'enter' | 'leave') {
+	protected accepts(param: PartCallbackParameterMask | 0, phase: 'enter' | 'leave') {
 		return !(param & PartCallbackParameterMask.MoveImmediately)
 			&& (this.global || !!(param & PartCallbackParameterMask.AsDirectNode))
 			&& (this.phase === phase || this.phase === 'both')
