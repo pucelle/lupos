@@ -25,7 +25,7 @@ class UpdateHeap {
 	private heap = new MiniHeap<Updatable>((a, b) => a.iid - b.iid)
 
 	/** Whether both sources are empty. */
-	isEmpty() {
+	isEmpty(): boolean {
 		return this.set.size === 0
 	}
 
@@ -59,7 +59,7 @@ class UpdateHeap {
 	 * Reuse a selected head only when no wait or enqueue intervened.
 	 * If already know the 
 	 */
-	popHead(upd = this.getHead()) {
+	popHead(upd = this.getHead()): Updatable {
 		if (upd === this.batch[this.index]) {
 			if (++this.index === this.batch.length) {
 				this.batch.length = this.index = 0
@@ -168,7 +168,7 @@ class UpdateQueueClass {
 	}
 
 	/** Whether queued updates remain before the output is ready to read. */
-	get hasPendingUpdates() {
+	get hasPendingUpdates(): boolean {
 		return !this.heap.isEmpty()
 	}
 
@@ -192,7 +192,7 @@ class UpdateQueueClass {
 	 * 
 	 * Note 'never' await it in an async update, or whole update process will be stuck.
 	 */
-	untilComplete(): Promise<void> {
+	untilComplete() {
 		return promisify(this.whenComplete, this)
 	}
 
@@ -244,7 +244,7 @@ class UpdateQueueClass {
 		}
 
 		pending.add(promise)
-		let remove = () => pending.delete(promise)
+		let remove = (): boolean => pending.delete(promise)
 		promise.then(remove, remove)
 	}
 
@@ -330,7 +330,7 @@ class UpdateQueueClass {
 	}
 
 	/** Wait for serval ticks to see if deco promises resolved. */
-	waitSeveralTicks() {
+	waitSeveralTicks(): Promise<void | void[]> {
 		let promises = this.decoPromises
 		this.decoPromises = []
 

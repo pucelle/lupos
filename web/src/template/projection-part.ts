@@ -17,7 +17,7 @@ export abstract class ProjectionPart<Outlet extends object> implements Part {
 	private activeOutlet: Outlet | null = null
 
 	/** Whether the caller is connected and a receiving outlet is active. */
-	get connected() {
+	get connected(): boolean {
 		return this.sourceParam !== null && this.activeOutlet !== null
 	}
 
@@ -41,7 +41,7 @@ export abstract class ProjectionPart<Outlet extends object> implements Part {
 	}
 
 	/** Releases content only if the requesting outlet still hosts it. */
-	release(param: PartCallbackParameterMask | 0, outlet = this.activeOutlet) {
+	release(param: PartCallbackParameterMask | 0, outlet = this.activeOutlet): Promise<void> | void {
 		if (outlet && this.activeOutlet === outlet) {
 			this.activeOutlet = null
 
@@ -52,7 +52,7 @@ export abstract class ProjectionPart<Outlet extends object> implements Part {
 	}
 
 	/** Called before the source disconnects. Preserves the outlet for reconnection. */
-	beforeDisconnectCallback(param: PartCallbackParameterMask | 0) {
+	beforeDisconnectCallback(param: PartCallbackParameterMask | 0): Promise<void> | void {
 		this.sourceParam = null
 
 		if (this.activeOutlet) {

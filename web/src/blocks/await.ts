@@ -54,7 +54,7 @@ export class AwaitBlock<T> implements Updatable {
 	}
 
 	/** The current promise, retained for positional slot reuse. */
-	get promise() {
+	get promise(): Promise<T> | null {
 		return this.source
 	}
 
@@ -97,7 +97,7 @@ export class AwaitBlock<T> implements Updatable {
 	}
 
 	/** Subscribes only when the input changes, even after resolution. */
-	private subscribe(promise: Promise<T>) {
+	private subscribe(promise: Promise<T>): boolean {
 		if (this.source === promise) {
 			return false
 		}

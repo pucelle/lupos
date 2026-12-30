@@ -188,11 +188,11 @@ export interface Connectable {
 
 
 /** Exclude a field or override the default tracking of a method. */
-export function untracked(_value: unknown, _context: ClassFieldDecoratorContext | ClassMethodDecoratorContext): void {}
+export function untracked(_value: unknown, _context: ClassFieldDecoratorContext | ClassMethodDecoratorContext) {}
 
 
 /** Treat public instance methods as receiver reads unless explicitly annotated. */
-export function trackMethods(_value: Function, _context: ClassDecoratorContext): void {}
+export function trackMethods(_value: Function, _context: ClassDecoratorContext) {}
 
 
 /** Only public keys of the decorated receiver can be named. */

@@ -21,6 +21,17 @@ export enum EditType {
 }
 
 
+/** Represents matched positions and the previous indices already in use. */
+interface ListMatches {
+
+	/** The previous index for each new item. */
+	matches: number[]
+
+	/** The previous indices assigned to new items. */
+	used: Set<number>
+}
+
+
 /** One operation against the original list, in destination order followed by deletions. */
 export interface EditRecord {
 
@@ -60,7 +71,7 @@ export function getEditRecord<T>(
 
 
 /** Match repeated identities in occurrence order, preserving each instance independently. */
-function matchOccurrences<T>(previous: readonly T[], next: readonly T[]) {
+function matchOccurrences<T>(previous: readonly T[], next: readonly T[]): ListMatches {
 	let available = new Map<T, number[]>()
 	for (let i = previous.length - 1; i >= 0; i--) {
 		let indices = available.get(previous[i])
@@ -87,7 +98,7 @@ function matchOccurrences<T>(previous: readonly T[], next: readonly T[]) {
 
 
 /** HTML recycles rows positionally with little overlap and matches the last copy of each new identity. */
-function matchTemplates<T>(previous: readonly T[], next: readonly T[], willReuse: boolean) {
+function matchTemplates<T>(previous: readonly T[], next: readonly T[], willReuse: boolean): ListMatches {
 	let positions = new Map<T, number>()
 	for (let i = 0; i < next.length; i++) {
 		positions.set(next[i], i)
@@ -124,7 +135,7 @@ function createRecords(
 	length: number,
 	willReuse: boolean,
 	preferMatched: boolean
-) {
+): EditRecord[] {
 	let reused: Set<number> | undefined
 	if (willReuse) {
 		reused = new Set<number>()
@@ -188,7 +199,7 @@ function createRecords(
 
 
 /** Find the longest increasing subsequence of matched source indices to minimize moves. */
-function stableIndices(matches: number[], reused?: Set<number>) {
+function stableIndices(matches: number[], reused?: Set<number>): {lastStable: number; links: number[]} {
 	let lastStable = -1
 	let tails: number[] = []
 	let links = new Array<number>(matches.length)

@@ -278,7 +278,7 @@ export class PerFrameTransition<T extends TransitionAbleValue = any> extends Eve
 	}
 
 	/** Whether playback has reached its active interval. */
-	get playing() {
+	get playing(): boolean {
 		return this.running && (this.frameLoop?.running ?? this.manualStarted)
 	}
 

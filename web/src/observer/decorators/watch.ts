@@ -71,7 +71,7 @@ export class Watcher<V = any> implements Updatable {
 		UpdateQueue.enqueue(this)
 	}
 
-	update() {
+	update(): any {
 		if (!this.connected) {
 			return
 		}

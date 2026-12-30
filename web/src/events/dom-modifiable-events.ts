@@ -64,7 +64,7 @@ function keyEventFilter(e: KeyboardEvent, modifiers: string[]): boolean {
 }
 
 /** Filter change event by checkbox checked state. */
-function changeEventFilter(e: Event, [modifier]: string[]) {
+function changeEventFilter(e: Event, [modifier]: string[]): boolean {
 	let checked = (e.target as HTMLInputElement).checked
 
 	return checked && modifier === 'check'
@@ -91,7 +91,7 @@ export function on<T extends EventType>(
 	handler: InferEventHandler<T>,
 	scope: any = null,
 	options: DOMEvents.DOMEventOptions = {}
-) {
+): boolean {
 	let names: Names | null = modifiers
 
 	// A document listener runs too late to stop propagation to native ancestors.

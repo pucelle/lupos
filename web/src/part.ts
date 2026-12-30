@@ -257,7 +257,7 @@ export class PartDelegator<B extends DelegatedBinding = DelegatedBinding> implem
 	}
 
 	/** Disconnect current attached binding. */
-	protected disconnectBinding(param: PartCallbackParameterMask | 0) {
+	protected disconnectBinding(param: PartCallbackParameterMask | 0): Promise<void> | void | undefined {
 		return this.binding!.beforeDisconnectCallback?.(param)
 	}
 

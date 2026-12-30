@@ -59,7 +59,7 @@ const CUSTOM_EASING_FUNCTIONS = {
 		return x
 	},
 
-	'ease-in-elastic'(x: number) {
+	'ease-in-elastic'(x: number): number {
 		return x === 0
 			? 0
 			: x === 1
@@ -67,7 +67,7 @@ const CUSTOM_EASING_FUNCTIONS = {
 			: -Math.pow(2, 10 * x - 10) * Math.sin((x * 10 - 10.75) * (2 * Math.PI) / 3)
 	},
 
-	'ease-out-elastic'(x: number) {
+	'ease-out-elastic'(x: number): number {
 		return x === 0
 			? 0
 			: x === 1
@@ -75,7 +75,7 @@ const CUSTOM_EASING_FUNCTIONS = {
 			: Math.pow(2, -10 * x) * Math.sin((x * 10 - 0.75) * (2 * Math.PI) / 3) + 1
 	},
 
-	'ease-in-out-elastic'(x: number) {
+	'ease-in-out-elastic'(x: number): number {
 		return x === 0
 			? 0
 			: x === 1
@@ -85,13 +85,13 @@ const CUSTOM_EASING_FUNCTIONS = {
 			: (Math.pow(2, -20 * x + 10) * Math.sin((20 * x - 11.125) * (2 * Math.PI) / 4.5)) / 2 + 1
 	},
 
-	'ease-in-bounce'(x: number) {
+	'ease-in-bounce'(x: number): number {
 		return 1 - bounceOut(1 - x)
 	},
 
 	'ease-out-bounce': bounceOut,
 
-	'ease-in-out-bounce'(x: number) {
+	'ease-in-out-bounce'(x: number): number {
 		return x < 0.5
 			? (1 - bounceOut(1 - 2 * x)) / 2
 			: (1 + bounceOut(2 * x - 1)) / 2
@@ -104,7 +104,7 @@ const EasingFunctionCache: Partial<Record<PerFrameTransitionEasingName, EasingFu
 
 
 /** From `https://easings.net/`. */
-function bounceOut(x: number) {
+function bounceOut(x: number): number {
 	const n1 = 7.5625
 	const d1 = 2.75
 
@@ -138,7 +138,7 @@ export function getEasingFunction(name: PerFrameTransitionEasingName): EasingFun
 
 
 /** Compile to a easing function `x => y` from it's easing name. */
-function makeCubicBezierEasingFunction(x1: number, y1: number, x2: number, y2: number) {
+function makeCubicBezierEasingFunction(x1: number, y1: number, x2: number, y2: number): (x: number) => number {
 
 	//	P(t)  = (1-t)^3 * P0 + 3t(1-t)^2 * P1 + 3t^2(1-t)^2 * P2 + t^3 * P3, t in [0, 1]
 	//

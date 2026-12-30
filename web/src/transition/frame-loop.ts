@@ -9,7 +9,7 @@ type FrameLoopCallback = (duration: number) => void
 export class FrameLoop<F extends FrameLoopCallback = FrameLoopCallback> {
 
 	/** Creates a loop that reports positive milliseconds since the previous frame. */
-	static fromDelta(fn: FrameLoopCallback) {
+	static fromDelta(fn: FrameLoopCallback): FrameLoop<FrameLoopCallback> {
 		let loop = new FrameLoop(fn)
 		loop.incremental = true
 

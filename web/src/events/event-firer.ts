@@ -72,7 +72,7 @@ export class EventFirer<E = any> {
 	}
 
 	/** Adds a listener in registration order and allocates storage on the first use. */
-	private addListenerItem(type: string, handler: any, scope: unknown, once: boolean) {
+	private addListenerItem(type: string, handler: any, scope: unknown, once: boolean): EventListenerItem {
 		let item = {handler, scope, once}
 		let map = this.eventListenerMap ??= new Map<string, Listeners>()
 		let current = map.get(type)
@@ -174,7 +174,7 @@ export class EventFirer<E = any> {
 	/** Returns whether the callback is registered for the event and optional receiver. */
 	hasListener(type: string, handler: Function, scope?: object): boolean {
 		let current = this.eventListenerMap?.get(type)
-		let matches = (item: EventListenerItem) => item.handler === handler && (!scope || item.scope === scope)
+		let matches = (item: EventListenerItem): boolean => item.handler === handler && (!scope || item.scope === scope)
 
 		return Array.isArray(current) ? current.some(matches) : !!current && matches(current)
 	}

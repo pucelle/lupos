@@ -371,12 +371,12 @@ export class DependencyMap {
 	}
 
 	/** Resolve the receiver once, including for multi-key notifications. */
-	getSubscriptions(dep: object) {
+	getSubscriptions(dep: object): Subscriptions | undefined {
 		return this.updatableMap.get(dep)
 	}
 
 	/** A wildcard snapshot can outlive the subscriber that captured it. */
-	ensureSubscriptions(dep: object) {
+	ensureSubscriptions(dep: object): Subscriptions {
 		let subscriptions = this.updatableMap.get(dep)
 
 		if (!subscriptions) {

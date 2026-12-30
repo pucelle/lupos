@@ -92,7 +92,7 @@ export class AsyncComputed<V = any> implements Updatable {
 		UpdateQueue.enqueue(this)
 	}
 
-	update() {
+	update(): void | Promise<any> {
 		if (!this.connected) {
 			return
 		}

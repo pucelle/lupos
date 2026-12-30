@@ -80,7 +80,7 @@ export class CacheableKeyedBlock<R extends CompiledTemplateResult<unknown>, T ex
 	/** Keys refer to the most recent compatible template. */
 	private templates = new Map<unknown, T>()
 
-	protected override lookup(key: unknown) {
+	protected override lookup(key: unknown): T | null {
 		return this.templates.get(key) ?? null
 	}
 
@@ -108,7 +108,7 @@ export class WeakCacheableKeyedBlock<R extends CompiledTemplateResult<unknown>, 
 	/** Weak keys allow unused templates to be collected. */
 	private templates = new WeakMap<object, T>()
 
-	protected override lookup(key: object) {
+	protected override lookup(key: object): T | null {
 		return this.templates.get(key) ?? null
 	}
 

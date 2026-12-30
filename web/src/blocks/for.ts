@@ -1,5 +1,5 @@
 import {runTracked, trackGet} from '../observer'
-import {getEditRecord} from '../structs'
+import {type EditRecord, getEditRecord} from '../structs'
 import {InternalSetMap} from '../structs/map'
 import type {Updatable} from '../types'
 
@@ -71,7 +71,7 @@ export class ForBlock<T, R, Row = never> {
 	}
 
 	/** Capture all inputs before mutating any existing entries. */
-	renderItems() {
+	renderItems(): {keys: unknown[]; results: R[]} {
 		return runTracked(this.owner, () => {
 			let items: T[]
 
@@ -97,7 +97,7 @@ export class ForBlock<T, R, Row = never> {
 	}
 
 	/** Property selectors are implicit reads that the transformer cannot see. */
-	private getKey(item: T) {
+	private getKey(item: T): unknown {
 		let key = this.key!
 		if (typeof key === 'function') {
 			return key(item)
@@ -111,7 +111,7 @@ export class ForBlock<T, R, Row = never> {
 	}
 
 	/** Skip the edit algorithm entirely on data-only updates. */
-	getEdits(keys: readonly unknown[]) {
+	getEdits(keys: readonly unknown[]): EditRecord[] | null {
 		if (this.oldKeys.length === keys.length && keys.every((key, i) => key === this.oldKeys[i])) {
 			return null
 		}

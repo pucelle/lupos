@@ -340,7 +340,7 @@ export class DependencyTracker {
 	}
 
 	/** Reading an accessor for comparison must not subscribe an enclosing computed. */
-	private readSnapshot() {
+	private readSnapshot(): any[] {
 		let values: any[] = []
 
 		for (let [dep, prop] of this.dependencies.flatEntries()) {
@@ -361,7 +361,7 @@ export class DependencyTracker {
 	}
 
 	/** Compare the same dependencies without re-running the original computation. */
-	private snapshotChanged(oldValues: any[]) {
+	private snapshotChanged(oldValues: any[]): boolean {
 		let index = 0
 
 		// Important notes:

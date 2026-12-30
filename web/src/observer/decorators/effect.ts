@@ -46,7 +46,7 @@ export class Effector implements Updatable {
 		UpdateQueue.enqueue(this)
 	}
 
-	update() {
+	update(): any {
 		if (!this.connected) {
 			return
 		}
@@ -69,7 +69,7 @@ export class Effector implements Updatable {
 		}
 	}
 
-	private doUpdate() {
+	private doUpdate(): any {
 		let meetsError = false
 		let result: any
 

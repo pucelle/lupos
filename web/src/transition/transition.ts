@@ -25,7 +25,7 @@ export type TransitionPropertiesGetter<E, O, P> = (
 export class TransitionResult<E, O, P> {
 
 	/** Create a lightweight factory without starting playback. */
-	static define<E, O, P>(getter: TransitionPropertiesGetter<E, O, P>) {
+	static define<E, O, P>(getter: TransitionPropertiesGetter<E, O, P>): (options?: O) => TransitionResult<E, O, P> {
 		return (options?: O) => new TransitionResult(getter, options)
 	}
 
@@ -87,7 +87,7 @@ export abstract class TransitionBindingBase<R> implements Binding, Part {
 	}
 
 	/** Immediate moves bypass even global transitions. */
-	protected accepts(param: PartCallbackParameterMask | 0, phase: 'enter' | 'leave') {
+	protected accepts(param: PartCallbackParameterMask | 0, phase: 'enter' | 'leave'): boolean {
 		return !(param & PartCallbackParameterMask.MoveImmediately)
 			&& (this.global || !!(param & PartCallbackParameterMask.AsDirectNode))
 			&& (this.phase === phase || this.phase === 'both')
@@ -141,17 +141,17 @@ export abstract class TransitionBindingBase<R> implements Binding, Part {
 	}
 
 	/** Evaluate the latest definition for entry. */
-	enter() {
+	enter(): Promise<boolean> | undefined {
 		return this.play('enter')
 	}
 
 	/** Evaluate the latest definition for removal. */
-	leave() {
+	leave(): Promise<boolean> | undefined {
 		return this.play('leave')
 	}
 
 	/** Hosts can skip animation without creating a disconnect promise. */
-	protected play(phase: 'enter' | 'leave') {
+	protected play(phase: 'enter' | 'leave'): Promise<boolean> | undefined {
 		let result = typeof this.result === 'function' ? (this.result as () => R | null)() : this.result
 		return result ? this.transition[phase](result) : undefined
 	}

@@ -30,7 +30,7 @@ export abstract class Template<M, C = unknown> implements Part {
 	}
 
 	/** Whether this template can continue connecting its parts. */
-	get connected() {
+	get connected(): boolean {
 		return this.connectedState === PartConnectedState.Connected
 	}
 
@@ -97,7 +97,7 @@ export abstract class Template<M, C = unknown> implements Part {
 		position: TemplatePart[1],
 		param: PartCallbackParameterMask | 0,
 		pending: Promise<void>[] | undefined
-	) {
+	): Promise<void>[] | undefined {
 		if (position !== null) {
 			let promise = (part as Part).beforeDisconnectCallback(getTemplatePartParameter(param, position))
 			if (promise) {
@@ -172,12 +172,12 @@ export abstract class Template<M, C = unknown> implements Part {
 	}
 
 	/** Starts a direct disconnection while the owner arranges removal of the nodes. */
-	leave() {
+	leave(): Promise<void> | void {
 		return this.beforeDisconnectCallback(DIRECT_PART_CHANGE)
 	}
 
 	/** A different receiver needs new binding closures even for the same literal. */
-	canUpdateBy(result: CompiledTemplateResult<M, readonly unknown[], C>) {
+	canUpdateBy(result: CompiledTemplateResult<M, readonly unknown[], C>): boolean {
 		return this.maker === result.maker && this.context === result.context
 	}
 }

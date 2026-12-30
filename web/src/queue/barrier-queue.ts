@@ -25,7 +25,7 @@ class BarrierQueue {
 	private state: BarrierQueueState = BarrierQueueState.Pending
 
 	/** Make a barrier promise, with `step` to sort. */
-	barrier(step: BarrierQueueStep): Promise<void> {
+	barrier(step: BarrierQueueStep) {
 		if (this.list[step]) {
 			return this.list[step].promise
 		}

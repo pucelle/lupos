@@ -17,7 +17,7 @@ export class MiniHeap<T> {
 	}
 
 	/** Get heap size. */
-	get size() {
+	get size(): number {
 		return this.list.length
 	}
 
@@ -143,7 +143,7 @@ export class MiniHeap<T> {
 	}
 
 	/** Clone MiniHeap. */
-	clone() {
+	clone(): MiniHeap<T> {
 		return new MiniHeap(this.comparer, [...this.list])
 	}
 

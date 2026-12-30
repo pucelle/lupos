@@ -174,7 +174,7 @@ const ARRAY_PROXY_HANDLER = {
 /** Overwrite array methods. */
 const ARRAY_PROXY_METHODS: any = {
 
-	push(this: any[], ...values: any[]) {
+	push(this: any[], ...values: any[]): number {
 		let result = Array.prototype.push.call(this, ...values)
 
 		if (values.length > 0) {
@@ -184,7 +184,7 @@ const ARRAY_PROXY_METHODS: any = {
 		return result
 	},
 
-	unshift(this: any[], ...values: any[]) {
+	unshift(this: any[], ...values: any[]): number {
 		let result = Array.prototype.unshift.call(this, ...values)
 
 		if (values.length > 0) {
@@ -194,7 +194,7 @@ const ARRAY_PROXY_METHODS: any = {
 		return result
 	},
 
-	pop(this: any[]) {
+	pop(this: any[]): any {
 		let count = this.length
 		let result = Array.prototype.pop.call(this)
 
@@ -205,7 +205,7 @@ const ARRAY_PROXY_METHODS: any = {
 		return proxyOf(result)
 	},
 
-	shift(this: any[]) {
+	shift(this: any[]): any {
 		let count = this.length
 		let result = Array.prototype.shift.call(this)
 
@@ -216,7 +216,7 @@ const ARRAY_PROXY_METHODS: any = {
 		return proxyOf(result)
 	},
 
-	splice(this: any[], ...args: any[]) {
+	splice(this: any[], ...args: any[]): ProxyOf<any[]> {
 		let result = Array.prototype.splice.apply(this, args as [number, number, ...any[]])
 
 		if (result.length > 0 || args.length > 2) {
@@ -226,7 +226,7 @@ const ARRAY_PROXY_METHODS: any = {
 		return proxyOf(result)
 	},
 
-	reverse(this: any[]) {
+	reverse(this: any[]): any {
 		Array.prototype.reverse.call(this)
 		trackSetOne(this, '')
 		

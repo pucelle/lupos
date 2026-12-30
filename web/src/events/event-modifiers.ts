@@ -20,6 +20,32 @@ interface ModifierEvent {
 }
 
 
+/** Represents the actions and filters resolved from modifier names. */
+interface ModifierSettings {
+
+	/** The accepted mouse buttons as a bit mask. */
+	buttons: number
+
+	/** The required control key combination. */
+	control: string | undefined
+
+	/** The accepted wheel direction. */
+	wheel: 'up' | 'down' | undefined
+
+	/** Whether the current target must be the event target. */
+	self: boolean
+
+	/** Whether to prevent the default action. */
+	prevent: boolean
+
+	/** Whether to stop propagation. */
+	stop: boolean
+
+	/** Whether to remove the listener after the first match. */
+	once: boolean
+}
+
+
 /** The default list when no modifiers are supplied. */
 const EMPTY_NAMES: readonly string[] = []
 
@@ -29,7 +55,7 @@ export function sameNames(
 	previous: readonly string[] = EMPTY_NAMES,
 	next: readonly string[] = EMPTY_NAMES,
 	defaults: readonly string[] = EMPTY_NAMES
-) {
+): boolean {
 	if (!defaults.length && previous === next) {
 		return true
 	}
@@ -50,7 +76,7 @@ export function sameNames(
 
 
 /** Resolves event modifiers and mouse button aliases into reusable filter settings. */
-export function prepare(names: readonly string[]) {
+export function prepare(names: readonly string[]): ModifierSettings {
 	let buttons = 0
 	
 	for (let name of names) {
@@ -72,7 +98,7 @@ export function prepare(names: readonly string[]) {
 
 
 /** Represents the filter settings for one combination of event modifiers. */
-export type Prepared = Readonly<ReturnType<typeof prepare>>
+export type Prepared = Readonly<ModifierSettings>
 
 
 /** Represents modifier names with optional precomputed filters. Plain arrays are also valid. */
@@ -91,7 +117,7 @@ export function prepareStatic(...names: string[]): Names {
 
 
 /** Filters native input and applies matching actions to the logical event. */
-export function applyPrepared(el: unknown, event: ModifierEvent, settings: Prepared, input: MouseEvent) {
+export function applyPrepared(el: unknown, event: ModifierEvent, settings: Prepared, input: MouseEvent): boolean {
 	if (settings.wheel && !matchesWheel(input as WheelEvent, settings.wheel)) {
 		return false
 	}
@@ -101,14 +127,14 @@ export function applyPrepared(el: unknown, event: ModifierEvent, settings: Prepa
 
 
 /** Returns whether the wheel movement matches the requested direction. */
-function matchesWheel(event: Pick<WheelEvent, 'deltaY'>, direction: string) {
+function matchesWheel(event: Pick<WheelEvent, 'deltaY'>, direction: string): boolean {
 	return event.deltaY < 0 && direction === 'up'
 		|| event.deltaY > 0 && direction === 'down'
 }
 
 
 /** Returns whether the mouse input matches the filters. An empty button mask accepts any button. */
-function matchesMouse(event: MouseEvent, settings: Prepared) {
+function matchesMouse(event: MouseEvent, settings: Prepared): boolean {
 	if (settings.control && getControlKeyCode(event) !== settings.control) {
 		return false
 	}
@@ -118,7 +144,7 @@ function matchesMouse(event: MouseEvent, settings: Prepared) {
 
 
 /** Applies `prevent` and `stop` after checking the `self` modifier. */
-function applyActions(el: unknown, event: ModifierEvent, settings: Prepared) {
+function applyActions(el: unknown, event: ModifierEvent, settings: Prepared): boolean {
 	if (settings.self && event.target !== el) {
 		return false
 	}
@@ -136,18 +162,18 @@ function applyActions(el: unknown, event: ModifierEvent, settings: Prepared) {
 
 
 /** Returns whether the mouse event matches the supplied modifiers. */
-export function mouseEventFilter(e: MouseEvent, modifiers: readonly string[]) {
+export function mouseEventFilter(e: MouseEvent, modifiers: readonly string[]): boolean {
 	return matchesMouse(e, prepare(modifiers))
 }
 
 
 /** Returns whether the wheel movement matches the first direction in the modifier list. */
-export function wheelEventFilter(e: Pick<WheelEvent, 'deltaY'>, [modifier]: readonly string[]) {
+export function wheelEventFilter(e: Pick<WheelEvent, 'deltaY'>, [modifier]: readonly string[]): boolean {
 	return matchesWheel(e, modifier)
 }
 
 
 /** Checks `self` and applies the propagation and default-action modifiers. */
-export function applyEventModifiers(el: unknown, event: ModifierEvent, modifiers: readonly string[]) {
+export function applyEventModifiers(el: unknown, event: ModifierEvent, modifiers: readonly string[]): boolean {
 	return applyActions(el, event, prepare(modifiers))
 }

@@ -16,7 +16,7 @@ export class EventBinding {
 	}
 
 	/** Forwards all event arguments to the current callback with its original receiver. */
-	handle(...args: any[]) {
+	handle(...args: any[]): unknown {
 		return this.handler?.apply(this.context, args)
 	}
 }

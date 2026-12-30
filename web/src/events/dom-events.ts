@@ -36,7 +36,7 @@ export function on<T extends EventType>(
 	handler: InferEventHandler<T>,
 	scope: any = null,
 	options?: DOMEventOptions
-) {
+): boolean {
 	return bindEvent(el, type, handler, scope, handler, options)
 }
 
@@ -93,7 +93,7 @@ export function bindEvent(
 	scope: any,
 	boundHandler: InferEventHandler<any>,
 	options?: DOMEventOptions
-) {
+): boolean {
 	if (canDelegate(el, type, options)) {
 		addDelegated(el, type, handler, scope, boundHandler, !!options?.once)
 		return true
