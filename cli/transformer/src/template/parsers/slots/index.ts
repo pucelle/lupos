@@ -1,5 +1,5 @@
 export * from './base'
-export * from './slot-tag'
+export * from './slot-outer'
 export * from './dynamic-component'
 export * from './flow-control'
 export * from './property'

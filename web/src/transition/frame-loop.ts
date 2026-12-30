@@ -1,12 +1,20 @@
 import {AnimationFrame} from '../utils'
 
 
-/** Callback with a timestamp as parameter. */
+/** Receives elapsed time or a frame delta in milliseconds. */
 type FrameLoopCallback = (duration: number) => void
 
 
 /** Repeated animation frames. */
 export class FrameLoop<F extends FrameLoopCallback = FrameLoopCallback> {
+
+	/** Creates a loop that reports positive milliseconds since the previous frame. */
+	static fromDelta(fn: FrameLoopCallback) {
+		let loop = new FrameLoop(fn)
+		loop.incremental = true
+
+		return loop
+	}
 
 	/**
 	 * Whether current time control has been canceled.
@@ -20,9 +28,13 @@ export class FrameLoop<F extends FrameLoopCallback = FrameLoopCallback> {
 	/** Animation frame id, `null` represents it's not exist. */
 	protected id: any = null
 
-	private startTimestamp: number = 0
+	/** Whether each frame starts a new timing interval. */
+	private incremental = false
 
-	/** `fn` accepts a relative timestamp in milliseconds. */
+	/** The origin of the current interval, in milliseconds. */
+	private startTimestamp = 0
+
+	/** Creates a loop that reports elapsed milliseconds since it started. */
 	constructor(fn: F) {
 		this.fn = fn
 	}
@@ -32,10 +44,7 @@ export class FrameLoop<F extends FrameLoopCallback = FrameLoopCallback> {
 		return !!this.id
 	}
 
-	/**
-	 * Restart animation frame, even it was canceled before.
-	 * Calls `fn` with duration parameter `0` immediately.
-	 */
+	/** Restarts the loop. Elapsed-time callbacks receive an immediate initial zero. */
 	reset() {
 		if (this.id !== null) {
 			AnimationFrame.cancel(this.id)
@@ -43,28 +52,39 @@ export class FrameLoop<F extends FrameLoopCallback = FrameLoopCallback> {
 
 		this.id = AnimationFrame.requestCurrent(this.onCurrentFrame.bind(this))
 		this.canceled = false
-		this.fn(0)
+		if (!this.incremental) {
+			this.fn(0)
+		}
 	}
 
-	/**
-	 * Start or restart animation frame, even it was canceled before.
-	 * Calls `fn` with duration parameter `0` immediately.
-	 */
+	/** Starts or restarts the loop with a fresh time origin. */
 	start() {
 		this.reset()
 	}
 
+	/** Establishes a time origin on the first frame after starting or restarting. */
 	private onCurrentFrame(timestamp: number) {
 		this.startTimestamp = timestamp
 		this.id = AnimationFrame.requestNext(this.onFrame.bind(this))
 	}
 
+	/** Reports elapsed time or the interval since the previous frame. */
 	private onFrame(timestamp: number) {
+
+		// Schedule first so the callback can cancel the next frame.
 		this.id = AnimationFrame.requestNext(this.onFrame.bind(this))
 
-		// Calls `fn` must after request animation frame,
-		// Or will fail if cancel inside `fn`.
-		this.fn(timestamp - this.startTimestamp)
+		let duration = timestamp - this.startTimestamp
+
+		if (this.incremental) {
+			this.startTimestamp = timestamp
+			
+			if (duration <= 0) {
+				return
+			}
+		}
+
+		this.fn(duration)
 	}
 
 	/** Just restart animation frame. */

@@ -69,8 +69,8 @@ export class PerFrameTransition<T extends TransitionAbleValue = any> extends Eve
 	/** Options after fulfilled default values. */
 	private options: Required<PerFrameTransitionOptions>
 
-	/** Timeout when transition delay exist. */
-	private delayTimeout: Timeout
+	/** The pending start of an automatically driven transition. */
+	private delayTimeout: ReturnType<typeof setTimeout> | null = null
 
 	/** Animation frame loop. */
 	private frameLoop: FrameLoop | null
@@ -121,7 +121,6 @@ export class PerFrameTransition<T extends TransitionAbleValue = any> extends Eve
 	constructor(options: PerFrameTransitionOptions = {}, manual = false) {
 		super()
 		this.options = {...DEFAULT_PER_FRAME_TRANSITION_OPTIONS, ...options}
-		this.delayTimeout = new Timeout(this.startTransition.bind(this), this.options.delay)
 		this.frameLoop = manual ? null : new FrameLoop(this.onFrameLoop.bind(this))
 		this.easingFn = getEasingFunction(this.options.easing)
 	}
@@ -147,7 +146,6 @@ export class PerFrameTransition<T extends TransitionAbleValue = any> extends Eve
 
 		if (changed) {
 			this.easingFn = getEasingFunction(this.options.easing)
-			this.delayTimeout.ms = this.options.delay
 		}
 
 		return changed
@@ -252,8 +250,9 @@ export class PerFrameTransition<T extends TransitionAbleValue = any> extends Eve
 
 		this.promise = promise
 		this.resolve = resolve
+
 		if (this.frameLoop) {
-			this.delayTimeout.start()
+			this.delayTimeout = setTimeout(this.startTransition.bind(this), this.options.delay)
 		}
 		else {
 			this.manualStarted = false
@@ -262,8 +261,9 @@ export class PerFrameTransition<T extends TransitionAbleValue = any> extends Eve
 		return promise
 	}
 
-	/** Start new transition immediately. */
+	/** Starts automatic playback when the delay expires. */
 	private startTransition() {
+		this.delayTimeout = null
 		this.frameLoop?.start()
 	}
 
@@ -341,7 +341,11 @@ export class PerFrameTransition<T extends TransitionAbleValue = any> extends Eve
 
 	/** End, either finish or cancel. */
 	private end(finish: boolean) {
-		this.delayTimeout.cancel()
+		if (this.delayTimeout !== null) {
+			clearTimeout(this.delayTimeout)
+			this.delayTimeout = null
+		}
+
 		this.frameLoop?.cancel()
 		this.promise = null
 		this.mixer = null
@@ -372,58 +376,4 @@ function linearStep(x: number, min: number, max: number): number {
 	x = (x - min) / (max - min) || 0
 
 	return x
-}
-
-
-/**
- * Class mode of `setTimeout`.
- * Note it doesn't start automatically.
- */
-class Timeout<F extends Function = Function> {
-
-	/** The original function to call after timeout. */
-	fn: F
-
-	/** Get or set the associated time in milliseconds. */
-	ms: number
-
-	/** Timeout id, `null` represents it's not exist. */
-	protected id: any = null
-
-	constructor(fn: F, ms: number) {
-		this.fn = fn
-		this.ms = ms
-	}
-
-	/** Whether timeout is running. */
-	get running(): boolean {
-		return !!this.id
-	}
-
-	/** Restart timeout, even a called or canceled Timeout can be restarted. */
-	reset() {
-		if (this.id !== null) {
-			clearTimeout(this.id)
-		}
-
-		this.id = setTimeout(this.onTimeout.bind(this), this.ms)
-	}
-
-	/** Start or restart timeout, even a called or canceled Timeout can be restarted. */
-	start() {
-		this.reset()
-	}
-
-	private onTimeout() {
-		this.id = null
-		this.fn()
-	}
-
-	/** Cancel timeout. */
-	cancel() {
-		if (this.id !== null) {
-			clearTimeout(this.id)
-			this.id = null
-		}
-	}
 }

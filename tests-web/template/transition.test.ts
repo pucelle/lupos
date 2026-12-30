@@ -1,7 +1,7 @@
 import {describe, expect, test, vi} from 'vitest'
 import {
-	DIRECT_PART_CHANGE, PartCallbackParameterMask, PartDelegator, PartPositionType,
-	Template, TransitionBindingBase,
+	AnimationFrame, DIRECT_PART_CHANGE, FrameLoop, PartCallbackParameterMask, PartDelegator,
+	PartPositionType, PerFrameTransition, Template, TransitionBindingBase,
 } from '../../web/src'
 
 
@@ -83,6 +83,68 @@ describe('Conditional parts', () => {
 		expect(make).toHaveBeenCalledOnce()
 		expect(make.mock.results[0].value.transition.leave).toHaveBeenCalledOnce()
 	})
+})
+
+
+test('delta loops skip duplicate frames while elapsed loops report time since restart', () => {
+	let current = vi.spyOn(AnimationFrame, 'requestCurrent').mockReturnValue(1)
+	let next = vi.spyOn(AnimationFrame, 'requestNext').mockReturnValue(2)
+	let cancel = vi.spyOn(AnimationFrame, 'cancel').mockImplementation(() => {})
+
+	try {
+		for (let delta of [true, false]) {
+			let times: number[] = []
+			let record = (ms: number) => times.push(ms)
+			let loop = delta ? FrameLoop.fromDelta(record) : new FrameLoop(record)
+			loop.start()
+			current.mock.lastCall![0](100)
+			next.mock.lastCall![0](112)
+			next.mock.lastCall![0](112)
+			next.mock.lastCall![0](130)
+			loop.cancel()
+			loop.start()
+			current.mock.lastCall![0](500)
+			next.mock.lastCall![0](505)
+			loop.cancel()
+			expect(times).toEqual(delta ? [12, 18, 5] : [0, 12, 12, 30, 0, 5])
+		}
+	}
+	finally {
+		current.mockRestore()
+		next.mockRestore()
+		cancel.mockRestore()
+	}
+})
+
+
+test('automatic playback releases delayed starts on cancellation and finish', async () => {
+	vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']})
+	let transition = new PerFrameTransition<number>({delay: 50})
+
+	try {
+		let first = transition.playBetween(0, 1)
+		transition.cancel()
+		expect(await first).toBe(false)
+		expect(vi.getTimerCount()).toBe(0)
+
+		transition.assignOptions({delay: 100})
+		let second = transition.playBetween(0, 1)
+		vi.advanceTimersByTime(99)
+		expect(transition.playing).toBe(false)
+		transition.finish()
+		expect(await second).toBe(true)
+		expect(vi.getTimerCount()).toBe(0)
+
+		let third = transition.playBetween(0, 1)
+		vi.advanceTimersByTime(100)
+		expect(transition.playing).toBe(true)
+		transition.cancel()
+		expect(await third).toBe(false)
+	}
+	finally {
+		transition.cancel()
+		vi.useRealTimers()
+	}
 })
 
 
