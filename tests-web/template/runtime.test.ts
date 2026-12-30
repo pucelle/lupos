@@ -102,7 +102,8 @@ describe('Shared template runtime', () => {
 		expect(root.afterConnectCallback).toHaveBeenCalledExactlyOnceWith(DIRECT_PART_CHANGE)
 		expect(nested.afterConnectCallback).toHaveBeenCalledExactlyOnceWith(PartCallbackParameterMask.FromOwnStateChange)
 
-		let pending = instance.beforeDisconnectCallback(DIRECT_PART_CHANGE)
+		let pending = instance.leave()
+		expect(root.beforeDisconnectCallback).toHaveBeenCalledExactlyOnceWith(DIRECT_PART_CHANGE)
 		instance.afterConnectCallback(DIRECT_PART_CHANGE)
 		leave.resolve()
 		await pending

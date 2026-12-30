@@ -1,4 +1,4 @@
-import {FlatTemplateParts, getTemplatePartParameter, PartPositionType, Part, PartCallbackParameterMask, PartConnectedState, TemplatePart} from '../part'
+import {DIRECT_PART_CHANGE, FlatTemplateParts, getTemplatePartParameter, PartPositionType, Part, PartCallbackParameterMask, PartConnectedState, TemplatePart} from '../part'
 import type {CompiledTemplateResult} from './template-result-compiled'
 
 
@@ -21,7 +21,7 @@ export abstract class Template<M, C = unknown> implements Part {
 	protected connectedState: PartConnectedState = PartConnectedState.Disconnected
 
 	/** The leave promise for the current disconnection. Reconnecting invalidates it. */
-	private pendingDisconnect?: Promise<void>
+	protected pendingDisconnect?: Promise<void>
 
 	constructor(maker: M, context: C, parts?: FlatTemplateParts) {
 		this.parts = parts
@@ -29,14 +29,19 @@ export abstract class Template<M, C = unknown> implements Part {
 		this.context = context
 	}
 
+	/** Whether this template can continue connecting its parts. */
+	get connected() {
+		return this.connectedState === PartConnectedState.Connected
+	}
+
 	/** Connects positioned parts in order until a callback disconnects their owner. */
 	static connectParts(
 		parts: FlatTemplateParts,
 		param: PartCallbackParameterMask | 0,
-		owner?: Template<unknown>
+		owner?: {readonly connected: boolean}
 	) {
 		for (let i = 0; i < parts.length; i += 2) {
-			if (owner && owner.connectedState !== PartConnectedState.Connected) {
+			if (owner && !owner.connected) {
 				break
 			}
 
@@ -108,7 +113,7 @@ export abstract class Template<M, C = unknown> implements Part {
 	 * Reconnects retained parts once and invalidates any pending leave.
 	 */
 	afterConnectCallback(param: PartCallbackParameterMask | 0) {
-		if (this.connectedState === PartConnectedState.Connected) {
+		if (this.connected) {
 			return
 		}
 
@@ -138,25 +143,37 @@ export abstract class Template<M, C = unknown> implements Part {
 			return
 		}
 
-		let pending = this.parts && Template.disconnectParts(this.parts, param, this)
+		let promise = this.parts && Template.disconnectParts(this.parts, param, this)
 		if (this.connectedState !== PartConnectedState.Connected) {
-			return pending
+			return promise
 		}
 
-		if (pending) {
-			this.connectedState = PartConnectedState.Disconnecting
-			this.pendingDisconnect = pending
+		if (promise) {
+			return this.waitForDisconnect(promise)
+		}
 
-			return pending.finally(() => {
-				if (this.pendingDisconnect === pending) {
-					this.pendingDisconnect = undefined
-					this.connectedState = PartConnectedState.Disconnected
-				}
-			})
+		this.connectedState = PartConnectedState.Disconnected
+	}
+
+	/** Completes the leave only if the template has not reconnected. */
+	private waitForDisconnect(pending: Promise<void>) {
+		this.connectedState = PartConnectedState.Disconnecting
+		this.pendingDisconnect = pending
+
+		let finish = () => {
+			if (this.pendingDisconnect === pending) {
+				this.pendingDisconnect = undefined
+				this.connectedState = PartConnectedState.Disconnected
+			}
 		}
-		else {
-			this.connectedState = PartConnectedState.Disconnected
-		}
+
+		pending.then(finish, finish)
+		return pending
+	}
+
+	/** Starts a direct disconnection while the owner arranges removal of the nodes. */
+	leave() {
+		return this.beforeDisconnectCallback(DIRECT_PART_CHANGE)
 	}
 
 	/** A different receiver needs new binding closures even for the same literal. */

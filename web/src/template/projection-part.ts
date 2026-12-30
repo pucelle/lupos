@@ -16,6 +16,11 @@ export abstract class ProjectionPart<Outlet extends object> implements Part {
 	 */
 	private activeOutlet: Outlet | null = null
 
+	/** Whether the caller is connected and a receiving outlet is active. */
+	get connected() {
+		return this.sourceParam !== null && this.activeOutlet !== null
+	}
+
 	/** Called when the source connects. Resumes content already placed in an outlet. */
 	afterConnectCallback(param: PartCallbackParameterMask | 0) {
 		this.sourceParam = param

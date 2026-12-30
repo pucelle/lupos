@@ -125,17 +125,18 @@ export function getComponentSlotParameter(param: PartCallbackParameterMask | 0, 
 }
 
 
-/** Get part callback parameter by template callback parameter and part position. */
+/** Returns the lifecycle flags for a part at the given template position. */
 export function getTemplatePartParameter(param: PartCallbackParameterMask | 0, position: PartPositionType): PartCallbackParameterMask | 0 {
 
-	// Removes `AsDirectNode` if is in Direct Position.
-	if (param & PartCallbackParameterMask.AsDirectNode) {
-		if (position !== PartPositionType.DirectChildNode) {
-			param &= ~PartCallbackParameterMask.AsDirectNode
-		}
+	if (!param) {
+		return 0
 	}
 
-	// If has `AsContextNode` and is in Context Position, replace to `AsDirectNode`.
+	if (position !== PartPositionType.DirectChildNode) {
+		param &= ~PartCallbackParameterMask.AsDirectNode
+	}
+
+	// Context flags apply only to the current template's context node.
 	if (param & PartCallbackParameterMask.AsDirectContextNodeInternal) {
 		param &= ~PartCallbackParameterMask.AsDirectContextNodeInternal
 
