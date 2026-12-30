@@ -15,7 +15,6 @@ declare class CompiledTemplateResult<M> {readonly maker: M}
 export class PaintTemplateMaker {private makerBrand}
 export const PaintCompiledTemplateResult: typeof CompiledTemplateResult<PaintTemplateMaker>
 export type PaintCompiledTemplateResult = CompiledTemplateResult<PaintTemplateMaker>
-export {PaintCompiledTemplateResult as PaintTemplateResult}
 export type PaintPrimitiveRenderResult = string | number | boolean | PaintElement | PaintCompiledTemplateResult | null | undefined | readonly PaintRenderResult[]
 export type PaintRenderResult = PaintPrimitiveRenderResult | Promise<PaintPrimitiveRenderResult>
 export function paint(strings: TemplateStringsArray, ...values: unknown[]): PaintCompiledTemplateResult
@@ -279,8 +278,8 @@ test('paint rejects invalid constructors, unexpected children, unsupported HTML 
 
 test('paint specializes nullable and homogeneous slots and leaves mixed values dynamic', () => {
 	compilePaint([
-		"import {paint, Rect, PaintCompiledTemplateResult, PaintTemplateResult} from 'lupos.paint'",
-		'export const resultConstructor = PaintTemplateResult',
+		"import {paint, Rect, PaintCompiledTemplateResult} from 'lupos.paint'",
+		'export const resultConstructor = PaintCompiledTemplateResult',
 		'const SIZE = 9',
 		'declare const value: string | null',
 		'declare const rect: Rect | undefined',
@@ -296,7 +295,7 @@ test('paint specializes nullable and homogeneous slots and leaves mixed values d
 			assert.ok(js.includes('SlotContentType.' + kind + ')'), js)
 		}
 		assert.equal((js.match(/SlotContentType\./g) ?? []).length, 5)
-		assert.match(js, /import [^\n]*\bPaintTemplateResult\b[^\n]*from ['"]lupos\.paint['"]/)
+		assert.match(js, /import [^\n]*\bPaintCompiledTemplateResult\b[^\n]*from ['"]lupos\.paint['"]/)
 		assert.match(js, /import [^\n]*\bSlotContentType\b[^\n]*from ['"]lupos['"]/)
 		assert.match(js, /\.width = SIZE/)
 		assert.match(js, /\$previous\[0\] !== \$values\[0\]/)
