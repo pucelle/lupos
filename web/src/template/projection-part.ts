@@ -1,13 +1,13 @@
 import type {Part, PartCallbackParameterMask} from '../part'
 
 
-/** 
- * To manage a `<slot>` projection contents, can move it,
- * and manage the life cycle of the parts within the slot.
+/**
+ * Represents caller-owned content that connects when its source is connected
+ * and a receiver has placed it in an outlet.
  */
 export abstract class ProjectionPart<Outlet extends object> implements Part {
 
-	/** The caller's connection flags, or `null` when disconnected. A value of `0` is valid. */
+	/** The source's connection flags, or `null` when disconnected. A value of `0` is valid. */
 	private sourceParam: PartCallbackParameterMask | 0 | null = null
 
 	/**
@@ -16,7 +16,7 @@ export abstract class ProjectionPart<Outlet extends object> implements Part {
 	 */
 	private activeOutlet: Outlet | null = null
 
-	/** Called after the caller connects. Resumes content already placed by the receiver. */
+	/** Called when the source connects. Resumes content already placed in an outlet. */
 	afterConnectCallback(param: PartCallbackParameterMask | 0) {
 		this.sourceParam = param
 
@@ -46,7 +46,7 @@ export abstract class ProjectionPart<Outlet extends object> implements Part {
 		}
 	}
 
-	/** Called before the caller disconnects. Preserves the placement for reconnection. */
+	/** Called before the source disconnects. Preserves the outlet for reconnection. */
 	beforeDisconnectCallback(param: PartCallbackParameterMask | 0) {
 		this.sourceParam = null
 

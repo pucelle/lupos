@@ -53,8 +53,8 @@ export function emitOutlet(ctx: PaintTemplateEmitter, node: HTMLNode, parent: ts
 		let body = ctx.fragment(node)
 
 		let optional = ctx.f.createToken(ts.SyntaxKind.QuestionDotToken)
-		let projection = ctx.f.createPropertyAccessChain(ctx.f.createThis(), optional, '$projection')
-		let has = ctx.f.createPropertyAccessChain(projection, optional, 'has')
+		let source = ctx.f.createPropertyAccessChain(ctx.f.createThis(), optional, '$projection')
+		let has = ctx.f.createPropertyAccessChain(source, optional, 'has')
 
 		fallback = ctx.deferred(() => ctx.f.createConditionalExpression(
 			ctx.f.createCallChain(has, undefined, undefined, [name]),

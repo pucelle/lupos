@@ -39,9 +39,9 @@ export function emitElement(ctx: PaintTemplateEmitter, node: HTMLNode, parent: t
 		emitText(ctx, target, children.map(child => child.text).join(''))
 	}
 	else if (children.length && info.component && rendersPaintContent(ctx, info.declarations[0])) {
-		let projection = ctx.construct('PaintProjection', [target])
-		ctx.addPart(projection, target)
-		ctx.updates.push(ctx.call(projection, 'update', [emitProjection(ctx, node)]))
+		let source = ctx.construct('PaintProjectionSource', [target])
+		ctx.addPart(source, target)
+		ctx.updates.push(ctx.call(source, 'update', [emitProjection(ctx, node)]))
 	}
 	else {
 		ctx.children(node, target)

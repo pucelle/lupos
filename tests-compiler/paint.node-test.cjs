@@ -170,7 +170,7 @@ test('paint checks narrowed branches, loop scopes and caller-owned projection', 
 		assert.match(js, /\.updateRenderFn\(/)
 		assert.match(js, /\.updateKey\(/)
 		assert.match(js, /\.updateData\(/)
-		assert.match(js, /new PaintProjection\(/)
+		assert.match(js, /new PaintProjectionSource\(/)
 		assert.doesNotMatch(js, /\$connectionPart/)
 		assert.match(js, /roots: \[(\$paint_\d+)\],\s+parts: \[\1, 1,/)
 		assert.match(js, /\.project\(/)
