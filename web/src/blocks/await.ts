@@ -1,46 +1,112 @@
 import {UpdateQueue} from '../queue'
+import type {Updatable} from '../types'
+import {getIncrementalId} from '../utils/iid'
 
 
-/** Detach callbacks from abandoned promises even when a source never settles. */
+/** A promise retains only this detachable reference to its owner. */
 interface AwaitRequest<T> {
 
 	/** Cleared on settlement or replacement. */
 	target?: AwaitBlock<T>
+
+	/** The latest fallback inputs while the promise is pending. */
+	fallback?: T
+
+	/** Whether the initial wait for a fast resolution has finished. */
+	ready?: boolean
 }
 
 
-/** Share promise identity, cancellation and optional settlement tracking across template hosts. */
-export class AwaitBlock<T> {
+/** Requests created in the same turn share one fallback deadline. */
+let fallbacks: AwaitRequest<any>[] = []
 
-	/** Identity of the current input, including an already fulfilled value. */
+
+/** Tracks one promise across replacements, temporary disconnection and slot reuse. */
+export class AwaitBlock<T> implements Updatable {
+
+	/** The current input, including an already fulfilled promise. */
 	private source: Promise<T> | null = null
 
-	/** Pending subscription. The source retains only this detachable reference. */
+	/** The pending subscription. */
 	private request?: AwaitRequest<T>
 
-	/** Resolve a pending render scope even if the original request outlives it. */
+	/** Releases the active render scope independently of the original promise. */
 	private release?: () => void
 
-	/** Host-specific presentation of a successful request. */
-	private resolved: (value: T) => void
+	/** Whether the host can display content. */
+	private connected = false
 
-	/** Host-specific failure channel. */
-	private rejected: (error: unknown) => void
+	/** A result waiting for reconnection or a queued update. */
+	private result?: {value: T} | {error: unknown}
+
+	/** Orders settled results after the enclosing component. */
+	readonly iid = getIncrementalId()
+
+	/** Displays the fallback or resolved content. */
+	private readonly resolved: (value: T) => void
+
+	/** Reports an active failure through the host. */
+	private readonly rejected: (error: unknown) => void
 
 	constructor(resolved: (value: T) => void, rejected: (error: unknown) => void) {
 		this.resolved = resolved
 		this.rejected = rejected
 	}
 
-	/** Retain inputs when an owner is rendered again with the same promise. */
-	update(promise: Promise<T>) {
+	/** The current promise, retained for positional slot reuse. */
+	get promise() {
+		return this.source
+	}
+
+	/** The identity of the pending request, including across A to B to A replacement. */
+	get pending(): object | undefined {
+		return this.request
+	}
+
+	/** Updates the slot without restarting a retained request. */
+	render(promise: Promise<T>, connected = true, fallback?: T) {
+		this.connected = connected
+		let changed = this.subscribe(promise)
+		let request = this.request
+		
+		if (!request) {
+			return
+		}
+
+		if (changed && connected) {
+			this.track()
+		}
+
+		if (fallback === undefined || request.fallback === fallback) {
+			return
+		}
+
+		let first = request.fallback === undefined
+		request.fallback = fallback
+
+		if (request.ready) {
+			this.showFallback()
+		}
+		else if (first) {
+			if (fallbacks.length === 0) {
+				UpdateQueue.waitSeveralTicks().then(AwaitBlock.flushFallbacks)
+			}
+
+			fallbacks.push(request)
+		}
+	}
+
+	/** Subscribes only when the input changes, even after resolution. */
+	private subscribe(promise: Promise<T>) {
 		if (this.source === promise) {
 			return false
 		}
 
 		this.dispose()
 		this.source = promise
-		let request: AwaitRequest<T> = this.request = {target: this}
+
+		let request: AwaitRequest<T> = this.request = {target: this, ready: false, fallback: undefined}
+		
 		Promise.resolve(promise).then(
 			value => request.target?.settle({value}),
 			error => request.target?.settle({error})
@@ -48,53 +114,121 @@ export class AwaitBlock<T> {
 		return true
 	}
 
-	/** Test a delayed fallback against the exact request, including A to B to A replacement. */
-	get pending(): object | undefined {
-		return this.request
+	/** Skips requests that settled or were replaced before the fallback deadline. */
+	private static flushFallbacks() {
+		let batch = fallbacks
+		fallbacks = []
+
+		for (let request of batch) {
+			if (!request.target) {
+				continue
+			}
+
+			request.ready = true
+
+			try {
+				request.target.showFallback()
+			}
+			catch (error) {
+				console.error(error)
+			}
+		}
 	}
 
-	/** Join only the current async render scope, independently of the source's lifetime. */
+	/** Displays pending content once the host can accept it. */
+	private showFallback() {
+		let request = this.request!
+
+		if (this.connected && request.fallback !== undefined) {
+			let fallback = request.fallback
+			request.fallback = undefined
+			this.resolved(fallback)
+		}
+	}
+
+	/** Restores a deferred result or resumes waiting in the current render scope. */
 	connect() {
-		if (this.request && !this.release) {
+		this.connected = true
+
+		if (this.result) {
+			this.willUpdate()
+		}
+		else if (this.request) {
+			this.track()
+
+			if (this.request.fallback !== undefined && this.request.ready) {
+				this.showFallback()
+			}
+		}
+	}
+
+	/** Tracks a request only while an asynchronous render is active. */
+	private track() {
+		if (!this.release && UpdateQueue.trackingAsyncUpdates) {
 			let waiting = Promise.withResolvers<void>()
 			this.release = waiting.resolve
 			UpdateQueue.trackAsyncUpdate(waiting.promise)
 		}
 	}
 
-	/** A detached branch can retain the eventual result without blocking a render. */
+	/** Stops blocking the render while retaining the eventual result. */
 	disconnect() {
-		this.release?.()
-		this.release = undefined
+		this.connected = false
+		this.releaseScope()
 	}
 
-	/** Enqueue the host update before releasing its async scope. */
+	/** Releases an outstanding wait without allocating work for ordinary renders. */
+	private releaseScope() {
+		if (this.release) {
+			this.release()
+			this.release = undefined
+		}
+	}
+
+	/** Schedules presentation before releasing the render scope. */
 	private settle(result: {value: T} | {error: unknown}) {
 		this.request!.target = undefined
 		this.request = undefined
-		let release = this.release
-		this.release = undefined
+		this.result = result
+		this.willUpdate()
+		this.releaseScope()
+	}
 
-		try {
-			if ('error' in result) {
-				this.rejected(result.error)
-			}
-			else {
-				this.resolved(result.value)
-			}
-		}
-		finally {
-			release?.()
+	/** Keeps a detached result for the next connection. */
+	willUpdate() {
+		if (this.connected) {
+			UpdateQueue.enqueue(this)
 		}
 	}
 
-	/** Suppress obsolete results and release the callback owner. */
+	/** Applies the current result once, after earlier parent updates. */
+	update() {
+		let result = this.result
+		if (!this.connected || !result) {
+			return
+		}
+
+		this.result = undefined
+
+		if ('error' in result) {
+			this.rejected(result.error)
+		}
+		else {
+			this.resolved(result.value)
+		}
+	}
+
+	/** Suppresses obsolete results and releases the callback owner. */
 	dispose() {
-		this.disconnect()
+		this.releaseScope()
+
 		if (this.request) {
 			this.request.target = undefined
+			this.request.fallback = undefined
 			this.request = undefined
 		}
+
+		this.result = undefined
 		this.source = null
 	}
 }

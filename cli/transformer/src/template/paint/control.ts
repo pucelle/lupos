@@ -1,7 +1,7 @@
 import ts from 'typescript'
 import {Packer} from '../../core'
 import {getControlValueIndex, HTMLNode, parseForHeader, parseForKey, parseForRenderer, TemplateSlotPlaceholder} from '../../lupos-ts-module'
-import {trackBranches, trackLoop} from '../control-tracking'
+import {hasAwaitInputs, trackBranches, trackLoop} from '../control-tracking'
 import type {PaintTemplateEmitter} from './emitter'
 
 
@@ -173,13 +173,19 @@ export function emitAwaitContent(ctx: PaintTemplateEmitter, node: HTMLNode, pare
 		return
 	}
 
-	let block = ctx.construct('PaintAwaitBlock')
-	let marker = ctx.f.createPropertyAccessExpression(block, 'marker')
-	ctx.addPart(block, marker)
-	ctx.append(parent, marker)
-	
-	let promise = ctx.input(index)
+	let slot = ctx.contentSlot(parent)
+	let dynamic = hasAwaitInputs(node)
 	let pending = node.children.length ? ctx.fragment(node) : null
-	let value = pending ? ctx.deferred(() => pending.output()) : ctx.f.createNull()
-	ctx.updates.push(ctx.call(block, 'update', [promise, value]))
+
+	if (dynamic && pending) {
+		let promise = ctx.input(index)
+		let value = ctx.deferred(() => pending.output())
+		ctx.updates.push(ctx.call(slot, 'updateAwait', [promise, value]))
+	}
+	else {
+		let value = pending ? ctx.deferred(() => pending.output()) : null
+		let start = ctx.reads.length
+		let promise = ctx.input(index)
+		ctx.whenChanged(start, [ctx.call(slot, 'updateAwait', value ? [promise, value] : [promise])])
+	}
 }

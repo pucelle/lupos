@@ -1,4 +1,4 @@
-import { Component, TemplateSlot, SlotPosition, CompiledTemplateResult, TemplateMaker, HTMLMaker, ForBlock, CacheableIfBlock, CacheableSwitchBlock, KeyedBlock, CacheBlock, AwaitBlock } from 'lupos.html';
+import { Component, TemplateSlot, SlotPosition, CompiledTemplateResult, TemplateMaker, HTMLMaker, ForBlock, CacheableIfBlock, CacheableSwitchBlock, KeyedBlock, CacheBlock } from 'lupos.html';
 import { trackGetOne, trackGet } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<svg><!--p2SN--></svg>");
 /*
@@ -336,16 +336,19 @@ const $html_18 = /*#__PURE__*/ new HTMLMaker("<svg><!--3x4v--></svg>");
     </svg>
 </root>
 */ const $template_18 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
+    let $latest_0 = NaN;
     let $locator = $html_18.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $node_1 = $locator.getMarker("3x4v");
     let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("3x4v"));
-    let $block_0 = new AwaitBlock($template_19, $slot_0, $context);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
         update($values) {
-            $block_0.update($values[0], $values);
+            if ($latest_0 !== $values[0]) {
+                $slot_0.updateAwait($values[0], new CompiledTemplateResult($template_19, $values, $context));
+                $latest_0 = $values[0];
+            }
         },
         parts: [$slot_0, 0]
     };
@@ -404,19 +407,22 @@ const $html_21 = /*#__PURE__*/ new HTMLMaker("<svg><g><!--bQSu--><!--FquT--></g>
     </svg>
 </root>
 */ const $template_21 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
+    let $latest_0 = NaN;
     let $locator = $html_21.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $node_1 = $locator.getMarker("bQSu");
     let $node_2 = $locator.getMarker("FquT");
     let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), 0, $locator.getNodes("bQSu"));
     let $slot_1 = new TemplateSlot(new SlotPosition(1, $node_2), null, $locator.getNodes("FquT"));
-    let $block_0 = new AwaitBlock($template_24, $slot_1, $context);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
         update($values) {
             $slot_0.update($values[0]);
-            $block_0.update($values[1], $values);
+            if ($latest_0 !== $values[1]) {
+                $slot_1.updateAwait($values[1], new CompiledTemplateResult($template_24, $values, $context));
+                $latest_0 = $values[1];
+            }
         },
         parts: [$slot_0, 0, $slot_1, 0]
     };
@@ -555,6 +561,7 @@ const $html_29 = /*#__PURE__*/ new HTMLMaker("<svg><foreignObject><!--PiCw--><!-
     </svg>
 </root>
 */ const $template_29 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
+    let $latest_0 = NaN;
     let $locator = $html_29.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $node_1 = $locator.getMarker("PiCw");
@@ -570,17 +577,19 @@ const $html_29 = /*#__PURE__*/ new HTMLMaker("<svg><foreignObject><!--PiCw--><!-
     });
     let $slot_1 = new TemplateSlot(new SlotPosition(1, $node_2), 0, $locator.getNodes("gmQi"));
     let $slot_2 = new TemplateSlot(new SlotPosition(1, $node_3), null, $locator.getNodes("jE1a"));
-    let $block_1 = new AwaitBlock($template_33, $slot_2, $context);
     let $slot_3 = new TemplateSlot(new SlotPosition(1, $node_4), 0, $locator.getNodes("Vkbw"));
-    let $block_2 = new KeyedBlock($slot_3);
+    let $block_1 = new KeyedBlock($slot_3);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
         update($values) {
             $block_0.updateData($values[0]);
             $slot_1.update($values[1]);
-            $block_1.update($values[2], $values);
-            $block_2.update($values[3], $values[4]);
+            if ($latest_0 !== $values[2]) {
+                $slot_2.updateAwait($values[2], new CompiledTemplateResult($template_33, $values, $context));
+                $latest_0 = $values[2];
+            }
+            $block_1.update($values[3], $values[4]);
         },
         parts: [$slot_0, 0, $block_0, 0, $slot_1, 0, $slot_2, 0, $slot_3, 0]
     };

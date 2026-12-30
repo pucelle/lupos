@@ -1,108 +1,87 @@
 import type ts from 'typescript'
 import {Modifier, transformContext} from '../../../core'
-import {FlowControlBase} from './base'
 import {TemplatePartType} from '../../../lupos-ts-module'
+import {hasAwaitInputs} from '../../control-tracking'
+import {FlowControlBase} from './base'
 
 
+/** Emits an await expression as a lifecycle-managed content slot. */
 export class AwaitFlowControl extends FlowControlBase {
 
-	/** $block_0 */
-	private blockVariableName: string = ''
+	/** The generated slot variable. */
+	private slotVariableName!: string
 
-	/** $slot_0 */
-	private slotVariableName: string = ''
-
-	/** new TemplateSlot(...) */
+	/** Creates the slot at its hydration boundary. */
 	private templateSlotGetter!: () => ts.Expression
 
+	/** The optional fallback maker. */
 	private templateName: string | null = null
+
+	/** The promise expression in the containing template. */
 	private promiseIndex: number | null = null
 
+	/** The last promise when the fallback has no inputs of its own. */
+	private latest?: string
+
 	override preInit() {
-		this.blockVariableName = this.tree.makeUniqueBlockName()
 		this.slotVariableName = this.slot.makeSlotName()
+		this.promiseIndex = this.getAttrValueIndex(this.node)
 
-		let promiseIndex = this.getAttrValueIndex(this.node)
-		let makerNode = this.node
-		let templateName: string | null = null
-
-		if (!makerNode || makerNode.children.length === 0) {
-			templateName = null
-		}
-		else {
-
-			// Separate as sub tree, not sub template.
-			// So it generates all the values required to render all three branches.
-			// Later inside AwaitBlock, it has no need to compute values after
-			// promise state get changed.
-			let tree = this.tree.separateChildrenAsSubTree(makerNode)
-
-			templateName = tree.makeTemplateRefName()
+		if (!hasAwaitInputs(this.node) && this.promiseIndex !== null
+			&& !this.template.values.isTransferableAt(this.promiseIndex)
+		) {
+			this.latest = this.tree.makeUniqueLatestName()
 		}
 
-		this.promiseIndex = promiseIndex
-		this.templateName = templateName
+		if (this.node.children.length) {
+			let tree = this.tree.separateChildrenAsSubTree(this.node)
+			this.templateName = tree.makeTemplateRefName()
+		}
+
 		this.templateSlotGetter = this.slot.prepareAsTemplateSlot(null)
 	}
 
 	override outputInit() {
-		Modifier.addImport('AwaitBlock', 'lupos.html')
-
-		// let $block_0 = new AwaitBlock(
-		//   maker,
-		//   new TemplateSlot(new SlotPosition(SlotPositionType.Before, nextChild)),
-		//   $context_0,
-		// )
-
-		let maker = this.outputMakerNode(this.templateName)
-		let templateSlot = this.templateSlotGetter()
-
-		let slotInit = this.slot.createVariableAssignment(
-			this.slotVariableName,
-			templateSlot
-		)
-
-		return [
-			slotInit,
-			this.slot.createVariableAssignment(
-				this.blockVariableName,
-				transformContext.factory.createNewExpression(
-					transformContext.factory.createIdentifier('AwaitBlock'),
-					undefined,
-					[
-						maker,
-						transformContext.factory.createIdentifier(this.slotVariableName),
-						this.tree.createContextIdentifier()
-					]
-				)
-			)
-		]
+		return this.slot.createVariableAssignment(this.slotVariableName, this.templateSlotGetter())
 	}
 
 	override outputUpdate() {
-
-		// This promise may be static, will still update each time.
-		let valueIndices = this.promiseIndex !== null ? [this.promiseIndex] : null
-
-		let promiseNode = this.template.values.outputValue(
+		let f = transformContext.factory
+		let promise = this.template.values.outputValue(
 			null,
-			valueIndices,
+			this.promiseIndex !== null ? [this.promiseIndex] : null,
 			this.tree,
 			TemplatePartType.FlowControl,
 			{asLazyCallback: this.asLazyCallback}
 		).joint
 
-		// $block_0.update(promise, $values)
-		return transformContext.factory.createCallExpression(
-			transformContext.factory.createPropertyAccessExpression(
-				transformContext.factory.createIdentifier(this.blockVariableName),
-				transformContext.factory.createIdentifier('update')
-			),
+		let args = [promise]
+		if (this.templateName) {
+			Modifier.addImport('CompiledTemplateResult', 'lupos.html')
+			
+			args.push(f.createNewExpression(f.createIdentifier('CompiledTemplateResult'), undefined, [
+				this.outputMakerNode(this.templateName),
+				this.tree.createValuesIdentifier(),
+				this.tree.createContextIdentifier(),
+			]))
+		}
+
+		let update = f.createCallExpression(
+			f.createPropertyAccessExpression(f.createIdentifier(this.slotVariableName), 'updateAwait'),
 			undefined,
-			[
-				promiseNode,
-				this.tree.createValuesIdentifier()
-			]
+			args
+		)
+
+		if (!this.latest) {
+			return update
+		}
+
+		return f.createIfStatement(
+			this.slot.outputLatestComparison([this.latest], [promise]),
+			f.createBlock([
+				f.createExpressionStatement(update),
+				...this.slot.outputLatestAssignments([this.latest], [promise]),
+			], true)
 		)
 	}
 }

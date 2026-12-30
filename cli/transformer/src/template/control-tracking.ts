@@ -1,7 +1,13 @@
 import ts from 'typescript'
 import {DeclarationScopeTree, transformContext} from '../core'
 import {ObservedChecker, ObservedStateMask, TrackingAreaTree, TrackingAreaTypeMask, TrackingPatch, TrackingRanges} from '../lupos'
-import {ForHeader, ForRenderer, TemplateSlotPlaceholder} from '../lupos-ts-module'
+import {ForHeader, ForRenderer, HTMLNode, TemplateSlotPlaceholder} from '../lupos-ts-module'
+
+
+/** Whether the fallback can change independently of its promise. */
+export function hasAwaitInputs(node: HTMLNode) {
+	return !!TemplateSlotPlaceholder.getSlotIndices(node.getContentString())?.length
+}
 
 
 /** Keep condition and body reads inside their generated lazy branches. */

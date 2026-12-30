@@ -1,6 +1,6 @@
 import {describe, expect, test, vi} from 'vitest'
 import {
-	AwaitBlock, CacheableKeyedBlock, CompiledTemplateResult, ForBlock, PerFrameTransition,
+	AwaitBlock, UpdateQueue, CacheableKeyedBlock, CompiledTemplateResult, ForBlock, PerFrameTransition,
 	DIRECT_PART_CHANGE, PartCallbackParameterMask, PartPositionType, ProjectionPart, SlotContentType, Template, updateTemplateResultList,
 } from '../../web/src'
 
@@ -283,18 +283,89 @@ describe('Shared template runtime', () => {
 		let rejected = vi.fn()
 		let block = new AwaitBlock<number>(resolved, rejected)
 
-		block.update(a.promise)
+		block.render(a.promise, true)
 		let first = block.pending
-		block.update(b.promise)
-		block.update(a.promise)
+		block.render(b.promise, true)
+		block.render(a.promise, true)
 		expect(block.pending).not.toBe(first)
 		b.reject(new Error('obsolete'))
 		a.resolve(3)
 		await Promise.resolve()
+		expect(resolved).not.toHaveBeenCalled()
+		await UpdateQueue.untilComplete()
 		expect(resolved).toHaveBeenCalledExactlyOnceWith(3)
 		expect(rejected).not.toHaveBeenCalled()
-		expect(block.update(a.promise)).toBe(false)
+		block.render(a.promise, true)
+		await UpdateQueue.untilComplete()
+		expect(resolved).toHaveBeenCalledTimes(1)
 		expect(block.pending).toBeUndefined()
+	})
+
+	test('only the latest fallback paints and an immediate resolution skips it', async () => {
+		let present = vi.fn()
+		let block = new AwaitBlock<string>(present, vi.fn())
+		let first = Promise.withResolvers<string>()
+		let second = Promise.withResolvers<string>()
+		block.render(first.promise, true, 'obsolete')
+		block.render(second.promise, true, 'second')
+		block.render(first.promise, true, 'latest')
+		await UpdateQueue.untilComplete()
+		expect(present.mock.calls).toEqual([['latest']])
+
+		let done = Promise.resolve('done')
+		block.render(done, true, 'skip')
+		await done
+		expect(present.mock.calls).toEqual([['latest']])
+		await UpdateQueue.untilComplete()
+		expect(present.mock.calls).toEqual([['latest'], ['done']])
+	})
+
+	test('queued settlement respects replacement and reconnects only once', async () => {
+		let present = vi.fn()
+		let block = new AwaitBlock<string>(present, vi.fn())
+		block.render(Promise.resolve('stale'), true)
+		await Promise.resolve()
+		block.render(Promise.resolve('current'), true)
+		block.disconnect()
+		await UpdateQueue.untilComplete()
+		expect(present).not.toHaveBeenCalled()
+
+		block.connect()
+		await UpdateQueue.untilComplete()
+		block.disconnect()
+		block.connect()
+		await UpdateQueue.untilComplete()
+		expect(present).toHaveBeenCalledExactlyOnceWith('current')
+	})
+
+	test('pending requests track only active render scopes and release on disconnect', async () => {
+		let block = new AwaitBlock<number>(vi.fn(), vi.fn())
+		block.render(new Promise(() => {}), false)
+		expect(UpdateQueue.trackingAsyncUpdates).toBe(false)
+		block.connect()
+
+		await UpdateQueue.runUntilSettled(async () => {
+			expect(UpdateQueue.trackingAsyncUpdates).toBe(true)
+			block.connect()
+			block.disconnect()
+		})
+		expect(UpdateQueue.trackingAsyncUpdates).toBe(false)
+		block.dispose()
+	})
+
+	test('disposal detaches the request even when the same promise is reused', async () => {
+		let source = Promise.withResolvers<number>()
+		let resolved = vi.fn()
+		let block = new AwaitBlock<number>(resolved, vi.fn())
+		block.render(source.promise, true)
+		block.dispose()
+		expect(block.pending).toBeUndefined()
+
+		block.render(source.promise, true)
+		expect(block.pending).toBeDefined()
+		source.resolve(2)
+		await UpdateQueue.untilComplete()
+		expect(resolved).toHaveBeenCalledExactlyOnceWith(2)
 	})
 
 	test('manual frames honor delay, cancellation and completion', async () => {

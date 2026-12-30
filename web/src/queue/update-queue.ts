@@ -222,6 +222,11 @@ class UpdateQueueClass {
 		}
 	}
 
+	/** Whether a render is waiting for asynchronous updates. */
+	get trackingAsyncUpdates() {
+		return this.pendingAsyncUpdates !== null
+	}
+
 	/** Include a promise in the active render without blocking the update queue. */
 	trackAsyncUpdate(promise: Promise<unknown>) {
 		let pending = this.pendingAsyncUpdates

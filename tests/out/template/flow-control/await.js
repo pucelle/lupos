@@ -1,4 +1,4 @@
-import { Component, TemplateSlot, SlotPosition, CompiledTemplateResult, TemplateMaker, AwaitBlock, HTMLMaker } from 'lupos.html';
+import { Component, TemplateSlot, SlotPosition, CompiledTemplateResult, TemplateMaker, HTMLMaker } from 'lupos.html';
 import { trackGetOne } from "lupos";
 const $html_0 = /*#__PURE__*/ new HTMLMaker("<!----><!--hD_p-->");
 /*
@@ -6,16 +6,19 @@ const $html_0 = /*#__PURE__*/ new HTMLMaker("<!----><!--hD_p-->");
     <lu:await ${this.promise} />
 </root>
 */ const $template_0 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
+    let $latest_0 = NaN;
     let $locator = $html_0.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $node_1 = $locator.getMarker("hD_p");
     let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("hD_p"));
-    let $block_0 = new AwaitBlock($template_1, $slot_0, $context);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
         update($values) {
-            $block_0.update($values[0], $values);
+            if ($latest_0 !== $values[0]) {
+                $slot_0.updateAwait($values[0], new CompiledTemplateResult($template_1, $values, $context));
+                $latest_0 = $values[0];
+            }
         },
         parts: [$slot_0, 1]
     };
@@ -37,16 +40,19 @@ const $html_2 = /*#__PURE__*/ new HTMLMaker("<!----><!--w8EX-->");
     <lu:await ${this.promise} />
 </root>
 */ const $template_2 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
+    let $latest_0 = NaN;
     let $locator = $html_2.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $node_1 = $locator.getMarker("w8EX");
     let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("w8EX"));
-    let $block_0 = new AwaitBlock($template_3, $slot_0, $context);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
         update($values) {
-            $block_0.update($values[0], $values);
+            if ($latest_0 !== $values[0]) {
+                $slot_0.updateAwait($values[0], new CompiledTemplateResult($template_3, $values, $context));
+                $latest_0 = $values[0];
+            }
         },
         parts: [$slot_0, 1]
     };
@@ -67,16 +73,19 @@ const $html_4 = /*#__PURE__*/ new HTMLMaker("<!----><!--7Ydq-->");
     <lu:await ${this.promise} />
 </root>
 */ const $template_4 = /*#__PURE__*/ new TemplateMaker(function ($context, $hydrates) {
+    let $latest_0 = NaN;
     let $locator = $html_4.make($hydrates);
     let $node_0 = $locator.childAt(0);
     let $node_1 = $locator.getMarker("7Ydq");
     let $slot_0 = new TemplateSlot(new SlotPosition(1, $node_1), null, $locator.getNodes("7Ydq"));
-    let $block_0 = new AwaitBlock($template_5, $slot_0, $context);
     return {
         el: $locator.el,
         position: new SlotPosition(1, $node_0),
         update($values) {
-            $block_0.update($values[0], $values);
+            if ($latest_0 !== $values[0]) {
+                $slot_0.updateAwait($values[0], new CompiledTemplateResult($template_5, $values, $context));
+                $latest_0 = $values[0];
+            }
         },
         parts: [$slot_0, 1]
     };
