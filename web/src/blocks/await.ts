@@ -164,11 +164,7 @@ export class AwaitBlock<T> implements Updatable {
 
 	/** Tracks a request only while an asynchronous render is active. */
 	private track() {
-		if (!this.release && UpdateQueue.trackingAsyncUpdates) {
-			let waiting = Promise.withResolvers<void>()
-			this.release = waiting.resolve
-			UpdateQueue.trackAsyncUpdate(waiting.promise)
-		}
+		this.release ??= UpdateQueue.beginAsyncUpdate()
 	}
 
 	/** Stops blocking the render while retaining the eventual result. */

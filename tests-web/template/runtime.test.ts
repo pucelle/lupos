@@ -341,15 +341,18 @@ describe('Shared template runtime', () => {
 	test('pending requests track only active render scopes and release on disconnect', async () => {
 		let block = new AwaitBlock<number>(vi.fn(), vi.fn())
 		block.render(new Promise(() => {}), false)
-		expect(UpdateQueue.trackingAsyncUpdates).toBe(false)
+		expect(UpdateQueue.beginAsyncUpdate()).toBeUndefined()
 		block.connect()
 
 		await UpdateQueue.runUntilSettled(async () => {
-			expect(UpdateQueue.trackingAsyncUpdates).toBe(true)
+			let release = UpdateQueue.beginAsyncUpdate()
+			expect(release).toBeTypeOf('function')
+			release!()
+
 			block.connect()
 			block.disconnect()
 		})
-		expect(UpdateQueue.trackingAsyncUpdates).toBe(false)
+		expect(UpdateQueue.beginAsyncUpdate()).toBeUndefined()
 		block.dispose()
 	})
 

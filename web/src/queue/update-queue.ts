@@ -222,9 +222,18 @@ class UpdateQueueClass {
 		}
 	}
 
-	/** Whether a render is waiting for asynchronous updates. */
-	get trackingAsyncUpdates() {
-		return this.pendingAsyncUpdates !== null
+	/**
+	 * Returns a callback that releases the active render's wait,
+	 * or `undefined` outside `runUntilSettled()`.
+	 */
+	beginAsyncUpdate(): (() => void) | undefined {
+		if (!this.pendingAsyncUpdates) {
+			return undefined
+		}
+
+		let waiting = Promise.withResolvers<void>()
+		this.trackAsyncUpdate(waiting.promise)
+		return waiting.resolve
 	}
 
 	/** Include a promise in the active render without blocking the update queue. */
