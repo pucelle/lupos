@@ -1,7 +1,6 @@
-import {describe, it, expect} from 'vitest'
+import {describe, it, expect, vi} from 'vitest'
 import {UpdateQueue} from '../../web/src/queue/update-queue'
 import type {Updatable} from '../../web/src/types'
-import {promisify} from '../../web/src'
 
 
 function mkUpd(iid: number, fn: () => void | Promise<void>): Updatable {
@@ -18,6 +17,86 @@ function delay(ms = 0) {
 
 
 describe('UpdateQueue async and sub-process', () => {
+	it('keeps draining after an async observer rejects before a component', async () => {
+		let report = vi.spyOn(console, 'error').mockImplementation(() => {})
+		let error = new Error('observer failed')
+		let update = vi.fn()
+
+		try {
+			UpdateQueue.enqueue(mkUpd(0.5, () => Promise.reject(error)))
+			UpdateQueue.enqueue(mkUpd(1, update))
+			await UpdateQueue.untilComplete()
+
+			UpdateQueue.enqueue(mkUpd(2, update))
+			await UpdateQueue.untilComplete()
+
+			expect(report).toHaveBeenCalledWith(error)
+			expect(update).toHaveBeenCalledTimes(2)
+		}
+		finally {
+			report.mockRestore()
+		}
+	})
+
+	it('waits for sibling components after a rejected update', async () => {
+		let report = vi.spyOn(console, 'warn').mockImplementation(() => {})
+		let error = new Error('component failed')
+		let order: string[] = []
+
+		try {
+			UpdateQueue.enqueue(mkUpd(1, () => Promise.reject(error)))
+			UpdateQueue.enqueue(mkUpd(2, async () => {
+				await delay()
+				order.push('sibling')
+			}))
+
+			await UpdateQueue.untilComplete()
+			order.push('complete')
+			expect(order).toEqual(['sibling', 'complete'])
+			expect(report).toHaveBeenCalledWith(error)
+		}
+		finally {
+			report.mockRestore()
+		}
+	})
+
+	it('reports a nested rejection while an earlier component is still pending', async () => {
+		let report = vi.spyOn(console, 'warn').mockImplementation(() => {})
+		let error = new Error('nested update failed')
+
+		try {
+			UpdateQueue.enqueue(mkUpd(1, async () => {
+				await Promise.resolve()
+				UpdateQueue.enqueue(mkUpd(2, () => Promise.reject(error)))
+				await delay()
+			}))
+
+			await UpdateQueue.untilComplete()
+			expect(report).toHaveBeenCalledExactlyOnceWith(error)
+		}
+		finally {
+			report.mockRestore()
+		}
+	})
+
+	it('releases decorator waits after observer-only batches', async () => {
+		let wait = vi.spyOn(UpdateQueue, 'waitSeveralTicks')
+		try {
+			let observer = mkUpd(0.5, () => Promise.resolve())
+			for (let i = 0; i < 3; i++) {
+				UpdateQueue.enqueue(observer)
+				await UpdateQueue.untilComplete()
+			}
+
+			UpdateQueue.enqueue(mkUpd(1, () => {}))
+			await UpdateQueue.untilComplete()
+			expect(wait).not.toHaveBeenCalled()
+		}
+		finally {
+			wait.mockRestore()
+		}
+	})
+
 	it('awaits async update until promise resolves', async () => {
 		let logs: string[] = []
 

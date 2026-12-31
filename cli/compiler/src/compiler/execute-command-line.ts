@@ -12,12 +12,6 @@ import {cleanCachedOutputs} from './clean-cache'
 import {CompilerDiagnosticModifier, CompilerDiagnosticProviderFactory, ExtendedTransformerFactory, patchHost} from '../patch'
 
 
-/** Compile the project configured in the current directory. */
-const DEFAULT_PROJECTS = ['.']
-
-/** Keep TypeScript's default build settings, including composite project handling. */
-const DEFAULT_BUILD_OPTIONS: ts.BuildOptions = {}
-
 /** Allow less heap growth between collections in opt-in watch processes. */
 const WATCH_HEAP_GROWTH = '--heap-growing-percent=30'
 
@@ -111,9 +105,8 @@ export function executeCommandLine(
 			system,
 			reportDiagnostic,
 			diagModifier,
-			DEFAULT_PROJECTS,
+			configFileName,
 			compilerOptions,
-			DEFAULT_BUILD_OPTIONS,
 			transformer,
 			toESM,
 			embedSVG,
@@ -217,9 +210,8 @@ function performCompilation(
 	system: ts.System,
 	reportDiagnostic: ts.DiagnosticReporter,
 	diagModifier: CompilerDiagnosticModifier,
-	projects: string[],
+	configFileName: string,
 	compilerOptions: ts.CompilerOptions,
-	buildOptions: ts.BuildOptions,
 	transformer: ExtendedTransformerFactory,
 	toESM: boolean,
 	embedSVG: boolean,
@@ -232,19 +224,21 @@ function performCompilation(
 		ts.createBuilderStatusReporter(system, shouldBePretty(system, compilerOptions))
 	)
 
-	// The solution builder doesn't forward noEmitOnError from its build options.
-	if (compilerOptions.noEmitOnError !== undefined) {
-		let createProgram = buildHost.createProgram
-		buildHost.createProgram = (roots, options, ...rest) => {
-			if (options) {
-				options.noEmitOnError = compilerOptions.noEmitOnError
-			}
-			return createProgram(roots, options, ...rest)
-		}
+	// Resolve overrides before the builder checks whether the requested outputs exist.
+	// Referenced projects keep their own output directories.
+	if (Object.keys(compilerOptions).length) {
+		let host = {...system, onUnRecoverableConfigFileDiagnostic: reportDiagnostic}
+		let references = compilerOptions.noEmit ? {noEmit: true} : {}
+
+		buildHost.getParsedCommandLine = fileName => ts.getParsedCommandLineOfConfigFile(
+			fileName,
+			fileName === configFileName ? compilerOptions : references,
+			host
+		)
 	}
 
 	patchHost(buildHost, transformer, toESM, embedSVG, diagModifier, diagnosticProviderFactory)
 
-	let builder = ts.createSolutionBuilder(buildHost, projects, buildOptions)
+	let builder = ts.createSolutionBuilder(buildHost, [configFileName], {})
 	return builder.build()
 }

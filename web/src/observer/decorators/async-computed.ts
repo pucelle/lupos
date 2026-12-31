@@ -36,7 +36,7 @@ export interface AsyncComputedOptions<S = any> {
 export class AsyncComputed<V = any> implements Updatable {
 
 	/** Make a quick getter by a getter function. */
-	static getter<V>(getter: () => Promise<V>, scope?: any, options?: AsyncComputedOptions): () => V | undefined {
+	static getter<V>(getter: () => V | Promise<V>, scope?: any, options?: AsyncComputedOptions): () => V | undefined {
 		let computer = new AsyncComputed(getter, undefined, scope, options)
 
 		return () => {
@@ -47,11 +47,11 @@ export class AsyncComputed<V = any> implements Updatable {
 
 	readonly iid
 
-	private getter: () => Promise<V>
+	private getter: () => V | Promise<V>
 	private onReset: (() => void) | undefined
 	private scope?: any
 	private options: AsyncComputedOptions
-	private promise: Promise<V> | undefined
+	private promise: Promise<void> | undefined
 	private value: V | undefined = undefined
 	private valueState: AsyncComputedValueState = AsyncComputedValueState.Initial
 	private valueAtKey: string | number | undefined = undefined
@@ -60,7 +60,7 @@ export class AsyncComputed<V = any> implements Updatable {
 	private connected: boolean = false
 
 	/** By default when next async request send, will reset current value to `undefined`. */
-	constructor(getter: () => Promise<V>, onReset?: () => void, scope?: any, options?: AsyncComputedOptions) {
+	constructor(getter: () => V | Promise<V>, onReset?: () => void, scope?: any, options?: AsyncComputedOptions) {
 		this.getter = scope ? getter.bind(scope) : getter
 		this.onReset = onReset && scope ? onReset.bind(scope) : onReset
 		this.scope = scope
@@ -92,7 +92,7 @@ export class AsyncComputed<V = any> implements Updatable {
 		UpdateQueue.enqueue(this)
 	}
 
-	update(): void | Promise<any> {
+	update(): void | Promise<void> {
 		if (!this.connected) {
 			return
 		}
@@ -123,70 +123,59 @@ export class AsyncComputed<V = any> implements Updatable {
 		}
 	}
 
-	/** Update current value. */
-	protected updateValue(): Promise<any> | void {
+	/** Replaces any pending request, including when the getter returns a cached value. */
+	protected updateValue(): Promise<void> | void {
+		this.promise = undefined
 		this.valueState = AsyncComputedValueState.Loading
+		this.tracker = beginTrack(this)
+
 		let meetsError = false
-		let result: any
 
 		try {
-			this.tracker = beginTrack(this)
-			result = this.getter()
+			let result = this.getter()
+			let key = this.options.key?.call(this.scope)
 
 			if (result instanceof Promise) {
-
-				// Reset to undefined if not continuous.
-				if (this.options.continuous || this.options.key) {
-					let newKey = this.options.key?.call(this.scope)
-					if (newKey !== this.valueAtKey) {
-						this.value = undefined
-					}
-				}
-				else {
+				if (!(this.options.continuous || this.options.key) || key !== this.valueAtKey) {
 					this.value = undefined
 				}
 
 				// Note for `continuous` mode, even the value persist still,
 				// will also cause those which depend on it to get updated.
+				let pending = result.then(value => {
+					if (this.promise === pending) {
+						this.promise = undefined
+						this.valueState = AsyncComputedValueState.Fresh
+						this.value = value
+						this.valueAtKey = this.options.key?.call(this.scope)
+						this.onReset?.()
+					}
+				}).catch(err => {
+					if (this.promise === pending) {
+						this.promise = undefined
+						this.valueState = AsyncComputedValueState.Fresh
+					}
+					console.error(err)
+				})
 
-				result = result
-					.then((value: V) => {
-						if (result === this.promise) {
-							this.valueState = AsyncComputedValueState.Fresh
-							this.value = value
-							this.valueAtKey = this.options.key?.call(this.scope)
-							this.promise = undefined
-
-							// Use `trackSet` to notify those which depend on it to update.
-							this.onReset?.()
-						}
-					})
-					.catch(err => {
-						console.error(err)
-					})
-					
-				this.promise = result
+				this.promise = pending
 			}
 			else {
 				this.valueState = AsyncComputedValueState.Fresh
 				this.value = result
+				this.valueAtKey = key
 			}
 		}
 		catch (err) {
 			this.valueState = AsyncComputedValueState.Fresh
 			this.value = undefined
-			
 			meetsError = true
 			console.error(err)
 		}
 
 		endTrack(meetsError)
-
-		if (this.tracker) {
-			this.trackerSnapshot = this.tracker.makeSnapshot()
-		}
-
-		return result
+		this.trackerSnapshot = this.tracker.makeSnapshot()
+		return this.promise
 	}
 
 	/** If not connected, will always get old value. */

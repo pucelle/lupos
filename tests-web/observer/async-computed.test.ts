@@ -280,6 +280,43 @@ describe('AsyncComputed', () => {
 		expect(getter).toHaveBeenCalledTimes(2)
 	})
 
+	it('keeps a newer synchronous result when an old request settles', async () => {
+		let request = defer<number>()
+		let state = {cached: false}
+		let computer = new AsyncComputed(() => {
+			trackGet(state, 'cached')
+			return state.cached ? 11 : request.promise
+		})
+		computers.push(computer)
+		computer.connect()
+		await UpdateQueue.untilComplete()
+
+		state.cached = true
+		trackSet(state, 'cached')
+		await UpdateQueue.untilComplete()
+		expect(computer.get()).toBe(11)
+
+		request.resolve(21)
+		await UpdateQueue.untilComplete()
+		expect(computer.get()).toBe(11)
+	})
+
+	it('returns no pending work for a synchronous value during an async render', async () => {
+		let computer = new AsyncComputed(() => 42)
+		computers.push(computer)
+		let passes = 0
+
+		await UpdateQueue.runUntilSettled(async () => {
+			computer.connect()
+		}, async () => {
+			if (++passes > 2) {
+				throw new Error('The synchronous result did not settle.')
+			}
+		})
+
+		expect(computer.get()).toBe(42)
+	})
+
 	it('logs rejected requests and recovers after a dependency change', async () => {
 		let {computer, state, requests} = createComputer()
 		let error = new Error('request failed')

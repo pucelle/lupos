@@ -47,6 +47,32 @@ function clean(directory) {
 }
 
 
+test('ordinary builds honor noEmit and output overrides with a warm build cache', () => {
+	withProject(directory => {
+		write(directory, 'tsconfig.json', {
+			compilerOptions: {
+				target: 'ES2024', module: 'ESNext', moduleResolution: 'Bundler',
+				outDir: 'out', composite: true, types: [], skipLibCheck: true,
+			},
+			files: ['source.ts'],
+		})
+		write(directory, 'source.ts', 'export let value = 1')
+
+		compile(directory, ['--noEmit'])
+		for (let extension of ['js', 'd.ts']) {
+			assert.equal(fs.existsSync(path.join(directory, 'out/source.' + extension)), false)
+		}
+
+		for (let dir of ['out', 'alternate']) {
+			compile(directory, dir === 'out' ? [] : ['--outDir', dir])
+			for (let extension of ['js', 'd.ts']) {
+				assert.ok(fs.existsSync(path.join(directory, dir, 'source.' + extension)))
+			}
+		}
+	})
+})
+
+
 for (let flag of ['-c', '--cache']) {
 	test(`${flag} removes and logs orphaned js and declarations, then compiles normally`, () => {
 		withProject(directory => {

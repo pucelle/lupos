@@ -55,10 +55,7 @@ class UpdateHeap {
 		return earlier && (!next || earlier.iid < next.iid) ? earlier : next
 	}
 
-	/** 
-	 * Reuse a selected head only when no wait or enqueue intervened.
-	 * If already know the 
-	 */
+	/** Reuses a selected head only when no wait or enqueue intervened. */
 	popHead(upd = this.getHead()): Updatable {
 		if (upd === this.batch[this.index]) {
 			if (++this.index === this.batch.length) {
@@ -278,13 +275,8 @@ class UpdateQueueClass {
 				}
 			}
 
-
-			// Here starts all the async updates once,
-			// means if parent component want to remove child in an async update,
-			// child component may be in updating.
+			// Updates enqueued while waiting can start another batch.
 			this.phase = QueueUpdatePhase.WaitingAsync
-
-			// Promise list may be pushed by sub updates.
 			while (this.comPromises.length > 0) {
 				let promises = this.comPromises
 				this.comPromises = []
@@ -292,12 +284,18 @@ class UpdateQueueClass {
 				try {
 					await Promise.all(promises)
 				}
-				catch (err) {
-					console.warn(err)
+				catch {
+
+					// Only a failed batch needs individual handlers to wait for the remaining siblings.
+					await Promise.all(promises.map(promise => promise.catch(console.warn)))
 				}
 			}
 
-			
+			// Only components in this batch wait for decorators. Async renders track their own promises.
+			if (this.decoPromises.length) {
+				this.decoPromises.length = 0
+			}
+
 			this.phase = QueueUpdatePhase.CallingCompleteCallbacks
 			
 			if (IN_DEV) {
@@ -329,7 +327,7 @@ class UpdateQueueClass {
 		this.phase = QueueUpdatePhase.NotStarted
 	}
 
-	/** Wait for serval ticks to see if deco promises resolved. */
+	/** Gives pending decorators up to three microtasks to settle. */
 	waitSeveralTicks(): Promise<void | void[]> {
 		let promises = this.decoPromises
 		this.decoPromises = []
@@ -345,29 +343,32 @@ class UpdateQueueClass {
 		])
 	}
 
-	/** Do updating to clear heap only. */
-	private async updateSub() {
+	/** Drains work scheduled by pending components. */
+	private updateSub() {
 		while (!this.heap.isEmpty()) {
 			let upd = this.heap.popHead()!
 			this.updateEach(upd)
 		}
 	}
 
-	/** Update each with error catching. */
+	/** Reports each failure independently so other updates can still complete. */
 	private updateEach(upd: Updatable) {
 		try {
+			let result = upd.update()
+			if (!result || typeof result.then !== 'function') {
+				return
+			}
+
 			if (Number.isInteger(upd.iid)) {
-				let returned = upd.update()
-				if (returned) {
-					this.comPromises.push(returned)
-				}
+
+				// A nested update can reject before the current batch finishes.
+				let nested = this.phase === QueueUpdatePhase.WaitingAsync
+				this.comPromises.push(nested ? result.catch(console.warn) : result)
 			}
 			else {
-				let returned = upd.update()
-				if (returned) {
-					this.decoPromises.push(returned)
-					this.trackAsyncUpdate(returned)
-				}
+				let pending = result.catch(console.error)
+				this.decoPromises.push(pending)
+				this.trackAsyncUpdate(pending)
 			}
 		}
 		catch (err) {
