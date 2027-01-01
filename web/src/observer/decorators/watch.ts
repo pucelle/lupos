@@ -1,4 +1,4 @@
-import {beginTrack, endTrack, untrack} from '../dependency-tracker'
+import {runTracked, untrack} from '../dependency-tracker'
 import {UpdateQueue} from '../../queue'
 import {makeObserverIID} from './order'
 import {Updatable} from '../../types'
@@ -12,10 +12,7 @@ export interface WatchOptions {
 	/** Whether calls callback immediately. */
 	immediate: boolean
 
-	/** 
-	 * If specified, stop watching when watching value becomes true like.
-	 * Note it can still be re-connected.
-	 */
+	/** Stops when the value is truthy, or all values are truthy for a multi-watcher. */
 	untilTrue: boolean
 }
 
@@ -27,14 +24,7 @@ const DEFAULT_WATCH_OPTIONS: WatchOptions = {
 }
 
 
-/** 
- * Watch returned value of `getter` and calls `callback` after the value becomes changed.
- * 
- * If wanting to watch several values, can use `MultipleWatcher`,
- * but note `MultipleWatcher` accepts no option.
- * 
- * Note: it gets updated in initialization order of all effectors / computers / watchers.
- */
+/** Calls a callback when the tracked value changes. */
 export class Watcher<V = any> implements Updatable {
 
 	readonly iid
@@ -46,6 +36,9 @@ export class Watcher<V = any> implements Updatable {
 	private valueAssigned: boolean = false
 	private connected: boolean = false
 
+	/** Whether a stop condition permanently ended this watcher. */
+	private stopped = false
+
 	constructor(getter: () => V, callback: (value: V, oldValue: V | undefined) => void, scope?: any, options?: Partial<WatchOptions>) {
 		this.getter = scope ? getter.bind(scope) : getter
 		this.callback = scope ? callback.bind(scope) : callback
@@ -54,8 +47,10 @@ export class Watcher<V = any> implements Updatable {
 	}
 
 	connect() {
-		this.connected = true
-		this.willUpdate()
+		if (!this.stopped) {
+			this.connected = true
+			this.willUpdate()
+		}
 	}
 
 	disconnect() {
@@ -71,44 +66,51 @@ export class Watcher<V = any> implements Updatable {
 		UpdateQueue.enqueue(this)
 	}
 
-	update(): any {
+	/** Returns any asynchronous callback work to the update queue. */
+	update(): void | Promise<void> {
 		if (!this.connected) {
 			return
 		}
 
 		let value: V
-		let meetsError = false
-		let result: any
-
-		try {
-			beginTrack(this)
-			value = this.getter()
-		}
-		catch (err) {
-			meetsError = true
-			console.error(err)
-		}
 		
-		endTrack(meetsError)
-
-		let shouldCallback = this.valueAssigned && value! !== this.value
-			|| !this.valueAssigned && this.options.immediate
-
-		if (shouldCallback) {
-			result = this.callback(value!, this.value)
+		try {
+			value = runTracked(this, this.getter)
+		}
+		catch (error) {
+			console.error(error)
+			return
 		}
 
-		this.value = value!
+		// The getter can disconnect its owner before runTracked commits its reads.
+		if (!this.connected) {
+			untrack(this)
+			return
+		}
+
+		let previous = this.value
+		let notify = this.valueAssigned ? this.changed(value, previous!) : this.options.immediate
+		this.value = value
 		this.valueAssigned = true
 
-		if (shouldCallback && this.options.once) {
-			this.clear()
-		}
-		else if (this.options.untilTrue && value!) {
-			this.clear()
+		if ((notify && this.options.once) || (this.options.untilTrue && this.isTruthy(value))) {
+			this.stopped = true
+			this.disconnect()
 		}
 
-		return result
+		if (notify) {
+			return this.callback(value, previous)
+		}
+	}
+
+	/** Whether the next value requires a callback. */
+	protected changed(value: V, previous: V): boolean {
+		return value !== previous
+	}
+
+	/** Whether the stop condition has been met. */
+	protected isTruthy(value: V): boolean {
+		return !!value
 	}
 
 	clear() {
@@ -117,93 +119,29 @@ export class Watcher<V = any> implements Updatable {
 }
 
 
-/** Infer getters by value list. */
+/** Represents the getter for each value in a watched tuple. */
 type InferValueGetters<V extends any[]> = {[K in keyof V]: () => V[K]}
 
-/** 
- * Watch returned values of `getters` and calls `callback` after any of values become changed.
- * Normally use it to process the decoration of `@watchMulti.`
- * 
- * Note: it gets updated in initialization order of all effectors / computers / watchers.
- */
-export class MultiWatcher<V extends any[] = any> implements Updatable {
 
-	readonly iid
+/** Watches several getters together and compares their values individually. */
+export class MultiWatcher<V extends any[] = any> extends Watcher<V> {
 
-	private getters: InferValueGetters<V>
-	private callback: (values: V, oldValues: V | undefined) => void
-	private options: WatchOptions
-	private values: V | undefined = undefined
-	private connected: boolean = false
-
-	constructor(getters: InferValueGetters<V>, callback: (values: V, oldValues: V | undefined) => void, scope?: any, options?: Partial<WatchOptions>) {
-		this.getters = scope ? getters.map(getter => getter.bind(scope)) as InferValueGetters<V> : getters
-		this.callback = scope ? callback.bind(scope) : callback
-		this.options = options ? {...DEFAULT_WATCH_OPTIONS, ...options} : DEFAULT_WATCH_OPTIONS
-		this.iid = makeObserverIID(scope?.iid)
+	constructor(
+		getters: InferValueGetters<V>,
+		callback: (values: V, oldValues: V | undefined) => void,
+		scope?: any,
+		options?: Partial<WatchOptions>
+	) {
+		super(() => getters.map(getter => getter.call(scope)) as V, callback, scope, options)
 	}
 
-	connect() {
-		this.connected = true
-		this.willUpdate()
+	/** Whether any getter returned a different value. */
+	protected override changed(values: V, previous: V): boolean {
+		return values.length !== previous.length || values.some((value, i) => value !== previous[i])
 	}
 
-	disconnect() {
-		this.connected = false
-		untrack(this)
-	}
-
-	willUpdate() {
-		if (!this.connected) {
-			return
-		}
-
-		UpdateQueue.enqueue(this)
-	}
-
-	update() {
-		if (!this.connected) {
-			return
-		}
-		
-		let values: V
-		let meetsError = false
-
-		try {
-			beginTrack(this)
-			values = this.getters.map(getter => getter()) as V
-		}
-		catch (err) {
-			meetsError = true
-			console.error(err)
-		}
-
-		endTrack(meetsError)
-
-		if (values!) {
-			let shouldCallback = this.values && values! && !this.compare(values, this.values!)
-				|| !this.values && this.options.immediate
-
-			if (shouldCallback) {
-				this.callback(values!, this.values)
-			}
-			
-			this.values = values
-		}
-	}
-
-	/** Returns whether each value is same. */
-	private compare(values1: V, values2: V): boolean {
-		for (let i = 0; i < values1.length; i++) {
-			if (values1[i] !== values2[i]) {
-				return false
-			}
-		}
-
-		return true
-	}
-
-	clear() {
-		untrack(this)
+	/** Stops once every watched value is truthy. */
+	protected override isTruthy(values: V): boolean {
+		return values.every(Boolean)
 	}
 }

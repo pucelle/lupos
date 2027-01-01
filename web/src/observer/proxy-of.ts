@@ -1,4 +1,4 @@
-import {trackGet, trackSetOne} from './dependency-tracker'
+import {trackGetOne, trackSetOne} from './dependency-tracker'
 
 
 type ProxyOf<T> = T extends object ? T & {ProxySymbol: T} : T
@@ -47,7 +47,7 @@ function proxyObject<T extends object>(o: T | ProxyOf<T>): ProxyOf<T> {
 		proxy = proxyArray(o)
 	}
 	else {
-		let string = o.toString()
+		let string = Object.prototype.toString.call(o)
 		if (string === '[object Map]') {
 			proxy = proxyMap(o as Map<any, any>)
 		}
@@ -94,14 +94,17 @@ function proxySet<T extends Set<any>>(a: T): ProxyOf<T> {
 /** For observing plain object. */
 const PLAIN_OBJECT_PROXY_HANDLER = {
 
-	get(o: any, key: PropertyKey): ProxyOf<any> {
-		trackGet(o, key)
-		return proxyOf(o[key])
+	get(o: any, key: PropertyKey, receiver: object): ProxyOf<any> {
+		trackGetOne(o, key)
+		return proxyOf(Reflect.get(o, key, receiver))
 	},
 
-	set(o: any, key: PropertyKey, toValue: any): true {
+	set(o: any, key: PropertyKey, toValue: any, receiver: object): boolean {
 		let fromValue = o[key]
-		o[key] = toValue
+		
+		if (!Reflect.set(o, key, toValue, receiver)) {
+			return false
+		}
 
 		if (fromValue !== toValue) {
 			trackSetOne(o, key)
@@ -131,28 +134,28 @@ const ARRAY_PROXY_HANDLER = {
 
 		// Proxy returned element in array.
 		if (typeof key === 'string' && /^\d+$/.test(key)) {
-			trackGet(a, key)
+			trackGetOne(a, key)
 			return proxyOf(value)
 		}
 
 		// Proxy array methods.
 		else if (type === 'function') {
-			let proxyMethod = ARRAY_PROXY_METHODS[key]
-			return proxyMethod ? proxyMethod.bind(a) : value
+			return Object.hasOwn(ARRAY_PROXY_METHODS, key) ? ARRAY_PROXY_METHODS[key].bind(a) : value
 		}
 
 		// Other properties, like `length`.
 		else {
-			trackGet(a, '')
+			trackGetOne(a, '')
 			return value
 		}
 	},
 
 	set(a: any, key: PropertyKey, toValue: any): true {
+		let length = a.length
 		let fromValue = a[key]
 		a[key] = toValue
 
-		if (fromValue !== toValue) {
+		if (fromValue !== toValue || length !== a.length) {
 			trackSetOne(a, '')
 		}
 
@@ -241,20 +244,20 @@ const MAP_PROXY_HANDLER = {
 
 	get(a: any, key: PropertyKey): ProxyOf<any> {
 		if (key === 'size') {
-			trackGet(a, '')
+			trackGetOne(a, '')
 			return a.size
 		}
 
 		if (key === 'get') {
 			return ((mapKey: any) => {
-				trackGet(a, '')
+				trackGetOne(a, '')
 				return proxyOf(a.get(unwrapProxy(mapKey)))
 			}) as any
 		}
 
 		if (key === 'has') {
 			return ((mapKey: any) => {
-				trackGet(a, '')
+				trackGetOne(a, '')
 				return a.has(unwrapProxy(mapKey))
 			}) as any
 		}
@@ -293,7 +296,7 @@ const MAP_PROXY_HANDLER = {
 
 		let value = a[key]
 		if (typeof value === 'function') {
-			trackGet(a, '')
+			trackGetOne(a, '')
 		}
 		return typeof value === 'function' ? value.bind(a) : value
 	},
@@ -305,13 +308,13 @@ const SET_PROXY_HANDLER = {
 
 	get(a: any, key: PropertyKey): ProxyOf<any> {
 		if (key === 'size') {
-			trackGet(a, '')
+			trackGetOne(a, '')
 			return a.size
 		}
 
 		if (key === 'has') {
 			return ((value: any) => {
-				trackGet(a, '')
+				trackGetOne(a, '')
 				return a.has(unwrapProxy(value))
 			}) as any
 		}
@@ -349,7 +352,7 @@ const SET_PROXY_HANDLER = {
 
 		let value = a[key]
 		if (typeof value === 'function') {
-			trackGet(a, '')
+			trackGetOne(a, '')
 		}
 		return typeof value === 'function' ? value.bind(a) : value
 	},

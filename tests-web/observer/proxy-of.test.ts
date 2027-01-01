@@ -1,9 +1,63 @@
-import {beginTrack, endTrack, proxyOf} from '../../web/src'
+import {beginTrack, endTrack, Computed, proxyOf, UpdateQueue} from '../../web/src'
 import { describe, it, expect, vi} from 'vitest'
 
 
 describe('Test proxyOf', () => {
 	
+	it('accepts records with a missing or shadowed toString method', () => {
+		let record = Object.assign(Object.create(null), {value: 1})
+		expect(proxyOf(record).value).toBe(1)
+		expect(proxyOf({toString: 2}).toString).toBe(2)
+	})
+
+	it('tracks reads and writes through accessor receivers', async () => {
+		let state = proxyOf({
+			x: 2,
+			get double(): number {
+				return this.x * 2
+			},
+			set double(value: number) {
+				this.x = value / 2
+			},
+		})
+
+		let double = Computed.getter(() => state.double)
+		let x = Computed.getter(() => state.x)
+		expect(double()).toBe(4)
+		state.x = 4
+		await UpdateQueue.untilComplete()
+		expect(double()).toBe(8)
+		expect(x()).toBe(4)
+
+		state.double = 16
+		await UpdateQueue.untilComplete()
+		expect(x()).toBe(8)
+	})
+
+	it('preserves array coercion and keeps valueOf writes observable', async () => {
+		let array = proxyOf([1, 2])
+		let first = Computed.getter(() => array[0])
+		expect(String(array)).toBe('1,2')
+		let receiver = array.valueOf() as number[]
+		expect(receiver).toBe(array)
+		expect(first()).toBe(1)
+
+		receiver[0] = 9
+		await UpdateQueue.untilComplete()
+		expect(first()).toBe(9)
+	})
+
+	it('reports length changes when an undefined element extends an array', () => {
+		let array = proxyOf([] as (number | undefined)[])
+		let observer = {iid: 0, willUpdate: vi.fn(), update: () => {}}
+		beginTrack(observer)
+		array.length
+		endTrack()
+
+		array[4] = undefined
+		expect(observer.willUpdate).toHaveBeenCalledOnce()
+	})
+
 	it('Test proxyOf', () => {
 		let a = proxyOf({b: 1, c: [1]})
 

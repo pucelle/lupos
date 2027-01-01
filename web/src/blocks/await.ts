@@ -12,7 +12,7 @@ interface AwaitRequest<T> {
 	/** The latest fallback inputs while the promise is pending. */
 	fallback?: T
 
-	/** Whether the initial wait for a fast resolution has finished. */
+	/** Whether the fallback deadline has passed, or `undefined` before it is scheduled. */
 	ready?: boolean
 }
 
@@ -66,28 +66,28 @@ export class AwaitBlock<T> implements Updatable {
 	/** Updates the slot without restarting a retained request. */
 	render(promise: Promise<T>, connected = true, fallback?: T) {
 		this.connected = connected
-		let changed = this.subscribe(promise)
+		this.subscribe(promise)
 		let request = this.request
 		
 		if (!request) {
 			return
 		}
 
-		if (changed && connected) {
+		if (connected) {
 			this.track()
 		}
 
-		if (fallback === undefined || request.fallback === fallback) {
+		if (request.fallback === fallback) {
 			return
 		}
 
-		let first = request.fallback === undefined
 		request.fallback = fallback
-
 		if (request.ready) {
 			this.showFallback()
 		}
-		else if (first) {
+		else if (request.ready === undefined) {
+			request.ready = false
+			
 			if (fallbacks.length === 0) {
 				UpdateQueue.waitSeveralTicks().then(AwaitBlock.flushFallbacks)
 			}
@@ -97,21 +97,20 @@ export class AwaitBlock<T> implements Updatable {
 	}
 
 	/** Subscribes only when the input changes, even after resolution. */
-	private subscribe(promise: Promise<T>): boolean {
+	private subscribe(promise: Promise<T>) {
 		if (this.source === promise) {
-			return false
+			return
 		}
 
 		this.dispose()
 		this.source = promise
 
-		let request: AwaitRequest<T> = this.request = {target: this, ready: false, fallback: undefined}
+		let request: AwaitRequest<T> = this.request = {target: this}
 		
 		Promise.resolve(promise).then(
 			value => request.target?.settle({value}),
 			error => request.target?.settle({error})
 		)
-		return true
 	}
 
 	/** Skips requests that settled or were replaced before the fallback deadline. */

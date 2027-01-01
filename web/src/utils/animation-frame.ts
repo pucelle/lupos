@@ -1,41 +1,38 @@
 type AnimationFrameCallback = (timestamp: number) => void
 
 
+/** Schedules each callback in its own microtask. */
+const RESOLVED = /*#__PURE__*/Promise.resolve()
+
+
 let idSeed = 1
 let currentCallbackMap: Map<number, AnimationFrameCallback> = /*#__PURE__*/new Map()
 let nextCallbackMap: Map<number, AnimationFrameCallback> = /*#__PURE__*/new Map()
 let nextFrameId: number | null = null
-let inCurrentFrame: boolean = false
-let currentTimestamp: number = 0
+let currentTimestamp: number | null = null
+
+/** The active iterator also prevents a second dispatch when cancellation empties the queue. */
+let currentIds: MapIterator<number> | null = null
 
 
-/** 
- * Request to call `callback` in current animation frame.
- * If current animation frame is started, calls callback soon.
- */
+/** Schedules a callback in the current frame, or the next frame if none is active. */
 export function requestCurrent(callback: AnimationFrameCallback): number {
-	if (inCurrentFrame) {
-		let id = idSeed++
-		let emptyBefore = currentCallbackMap.size === 0
-
-		currentCallbackMap.set(id, callback)
-
-		if (emptyBefore) {
-			processCallbacks()
-		}
-
-		return id
-	}
-	else {
+	if (currentTimestamp === null) {
 		return requestNext(callback)
 	}
+
+	let id = idSeed++
+	currentCallbackMap.set(id, callback)
+
+	if (!currentIds) {
+		startCallbacks()
+	}
+
+	return id
 }
 
 
-/** 
- * Request to call `callback` before next animation frame.
- * Equals to `requestAnimationFrame`.
- */
+/** Schedules a callback for the next animation frame. */
 export function requestNext(callback: AnimationFrameCallback): number {
 	let id = idSeed++
 	nextCallbackMap.set(id, callback)
@@ -48,40 +45,57 @@ export function requestNext(callback: AnimationFrameCallback): number {
 }
 
 
-/** Cancel animation frame. */
+/** Cancels a pending callback in either frame. */
 export function cancel(id: number) {
 	currentCallbackMap.delete(id)
 	nextCallbackMap.delete(id)
 }
 
 
-async function processCallbacks() {
-	while (currentCallbackMap.size > 0) {
+/** Starts a single pass over the live queue after the caller receives its ID. */
+function startCallbacks() {
+	currentIds = currentCallbackMap.keys()
+	RESOLVED.then(runCallback)
+}
 
-		// Cant call immediately, id is not returned yet.
-		await Promise.resolve()
 
-		for (let id of currentCallbackMap.keys()) {
-			currentCallbackMap.get(id)!(currentTimestamp)
-			currentCallbackMap.delete(id)
-			break
+/** Leaves a microtask between callbacks so earlier work can cancel or append later work. */
+function runCallback() {
+	let id = currentIds!.next().value
+	if (id !== undefined) {
+		let callback = currentCallbackMap.get(id)!
+		currentCallbackMap.delete(id)
+
+		try {
+			callback(currentTimestamp!)
 		}
+		catch (error) {
+			console.error(error)
+		}
+	}
+
+	if (currentCallbackMap.size) {
+		RESOLVED.then(runCallback)
+	}
+	else {
+		currentIds = null
 	}
 }
 
 
+/** Opens the frame for additional requests until the next task. */
 function onNextFrame(timestamp: number) {
-	inCurrentFrame = true
 	currentTimestamp = timestamp
 	currentCallbackMap = nextCallbackMap
-	
 	nextCallbackMap = new Map()
 	nextFrameId = null
-	processCallbacks()
+	startCallbacks()
 
-	// Current frame is sent after timeout.
-	setTimeout(function() {
-		inCurrentFrame = false
-	}, 0)
+	setTimeout(endFrame, 0)
 }
 
+
+/** Routes new requests to the next frame. */
+function endFrame() {
+	currentTimestamp = null
+}

@@ -321,6 +321,21 @@ describe('Shared template runtime', () => {
 		expect(present.mock.calls).toEqual([['latest'], ['done']])
 	})
 
+	test('withdrawing a fallback keeps the pending request without showing stale content', async () => {
+		let present = vi.fn()
+		let block = new AwaitBlock<string>(present, vi.fn())
+		let source = Promise.withResolvers<string>()
+		block.render(source.promise, true, 'obsolete')
+		block.render(source.promise)
+		await UpdateQueue.untilComplete()
+		expect(present).not.toHaveBeenCalled()
+
+		source.resolve('done')
+		await source.promise
+		await UpdateQueue.untilComplete()
+		expect(present).toHaveBeenCalledExactlyOnceWith('done')
+	})
+
 	test('queued settlement respects replacement and reconnects only once', async () => {
 		let present = vi.fn()
 		let block = new AwaitBlock<string>(present, vi.fn())

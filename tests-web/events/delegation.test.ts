@@ -12,6 +12,13 @@ function pair(doc = document) {
 }
 
 
+/** Returns the shared receiver so lifetime checks do not depend on GC timing. */
+function sharedReceiver(el: Element): unknown {
+	let key = Object.getOwnPropertySymbols(el).find(key => key.description === 'lupos.events')!
+	return Reflect.get(el, key).scope
+}
+
+
 afterEach(() => {
 	vi.restoreAllMocks()
 	document.body.replaceChildren()
@@ -54,6 +61,63 @@ describe('Document event delegation', () => {
 		expect(fn).toHaveBeenCalledTimes(4)
 		expect(add.mock.calls.filter(([type]) => type === 'click')).toHaveLength(1)
 		expect(remove).not.toHaveBeenCalled()
+	})
+
+	it('follows the original event path when a native listener moves the target', () => {
+		let {parent, child} = pair()
+		let other = pair().parent
+		let listener = vi.fn()
+		DOMEvents.on(parent, 'click', listener)
+		DOMEvents.on(other, 'click', listener)
+
+		child.addEventListener('click', event => {
+
+			// Happy DOM recomputes the path. Preserve the browser's dispatch-time snapshot.
+			vi.spyOn(event, 'composedPath').mockReturnValue(event.composedPath())
+			other.append(child)
+		})
+
+		child.click()
+		expect(listener.mock.contexts).toEqual([parent])
+	})
+
+	it('releases the shared receiver after the last direct method is removed or promoted', () => {
+		let {child} = pair()
+		let first = {}
+		let second = {}
+		let handler = vi.fn()
+		DOMEvents.on(child, 'click', handler, first)
+		DOMEvents.on(child, 'mousedown', handler, first)
+		DOMEvents.on(child, 'mouseup', handler, second)
+
+		DOMEvents.off(child, 'mousedown', handler, first)
+		child.click()
+		expect(handler.mock.contexts).toEqual([first])
+
+		DOMEvents.on(child, 'click', handler, second)
+		DOMEvents.off(child, 'click', handler, first)
+		expect(sharedReceiver(child)).not.toBe(first)
+		child.click()
+		child.dispatchEvent(new Event('mouseup', {bubbles: true}))
+		expect(handler.mock.contexts).toEqual([first, second, second])
+	})
+
+	it('does not keep a removed or consumed receiver while another event type remains', () => {
+		for (let once of [false, true]) {
+			let {child} = pair()
+			let receiver = {}
+			let handler = vi.fn()
+			DOMEvents.on(child, 'click', handler, receiver, {once})
+			DOMEvents.on(child, 'mouseup', handler, {})
+			if (once) {
+				child.click()
+			}
+			else {
+				DOMEvents.off(child, 'click', handler, receiver)
+			}
+
+			expect(sharedReceiver(child)).not.toBe(receiver)
+		}
 	})
 
 	it('keeps delegated callbacks on the element across removal and reinsertion', () => {

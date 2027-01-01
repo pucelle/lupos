@@ -193,3 +193,66 @@ describe('Shared transition parts', () => {
 		expect(global.transition.leave).toHaveBeenCalledOnce()
 	})
 })
+
+test('a finished listener can start another run without completing it', async () => {
+	let transition = new PerFrameTransition<number>({duration: 100}, true)
+	let next!: Promise<boolean>
+	transition.once('finished', () => {
+		next = transition.playTo(20)
+	})
+
+	let first = transition.playBetween(0, 10)
+	transition.advance(100)
+	expect(await first).toBe(true)
+	expect(transition.running).toBe(true)
+	transition.finish()
+	expect(await next).toBe(true)
+	expect(transition.currentValue).toBe(20)
+})
+
+test('start and final progress listeners can cancel the current run', async () => {
+	let transition = new PerFrameTransition<number>({}, true)
+	transition.once('started', () => transition.cancel())
+	expect(await transition.playBetween(0, 1)).toBe(false)
+
+	let finished = vi.fn()
+	transition.on('finished', finished)
+	let run = transition.playTo(2, () => transition.cancel())
+	transition.finish()
+	expect(await run).toBe(false)
+	expect(finished).not.toHaveBeenCalled()
+})
+
+test('finishing from progress emits the final frame only once per run', async () => {
+	let transition = new PerFrameTransition<number>({duration: 100}, true)
+	let frames: number[] = []
+	transition.on('progress', (_, progress) => {
+		frames.push(progress)
+		if (progress >= 0.8 && frames.length < 5) {
+			transition.finish()
+		}
+	})
+
+	let first = transition.playBetween(0, 1)
+	transition.advance(90)
+	expect(await first).toBe(true)
+	let second = transition.playTo(2)
+	transition.finish()
+	expect(await second).toBe(true)
+	expect(frames).toEqual([0.9, 1, 1])
+})
+
+test('a replacement started by the last progress event keeps its own completion', async () => {
+	let transition = new PerFrameTransition<number>({}, true)
+	let next!: Promise<boolean>
+	transition.once('progress', () => {
+		next = transition.playTo(20)
+	})
+
+	let first = transition.playBetween(0, 10)
+	transition.finish()
+	expect(await first).toBe(false)
+	transition.finish()
+	expect(await next).toBe(true)
+	expect(transition.currentValue).toBe(20)
+})

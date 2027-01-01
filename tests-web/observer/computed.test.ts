@@ -1,8 +1,26 @@
-import {Computed, trackGet, trackSet, UpdateQueue} from '../../web/src'
+import {Computed, hasSubscribers, trackGet, trackSet, UpdateQueue} from '../../web/src'
 import { describe, it, expect, vi} from 'vitest'
 
 
 describe('Test computed', () => {
+
+	it('keeps a queued no-op refresh disconnected until reconnect', async () => {
+		let state = {value: 1}
+		let computed = new Computed(() => {
+			trackGet(state, 'value')
+			return state.value
+		})
+		expect(computed.get()).toBe(1)
+		trackSet(state, 'value')
+		computed.disconnect()
+		await UpdateQueue.untilComplete()
+		expect(hasSubscribers(state, 'value')).toBe(false)
+
+		computed.connect()
+		await UpdateQueue.untilComplete()
+		expect(hasSubscribers(state, 'value')).toBe(true)
+		computed.disconnect()
+	})
 
 	it('Test computed', async () => {
 		class A {

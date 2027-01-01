@@ -82,7 +82,7 @@ export class Effector implements Updatable {
 			console.error(err)
 		}
 
-		endTrack(meetsError)
+		endTrack(meetsError || !this.connected)
 
 		if (this.tracker) {
 			this.trackerSnapshot = this.tracker.makeSnapshot()

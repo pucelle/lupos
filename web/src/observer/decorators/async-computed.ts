@@ -52,12 +52,18 @@ export class AsyncComputed<V = any> implements Updatable {
 	private scope?: any
 	private options: AsyncComputedOptions
 	private promise: Promise<void> | undefined
+
+	/** Releases the current server render when this request settles or becomes obsolete. */
+	private release?: () => void
+
 	private value: V | undefined = undefined
 	private valueState: AsyncComputedValueState = AsyncComputedValueState.Initial
 	private valueAtKey: string | number | undefined = undefined
 	private tracker: DependencyTracker | null = null
 	private trackerSnapshot: any[] | null = null
-	private connected: boolean = false
+
+	/** Standalone getters track from their first read until explicitly disconnected. */
+	private connected = true
 
 	/** By default when next async request send, will reset current value to `undefined`. */
 	constructor(getter: () => V | Promise<V>, onReset?: () => void, scope?: any, options?: AsyncComputedOptions) {
@@ -75,6 +81,7 @@ export class AsyncComputed<V = any> implements Updatable {
 
 	disconnect() {
 		this.connected = false
+		this.releaseWait()
 		this.tracker?.remove()
 	}
 
@@ -108,8 +115,12 @@ export class AsyncComputed<V = any> implements Updatable {
 		}
 
 		// Restore tracker dependencies watching.
-		else if (!this.tracker!.tracking) {
-			this.tracker!.apply()
+		else {
+			if (!this.tracker!.tracking) {
+				this.tracker!.apply()
+			}
+
+			this.trackRequest()
 		}
 	}
 
@@ -125,6 +136,7 @@ export class AsyncComputed<V = any> implements Updatable {
 
 	/** Replaces any pending request, including when the getter returns a cached value. */
 	protected updateValue(): Promise<void> | void {
+		this.releaseWait()
 		this.promise = undefined
 		this.valueState = AsyncComputedValueState.Loading
 		this.tracker = beginTrack(this)
@@ -140,25 +152,31 @@ export class AsyncComputed<V = any> implements Updatable {
 					this.value = undefined
 				}
 
-				// Note for `continuous` mode, even the value persist still,
-				// will also cause those which depend on it to get updated.
 				let pending = result.then(value => {
-					if (this.promise === pending) {
-						this.promise = undefined
-						this.valueState = AsyncComputedValueState.Fresh
-						this.value = value
-						this.valueAtKey = this.options.key?.call(this.scope)
-						this.onReset?.()
+					if (this.promise !== pending) {
+						return
 					}
+
+					this.finishRequest()
+
+					// The key can change before its queued refresh starts.
+					if (key !== this.options.key?.call(this.scope)) {
+						this.valueState = AsyncComputedValueState.Initial
+						return
+					}
+
+					this.value = value
+					this.valueAtKey = key
+					this.onReset?.()
 				}).catch(err => {
 					if (this.promise === pending) {
-						this.promise = undefined
-						this.valueState = AsyncComputedValueState.Fresh
+						this.finishRequest()
 					}
 					console.error(err)
 				})
 
 				this.promise = pending
+				this.trackRequest()
 			}
 			else {
 				this.valueState = AsyncComputedValueState.Fresh
@@ -173,21 +191,49 @@ export class AsyncComputed<V = any> implements Updatable {
 			console.error(err)
 		}
 
-		endTrack(meetsError)
+		endTrack(meetsError || !this.connected)
 		this.trackerSnapshot = this.tracker.makeSnapshot()
-		return this.promise
+
+		// Server renders wait on the releasable request instead of the underlying promise.
+		if (this.connected && !this.release) {
+			return this.promise
+		}
 	}
 
-	/** If not connected, will always get old value. */
+	/** Marks the current request as complete. */
+	private finishRequest() {
+		this.promise = undefined
+		this.valueState = AsyncComputedValueState.Fresh
+		this.releaseWait()
+	}
+
+	/** Stops waiting without cancelling a request that can still supply a cached value. */
+	private releaseWait() {
+		this.release?.()
+		this.release = undefined
+	}
+
+	/** Includes an existing request in the render that reads or reconnects it. */
+	private trackRequest() {
+		if (this.connected && this.promise) {
+			this.release ??= UpdateQueue.beginAsyncUpdate()
+		}
+	}
+
+	/** Returns the latest value while a pending request settles. */
 	get(): V | undefined {
 		if (this.valueState === AsyncComputedValueState.Initial) {
 			this.updateValue()
+		}
+		else if (this.promise) {
+			this.trackRequest()
 		}
 
 		return this.value
 	}
 
 	clear() {
+		this.releaseWait()
 		untrack(this)
 	}
 }

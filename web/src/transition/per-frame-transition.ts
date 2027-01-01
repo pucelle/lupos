@@ -78,14 +78,8 @@ export class PerFrameTransition<T extends TransitionAbleValue = any> extends Eve
 	/** An externally driven clock supplies elapsed milliseconds including delay. */
 	private manualStarted = false
 
-	/** Transition promise. */
-	private promise: Promise<boolean> | null = null
-
-	/**
-	 * Be resolved after transition end.
-	 * Resolve parameter is whether transition finished.
-	 */
-	private resolve: ((finished: boolean) => void) | null = null
+	/** The active run, cleared before its completion listeners run. */
+	private completion: PromiseWithResolvers<boolean> | null = null
 
 	/** Help to mix values. */
 	private mixer: Mixer<T> | null = null
@@ -127,7 +121,7 @@ export class PerFrameTransition<T extends TransitionAbleValue = any> extends Eve
 
 	/** Whether transition is playing, or will run. */
 	get running(): boolean {
-		return !!this.promise
+		return !!this.completion
 	}
 
 	/**
@@ -157,12 +151,7 @@ export class PerFrameTransition<T extends TransitionAbleValue = any> extends Eve
 	 * If is not playing, resolved by `true`.
 	 */
 	async untilEnd(): Promise<boolean> {
-		if (this.promise) {
-			return this.promise
-		}
-		else {
-			return true
-		}
+		return this.completion?.promise ?? true
 	}
 
 	/**
@@ -189,14 +178,7 @@ export class PerFrameTransition<T extends TransitionAbleValue = any> extends Eve
 			throw new Error(`Must call "setFrom" or "playBetween" firstly!`)
 		}
 
-		this.cancel()
-
-		this.startValue = startValue
-		this.endValue = this.currentValue
-		this.mixer = makeMixer(this.startValue, this.endValue)
-		this.onprogress = onprogress
-
-		return this.startDeferred()
+		return this.play(startValue, this.currentValue, onprogress, this.currentValue)
 	}
 
 	/**
@@ -210,14 +192,7 @@ export class PerFrameTransition<T extends TransitionAbleValue = any> extends Eve
 			throw new Error(`Must call "playFrom" or "playBetween" firstly!`)
 		}
 
-		this.cancel()
-
-		this.startValue = this.currentValue
-		this.endValue = endValue
-		this.mixer = makeMixer(this.startValue, this.endValue)
-		this.onprogress = onprogress
-
-		return this.startDeferred()
+		return this.play(this.currentValue, endValue, onprogress)
 	}
 
 	/**
@@ -226,30 +201,29 @@ export class PerFrameTransition<T extends TransitionAbleValue = any> extends Eve
 	 * After transition end, will persist end state.
 	 */
 	playBetween(startValue: T, endValue: T, onprogress: ((value: T, progress: number) => void) | null = null): Promise<boolean> {
-		this.cancel()
-
-		this.startValue = startValue
-		this.endValue = endValue
-		this.currentValue = startValue
-		this.mixer = makeMixer(startValue, endValue)
-		this.onprogress = onprogress
-
-		return this.startDeferred()
+		return this.play(startValue, endValue, onprogress)
 	}
 
-	/** Start transition after delay milliseconds. */
-	private startDeferred(): Promise<boolean> {
+	/** Starts a run unless cancellation listeners already started another one. */
+	private play(
+		start: T,
+		end: T,
+		onprogress: ((value: T, progress: number) => void) | null,
+		current = start
+	): Promise<boolean> {
+		this.cancel()
 		if (this.running) {
-			this.fire('continued')
-		}
-		else {
-			this.fire('started')
+			return Promise.resolve(false)
 		}
 
-		let {promise, resolve} = Promise.withResolvers<boolean>()
+		this.startValue = start
+		this.endValue = end
+		this.currentValue = current
+		this.progress = 0
+		this.mixer = makeMixer(start, end)
+		this.onprogress = onprogress
 
-		this.promise = promise
-		this.resolve = resolve
+		let completion = this.completion = Promise.withResolvers<boolean>()
 
 		if (this.frameLoop) {
 			this.delayTimeout = setTimeout(this.startTransition.bind(this), this.options.delay)
@@ -258,7 +232,8 @@ export class PerFrameTransition<T extends TransitionAbleValue = any> extends Eve
 			this.manualStarted = false
 		}
 
-		return promise
+		this.fire('started')
+		return completion.promise
 	}
 
 	/** Starts automatic playback when the delay expires. */
@@ -286,60 +261,39 @@ export class PerFrameTransition<T extends TransitionAbleValue = any> extends Eve
 	private onFrameLoop(duration: number) {
 		let x = this.options.duration <= 0 ? 1 : linearStep(duration, 0, this.options.duration)
 		this.onProgress(x)
-
-		// Finished.
-		if (x === 1) {
-			this.onFinish()
-		}
 	}
 
-	/** Handle progress. */
+	/** Applies a frame and finishes only the run that produced it. */
 	private onProgress(x: number) {
-		let y = this.easingFn!(x)
+		let completion = this.completion
 		this.progress = x
-		this.currentValue = this.mixer!(y)
+		this.currentValue = this.mixer!(this.easingFn!(x))
+		this.onprogress?.(this.currentValue, x)
 
-		if (this.onprogress) {
-			this.onprogress(this.currentValue, x)
+		if (completion === this.completion && this.hasListeners()) {
+			this.fire('progress', this.currentValue, x)
 		}
 
-		this.fire('progress', this.currentValue, x)
+		if (x === 1 && completion === this.completion) {
+			this.end(true)
+		}
 	}
 
-	/** After transition finished. */
-	private onFinish() {
-		this.fire('finished')
-		this.end(true)
-	}
-
-	/**
-	 * Finish current transition immediately,
-	 * and apply final state.
-	 */
+	/** Applies the final frame immediately. */
 	finish() {
-		if (!this.running) {
-			return
+		if (this.running && this.progress !== 1) {
+			this.onProgress(1)
 		}
-
-		this.onProgress(1)
-		this.fire('finished')
-		this.end(true)
 	}
 
-	/**
-	 * Cancel current transition if is playing.
-	 * Note after cancelled, will persist current state, not apply final state.
-	 */
+	/** Stops playback at the current value. */
 	cancel() {
-		if (!this.running) {
-			return
+		if (this.running) {
+			this.end(false)
 		}
-
-		this.fire('cancelled')
-		this.end(false)
 	}
 
-	/** End, either finish or cancel. */
+	/** Settles the current run before listeners can start another. */
 	private end(finish: boolean) {
 		if (this.delayTimeout !== null) {
 			clearTimeout(this.delayTimeout)
@@ -347,14 +301,12 @@ export class PerFrameTransition<T extends TransitionAbleValue = any> extends Eve
 		}
 
 		this.frameLoop?.cancel()
-		this.promise = null
+		this.completion!.resolve(finish)
+		this.completion = null
 		this.mixer = null
+		this.onprogress = null
 
-		if (this.resolve) {
-			this.resolve(finish)
-			this.resolve = null
-		}
-
+		this.fire(finish ? 'finished' : 'cancelled')
 		this.fire('ended', finish)
 	}
 }

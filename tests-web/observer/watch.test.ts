@@ -66,6 +66,44 @@ describe('Test watch', () => {
 	})
 
 
+	it('keeps completed watchers stopped across reconnection', async () => {
+		let state = {value: 0}
+		let read = (): number => {
+			trackGet(state, 'value')
+			return state.value
+		}
+
+		for (let options of [{once: true}, {untilTrue: true}]) {
+			state.value = 0
+			let single = vi.fn()
+			let multiple = vi.fn()
+			let watchers = [
+				new Watcher(read, single, null, options),
+				new MultiWatcher([read], multiple, null, options),
+			]
+
+			for (let watcher of watchers) {
+				watcher.connect()
+			}
+
+			await UpdateQueue.untilComplete()
+			state.value = 1
+			trackSet(state, 'value')
+			await UpdateQueue.untilComplete()
+
+			for (let watcher of watchers) {
+				watcher.disconnect()
+				watcher.connect()
+			}
+
+			state.value = 2
+			trackSet(state, 'value')
+			await UpdateQueue.untilComplete()
+			expect(single).toHaveBeenCalledOnce()
+			expect(multiple).toHaveBeenCalledOnce()
+		}
+	})
+
 	it('Test watch once', async () => {
 		let a = {b: 1}
 		let fn = vi.fn()
@@ -109,6 +147,40 @@ describe('Test watch', () => {
 		trackSet(a, 'b')
 		await UpdateQueue.untilComplete()
 		expect(fn).toHaveBeenCalledTimes(1)
+	})
+
+	it('stops a multi-watcher after its first callback or when all values are truthy', async () => {
+		let state = {x: 0, y: 0}
+		let getters = (['x', 'y'] as const).map(key => () => {
+			trackGet(state, key)
+			return state[key]
+		})
+		let once = vi.fn()
+		let ready = vi.fn()
+		new MultiWatcher(getters, once, null, {once: true}).connect()
+		new MultiWatcher(getters, ready, null, {untilTrue: true}).connect()
+		await UpdateQueue.untilComplete()
+
+		for (let key of ['x', 'y', 'y'] as const) {
+			state[key]++
+			trackSet(state, key)
+			await UpdateQueue.untilComplete()
+		}
+
+		expect(once).toHaveBeenCalledTimes(1)
+		expect(ready).toHaveBeenCalledTimes(2)
+		expect(ready).toHaveBeenLastCalledWith([1, 1], [1, 0])
+	})
+
+	it('waits for asynchronous multi-watcher callbacks during a server render', async () => {
+		let done = false
+		let watcher = new MultiWatcher([() => 1], async () => {
+			await new Promise(resolve => setTimeout(resolve, 10))
+			done = true
+		}, null, {immediate: true, once: true})
+
+		await UpdateQueue.runUntilSettled(async () => watcher.connect())
+		expect(done).toBe(true)
 	})
 
 	it('Test watch multiple', async () => {

@@ -69,6 +69,67 @@ afterEach(async () => {
 
 
 describe('AsyncComputed', () => {
+	it('waits for a lazy read before the first queued update', async () => {
+		let {computer, requests} = createComputer()
+		let pending = UpdateQueue.runUntilSettled(async () => {
+			computer.connect()
+			computer.get()
+		}).then(() => computer.get())
+
+		await UpdateQueue.untilComplete()
+		await UpdateQueue.untilComplete()
+		await UpdateQueue.untilComplete()
+		requests[0].resolve(17)
+		expect(await pending).toBe(17)
+	})
+
+	it('waits for a request first read before the render scope', async () => {
+		let request = defer<number>()
+		let read = AsyncComputed.getter(() => request.promise)
+		read()
+
+		let render = UpdateQueue.runUntilSettled(async () => read()).then(() => read())
+		await UpdateQueue.untilComplete()
+		await UpdateQueue.untilComplete()
+		await UpdateQueue.untilComplete()
+		request.resolve(42)
+		expect(await render).toBe(42)
+	})
+
+	it('releases a superseded request while rendering a cached value', async () => {
+		let request = defer<number>()
+		let state = {cached: false}
+		let computer = new AsyncComputed(() => {
+			trackGet(state, 'cached')
+			return state.cached ? 11 : request.promise
+		})
+		computers.push(computer)
+
+		await UpdateQueue.runUntilSettled(async () => {
+			computer.connect()
+			await UpdateQueue.untilComplete()
+			state.cached = true
+			trackSet(state, 'cached')
+		})
+		expect(computer.get()).toBe(11)
+		request.resolve(21)
+	})
+
+	it('rejects an old result before the next key reaches the update queue', async () => {
+		let {computer, state, requests} = createComputer({keyed: true})
+		computer.connect()
+		await UpdateQueue.untilComplete()
+		state.key = 'b'
+		requests[0].resolve(10)
+		await Promise.resolve()
+		trackSet(state, 'key')
+		await UpdateQueue.untilComplete()
+		expect(computer.get()).toBeUndefined()
+		requests[1].resolve(20)
+		await UpdateQueue.untilComplete()
+		expect(computer.get()).toBe(20)
+	})
+
 	it('starts on connection, publishes the result, and caches subsequent reads', async () => {
 		let {computer, requests, getter, onReset} = createComputer()
 		expect(getter).not.toHaveBeenCalled()
@@ -377,6 +438,23 @@ describe('AsyncComputed', () => {
 
 		expect(computer.get()).toBe(10)
 		expect(scope.resets).toBe(2)
+	})
+
+	it('refreshes a standalone getter when its dependency changes', async () => {
+		let state = {value: 1}
+		let get = AsyncComputed.getter(async () => {
+			trackGet(state, 'value')
+			return state.value
+		})
+
+		expect(get()).toBeUndefined()
+		await UpdateQueue.untilComplete()
+		expect(get()).toBe(1)
+
+		state.value++
+		trackSet(state, 'value')
+		await UpdateQueue.untilComplete()
+		expect(get()).toBe(2)
 	})
 
 	it('provides a lazy cached getter through the static helper', async () => {

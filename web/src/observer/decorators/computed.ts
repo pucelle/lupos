@@ -38,6 +38,9 @@ export class Computed<V = any> implements Updatable {
 	private tracker: DependencyTracker | null = null
 	private trackerSnapshot: any[] | null = null
 
+	/** Standalone getters track immediately until explicitly disconnected. */
+	private connected = true
+
 	constructor(getter: () => V, onReset?: () => void, scope?: any) {
 		this.getter = scope ? getter.bind(scope) : getter
 		this.onReset = onReset && scope ? onReset.bind(scope) : onReset
@@ -45,11 +48,7 @@ export class Computed<V = any> implements Updatable {
 	}
 
 	connect() {
-
-		// No need a connected state here,
-		// The task in the queue only clear previous value.
-
-		// Never computed yet.
+		this.connected = true
 		if (this.valueState === ComputedValueState.Initial) {
 			return
 		}
@@ -58,6 +57,7 @@ export class Computed<V = any> implements Updatable {
 	}
 
 	disconnect() {
+		this.connected = false
 		this.tracker?.remove()
 	}
 
@@ -72,6 +72,10 @@ export class Computed<V = any> implements Updatable {
 	}
 
 	update() {
+		if (!this.connected) {
+			return
+		}
+
 		if (this.shouldUpdate()) {
 			this.valueState = ComputedValueState.Stale
 			this.onReset?.()
@@ -111,7 +115,7 @@ export class Computed<V = any> implements Updatable {
 			console.error(err)
 		}
 		
-		endTrack(meetsError)
+		endTrack(meetsError || !this.connected)
 
 		if (this.tracker) {
 			this.trackerSnapshot = this.tracker.makeSnapshot()

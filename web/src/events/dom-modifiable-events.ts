@@ -113,17 +113,31 @@ export function on<T extends EventType>(
 		return DOMEvents.on(el, type, handler, scope, options)
 	}
 
-	let wrappedHandler = wrapHandler(el, type, names, handler as EventHandler, scope, !!options.capture)
+	// The backend would consume `once` before the wrapper can reject a nonmatching event.
+	let wrappedHandler = wrapHandler(el, type, names, handler as EventHandler, scope, options)
+	if (options.once) {
+		options = {...options, once: false}
+	}
+
 	return DOMEvents.bindEvent(el, type, handler, scope, wrappedHandler, options)
 }
 
 
-/** Wrap handler to filter by modifiers. */
-function wrapHandler(el: EventTarget, type: string, modifiers: Names | null, handler: EventHandler, scope: any, capture: boolean): EventHandler {
+/** Creates a listener that consumes a one-shot registration only after all filters match. */
+function wrapHandler(
+	el: EventTarget,
+	type: EventType,
+	modifiers: Names | null,
+	handler: EventHandler,
+	scope: any,
+	options: DOMEvents.DOMEventOptions
+): EventHandler {
 	let filter = Object.hasOwn(EVENT_FILTERS, type) ? EVENT_FILTERS[type as keyof typeof EVENT_FILTERS] : undefined
 	let names = modifiers ?? []
 	let filters = filter && names.filter(name => !GLOBAL_EVENT_MODIFIERS.includes(name as any))
 	let settings = names.prepared ?? prepare(names)
+	let once = settings.once || options.once
+	let capture = !!options.capture
 
 	return function wrappedHandler(e: Event) {
 		if (filter && filters?.length && !filter(e as any, filters)) {
@@ -134,8 +148,8 @@ function wrapHandler(el: EventTarget, type: string, modifiers: Names | null, han
 			return
 		}
 
-		if (settings.once) {
-			DOMEvents.off(el, type as EventType, wrappedHandler, scope, capture)
+		if (once) {
+			DOMEvents.off(el, type, wrappedHandler, scope, capture)
 		}
 
 		handler.call(scope, e)

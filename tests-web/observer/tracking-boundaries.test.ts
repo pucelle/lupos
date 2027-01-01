@@ -1,4 +1,5 @@
 import {expect, test, vi} from 'vitest'
+import {AsyncComputed, Effector, UpdateQueue, Watcher} from '../../web/src'
 import {beginTrack, endTrack, hasSubscribers, runTracked, runUntracked, trackGet, trackGetOne, trackSetOne, untrack} from '../../web/src'
 
 
@@ -165,6 +166,35 @@ test('compact reads promote without leaking failed renders or retaining stale ke
 })
 
 
+test('large and small captures replace subscriptions without changing earlier snapshots', () => {
+	let target = subscriber()
+	let rows = Array.from({length: 10}, (_, x) => ({x, y: x + 10}))
+	let read = (size: number) => {
+		for (let row of rows.slice(0, size)) {
+			trackGetOne(row, 'x')
+			trackGetOne(row, 'x')
+			trackGetOne(row, 'y')
+		}
+	}
+
+	let original = beginTrack(target)
+	read(10)
+	endTrack()
+	let snapshot = original.makeSnapshot()
+
+	for (let size of [10, 2, 10, 2, 2, 1, 6]) {
+		runTracked(target, () => read(size))
+		for (let [i, row] of rows.entries()) {
+			expect(hasSubscribers(row, 'x')).toBe(i < size)
+			expect(hasSubscribers(row, 'y')).toBe(i < size)
+		}
+	}
+
+	expect(original.makeSnapshot()).toEqual(snapshot)
+	untrack(target)
+})
+
+
 test('matching prefixes survive nested replacement, grouped reads and early termination', () => {
 	let target = subscriber()
 	let data = {x: 1, y: 2, z: 3}
@@ -258,4 +288,35 @@ test('snapshot accessors do not leak into an enclosing tracker', () => {
 	})
 	expect(hasSubscribers(source)).toBe(false)
 	untrack(a)
+})
+
+test('disconnecting during a read discards subscriptions and pending render waits', async () => {
+	let state = {}
+	let pending = Promise.withResolvers<number>()
+	let callback = vi.fn()
+	let effect = new Effector(() => {
+		trackGetOne(state, 'effect')
+		effect.disconnect()
+	})
+	let watcher = new Watcher(() => {
+		trackGetOne(state, 'watch')
+		watcher.disconnect()
+		return 1
+	}, callback, undefined, {immediate: true})
+	let computer = new AsyncComputed(() => {
+		trackGetOne(state, 'async')
+		computer.disconnect()
+		return pending.promise
+	})
+
+	await UpdateQueue.runUntilSettled(async () => {
+		effect.connect()
+		watcher.connect()
+		computer.connect()
+	})
+
+	expect(hasSubscribers(state)).toBe(false)
+	expect(callback).not.toHaveBeenCalled()
+	pending.resolve(1)
+	await pending.promise
 })

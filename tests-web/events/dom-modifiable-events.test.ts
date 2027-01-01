@@ -15,6 +15,26 @@ describe('EventModifiers', () => {
 
 
 describe('DOMModifiableEvents', () => {
+	it('consumes the once option only after filters match, before a recursive dispatch', () => {
+		for (let options of [{delegate: true}, {delegate: false}, {capture: true}]) {
+			let parent = document.createElement('div')
+			let child = document.createElement('button')
+			parent.append(child)
+			document.body.append(parent)
+			let settings = Object.freeze({...options, once: true})
+			let handler = vi.fn(() => parent.dispatchEvent(new MouseEvent('click', {bubbles: true})))
+			DOMModifiableEvents.on(parent, 'click', ['self', 'left'], handler, null, settings)
+
+			child.click()
+			parent.dispatchEvent(new MouseEvent('click', {button: 2, bubbles: true}))
+			expect(handler).not.toHaveBeenCalled()
+			parent.click()
+			parent.click()
+			expect(handler).toHaveBeenCalledOnce()
+			parent.remove()
+		}
+	})
+
 	it('keeps native registration local and leaves the caller options reusable', () => {
 		let button = document.createElement('button')
 		document.body.append(button)
