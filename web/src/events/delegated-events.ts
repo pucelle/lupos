@@ -28,7 +28,7 @@ interface ElementEvents {
 	 */
 	root: Document | null
 
-	/** Default receiver for direct function entries. */
+	/** The shared receiver, or `undefined` when no direct function uses it. */
 	scope: any
 
 	/** Entries by event name. */
@@ -61,7 +61,7 @@ export function addDelegated(
 	once: boolean
 ) {
 	let root = el.ownerDocument
-	let events: ElementEvents = el[EVENTS] ??= {root, scope, handlers: {}, size: 0}
+	let events: ElementEvents = el[EVENTS] ??= {root, scope: undefined, handlers: {}, size: 0}
 
 	if (events.root !== root) {
 		moveListeners(el, events, root)
@@ -72,7 +72,8 @@ export function addDelegated(
 		ensureListener(root, type)
 		events.size++
 
-		if (scope === events.scope && handler === callback && !once) {
+		if (handler === callback && !once && (events.scope === undefined || events.scope === scope)) {
+			events.scope = scope ?? null
 			events.handlers[type] = handler
 			return
 		}
@@ -92,6 +93,8 @@ export function addDelegated(
 			{handler: entry, scope: events.scope, callback: entry, once: false},
 			item,
 		]
+		
+		releaseUnusedScope(events)
 	}
 	else if (entry) {
 		entry.push(item)
@@ -99,6 +102,18 @@ export function addDelegated(
 	else {
 		events.handlers[type] = [item]
 	}
+}
+
+
+/** Releases the shared receiver when all remaining entries store their own receivers. */
+function releaseUnusedScope(events: ElementEvents) {
+	for (let type in events.handlers) {
+		if (typeof events.handlers[type] === 'function') {
+			return
+		}
+	}
+
+	events.scope = undefined
 }
 
 
@@ -186,27 +201,35 @@ export function removeDelegated(target: EventTarget, type: string, handler: unkn
 }
 
 
-/** Drop the shared scope when the last type is released. */
+/** Removes an empty event type and releases any unused receiver. */
 function clearType(el: Target, events: ElementEvents, type: string) {
 	if (!events.root) {
 		el.removeEventListener(type, dispatchLocal)
 	}
 
+	let direct = typeof events.handlers[type] === 'function'
 	delete events.handlers[type]
 
 	if (--events.size === 0) {
 		delete el[EVENTS]
 	}
+	else if (direct) {
+		releaseUnusedScope(events)
+	}
 }
 
 
-/** Collect only listening ancestors before handlers can move the target or its parents. */
+/** Dispatches along the original path even if a native listener has already moved the target. */
 function dispatch(this: Document, event: Event) {
 	let type = event.type
 	let first: Target | undefined
 	let ancestors: Target[] | undefined
 
-	for (let node = event.target as Node | null; node && node !== this; node = node.parentNode) {
+	for (let node of event.composedPath()) {
+		if (node === this) {
+			break
+		}
+
 		let events = (node as Target)[EVENTS]
 		if (events?.root === this && events.handlers[type]) {
 			if (!first) {
